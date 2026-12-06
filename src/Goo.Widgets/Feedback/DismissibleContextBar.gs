@@ -95,7 +95,7 @@ public data struct DismissibleContextBar {
     public func Build() Blob {
         let configureDismiss = ConfigureDismiss
         let createRoot = CreateRoot
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let dismissText = DismissText ?? theme.Text("Dismiss")
         let defaultMinHeight Length = theme.ControlHeight
         let resolved = this with{

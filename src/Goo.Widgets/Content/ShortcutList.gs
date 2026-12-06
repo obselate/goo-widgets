@@ -34,7 +34,7 @@ public data struct ShortcutListInput {
 /// Displays grouped shortcuts and an optional search field.
 public open class ShortcutList : Cell[ShortcutListInput] {
     protected override func Build(input ShortcutListInput) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let root = Container{Gap: theme.ControlGap, MinWidth: 0}
         if input.OnQueryChange != nil {
             root.Children.Add(

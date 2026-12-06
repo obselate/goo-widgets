@@ -11,7 +11,7 @@ internal class ListViewExample : Cell {
     private var invoked string = "none"
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         return Container{
             Width: Percent(100),
             MaxWidth: 620,

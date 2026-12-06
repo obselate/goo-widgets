@@ -100,7 +100,7 @@ public data struct ListRow {
     }
 
     internal func Render() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let createTitle = CreateTitle
         let createCaption = CreateCaption
         let configureRoot = ConfigureRoot

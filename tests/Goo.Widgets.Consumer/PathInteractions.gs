@@ -107,7 +107,7 @@ func PathActionsInteractions() {
         Root: host,
         AccessibilityAdapter: semantics
     }
-    Theme.Attach(window, Theme.Default)
+    ConsumerThemes.Attach(window, ConsumerThemes.Default())
     RunNativeWindow(window, () -> {
         window.Open()
         PumpFrames(window, 20)
@@ -187,7 +187,7 @@ func PathActionsInteractions() {
             "Pinned virtual cell moved or was removed"
         )
         Require(
-            FindSemantics(semantics.Tree!!.Root, "First")!!.Bounds.Height < Theme.Read(window).ControlHeight,
+            FindSemantics(semantics.Tree!!.Root, "First")!!.Bounds.Height < ConsumerTheme.Read(window).ControlHeight,
             "Compact density did not reduce row height"
         )
     })

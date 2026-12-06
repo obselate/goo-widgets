@@ -65,7 +65,7 @@ public data struct AppBar {
 
     /// Builds a fresh Goo element tree after resolving props and factories.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let createTitle = CreateTitle
         let createSubtitle = CreateSubtitle
         let createRoot = CreateRoot

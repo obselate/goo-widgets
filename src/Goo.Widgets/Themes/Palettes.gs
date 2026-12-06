@@ -33,27 +33,3 @@ public data struct SyntaxPalette {
     /// Foreground color for punctuation in host-generated syntax styles.
     var Punctuation Color
 }
-
-/// Foreground and quiet background roles for changes.
-public data struct DiffPalette {
-    /// Foreground color for added content.
-    var Added Color
-    /// Foreground color for removed content.
-    var Removed Color
-    /// Foreground color for changed content.
-    var Changed Color
-    /// Quiet background color for added content.
-    var AddedFill Color
-    /// Quiet background color for removed content.
-    var RemovedFill Color
-    /// Quiet background color for changed content.
-    var ChangedFill Color
-}
-
-/// Eight standard terminal colors and their bright counterparts.
-public data struct AnsiPalette {
-    /// Eight standard terminal colors in ANSI index order, from black through white.
-    var Colors[]Color
-    /// Eight bright terminal colors in ANSI index order, from bright black through bright white.
-    var BrightColors[]Color
-}

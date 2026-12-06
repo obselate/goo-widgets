@@ -61,7 +61,7 @@ public data struct Disclosure {
 
     /// Builds fresh primitives while stable child keys preserve mounted body identity.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let createIndicator = CreateIndicator
         let configureHeader = ConfigureHeader
         let createContent = CreateContent

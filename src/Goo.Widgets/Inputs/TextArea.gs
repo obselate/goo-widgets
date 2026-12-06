@@ -122,7 +122,7 @@ public open class TextArea : Cell[TextAreaInput], IDisposable {
         if disposed {
             throw ObjectDisposedException("TextArea")
         }
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let rows = value.MinimumRows == 0 ? 3: value.MinimumRows
         let font = value.FontSize ?? theme.FontSize
         let minimum = float64(rows) * font * theme.LineHeight + theme.ControlPadding * 2.0

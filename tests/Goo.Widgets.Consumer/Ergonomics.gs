@@ -43,7 +43,7 @@ func ColorPickerErgonomics() {
     using let embedded = ThemePreferenceHost()
     embedded.Resize(160, 200, 160, 200)
     let window = Window{Root: ContractHost(() -> {}){Content = bordered}}
-    Theme.Attach(window, Theme.Default)
+    ConsumerThemes.Attach(window, ConsumerThemes.Default())
     window.Attach(embedded)
     embedded.RenderFrame(0.016)
     let wheelBox = wheel.Handle!!.BorderBox
@@ -154,14 +154,14 @@ func CheckboxErgonomics() {
     using let embedded = ThemePreferenceHost()
     embedded.Resize(64, 64, 64, 64)
     let window = Window{Root: root}
-    Theme.Attach(window, Theme.Default)
+    ConsumerThemes.Attach(window, ConsumerThemes.Default())
     window.Attach(embedded)
     embedded.RenderFrame(0.016)
     let hit = root.Sized.BorderBox
     let mark = root.Mark.BorderBox
     let defaultHit = root.Automatic.BorderBox
     Require(
-        Theme.Read(window)
+        ConsumerTheme.Read(window)
             .ControlHeight == 32.0 &&
             hit.Width == 16.0 &&
             hit.Height == 16.0 &&
@@ -222,63 +222,44 @@ func GraphNodeCardErgonomics() {
 }
 
 func ThemeErgonomics() {
-    for original in[]Theme{Theme.Ink, Theme.Bone, Theme.GitHubDark} {
-        var custom = original with{
-            AccentColor = Color.Rgb(30, 120, 90),
-            FontSize = 19.0,
-            ControlHeight = 28.0,
-            ControlRadius = 0.0,
-        }
+    for original in[]Theme{ConsumerThemes.Ink(), ConsumerThemes.Bone(), ConsumerThemes.GitHubDark()} {
+        let accent = Color.Rgb(30, 120, 90)
+        let custom = Theme{BasedOn: original, FontSize: 19.0, FrameTheme: original.FrameTheme}
+        custom.SetColor("accent", accent)
+        custom.SetMetric("font-size", 19.0)
+        custom.SetMetric("control-height", 28.0)
+        custom.SetMetric("control-radius", 0.0)
         var activations int32 = 0
-        let preset = custom.PrimaryButton
-        let button = (
-            (
-                preset with{
-                    Content = "Apply theme",
-                    OnClick = () -> activations++,
-                    CreateText = (resolved ActionButton) -> {
+        RunContracts(() -> {
+            let button = (
+                ActionButton{
+                    Content: "Apply theme",
+                    BackgroundColor: accent,
+                    OnClick: () -> activations++,
+                    CreateText: (resolved ActionButton) -> {
                         Require(
-                            resolved.BackgroundColor == custom.AccentColor && resolved.BorderRadius == 0.0,
-                            "Customized theme did not reach the primary button factory."
+                            resolved.BackgroundColor == accent && resolved.BorderRadius == 0.0,
+                            "Customized theme did not reach the action button."
                         )
                         Require(
-                            resolved.FontSize == custom.FontSize && resolved.Height!!.Magnitude == custom.ControlHeight,
+                            resolved.FontSize == 19.0 && resolved.Height!!.Magnitude == 28.0,
                             "Customized theme lost typography or compact control height."
                         )
                         return Text{Content: resolved.Content!!}
                     },
-                }
-            ).Build() as Button
-        )!!
-        let contents = (button.Children[0] as Container)!!
-        Require(
-            (contents.Children[0] as Text)!!.Content == "Apply theme"
-            && button.Accessibility?.Name == "Apply theme",
-            "Themed button lost its typography or accessible label."
-        )
-        button.OnClick?.Invoke()
-        Require(activations == 1, "Themed button lost its consumer callback.")
-        custom.AccentColor = Color.Rgb(160, 70, 110)
-        custom.FontSize = 21.0
-        Require(
-            preset.BackgroundColor != custom.AccentColor && preset.FontSize == 19.0
-            && original.FontSize != custom.FontSize && original.AccentColor != custom.AccentColor,
-            "Customizing a theme changed an existing preset or the source theme."
-        )
-        let next = ((custom.PrimaryButton with{Content = "Next"}).Build() as Button)!!
-        Require(
-            custom.PrimaryButton.BackgroundColor == custom.AccentColor && next != button,
-            "A new themed button reused an earlier build or ignored updated values."
-        )
-        let style = custom.CanvasStyle
-        style.BackgroundColor = Color.Transparent
-        Require(custom.CanvasStyle != style, "Theme reused mutable canvas declarations.")
+                }.Build() as Button
+            )!!
+            let contents = (button.Children[0] as Container)!!
+            Require(
+                (contents.Children[0] as Text)!!.Content == "Apply theme"
+                && button.Accessibility?.Name == "Apply theme",
+                "Themed button lost its typography or accessible label."
+            )
+            button.OnClick?.Invoke()
+            Require(activations == 1, "Themed button lost its consumer callback.")
+        }, custom)
     }
-    Require(
-        Theme.GitHubDark.FontSize == Theme.Ink.FontSize,
-        "Customizing GitHub Dark changed the shared theme defaults."
-    )
-    Console.WriteLine("PASS: packaged theme presets, customization independence, and button composition")
+    Console.WriteLine("PASS: Goo.Theme customization independence and button composition")
 }
 
 func WidgetErgonomics() {

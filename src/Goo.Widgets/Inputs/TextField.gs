@@ -132,7 +132,7 @@ public data struct TextField {
     }
 
     internal func BuildContent(state TextFieldState? = nil) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let configureEntry = ConfigureEntry
         let configureRoot = ConfigureRoot
         let value = Value ?? ""
@@ -501,7 +501,7 @@ public data struct TextField {
         Padding: Edges{Left: input.PaddingHorizontal!!, Right: input.PaddingHorizontal!!},
         AlignItems: AlignItems.Center,
         JustifyContent: JustifyContent.Center,
-        BackgroundColor: Theme.Read().SunkenColor,
+        BackgroundColor: WidgetTheme.Read().SunkenColor,
         content,
     }
 }
@@ -571,7 +571,7 @@ internal class TextFieldState : Cell[TextField] {
     }
 
     internal func ActionButton(name string, icon ControlIcon, action Action) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let button = Button{
             Width: theme.ControlHeight,
             Height: Percent(100),

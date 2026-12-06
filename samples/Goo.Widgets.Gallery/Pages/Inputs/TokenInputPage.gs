@@ -9,7 +9,7 @@ internal class TokenInputExample : Cell {
     private var tokens[]string = []string{"alex@example.com", "invalid address"}
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         return Container{
             Width: 560,
             Gap: 16,

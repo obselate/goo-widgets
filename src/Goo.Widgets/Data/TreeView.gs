@@ -162,7 +162,7 @@ public open class TreeView : Cell[TreeViewInput] {
     private var rows List[TreeViewRow] = List[TreeViewRow]()
     private let typeAhead TypeAhead = TypeAhead()
     private var input TreeViewInput
-    private var theme Theme
+    private var theme WidgetTheme
     private var pointerFocus bool
     private var activeId string?
     private var anchorId string?
@@ -176,7 +176,7 @@ public open class TreeView : Cell[TreeViewInput] {
             value.SelectedId != input.SelectedId &&
             value.SelectedId != requestedSelection
         requestedSelection = nil
-        theme = Theme.Read()
+        theme = WidgetTheme.Read()
         let defaultHeight Length = 280
         input = value with{
             Virtualize = value.Virtualize ?? true,
@@ -256,7 +256,7 @@ public open class TreeView : Cell[TreeViewInput] {
         if revealSelection && Index(input.SelectedId) >= 0 {
             activeId = input.SelectedId
             let selectedId = activeId
-            Theme
+            WidgetTheme
                 .Key
                 .Window
                 .Post(

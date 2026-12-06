@@ -89,7 +89,7 @@ public open class SettingsLayout : Cell[SettingsLayoutInput], IDisposable {
         input = value
         let query = value.Query ?? ""
         let sections = value.Sections ?? []SettingsSection{}
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let narrow = width > 0 && width < value.NarrowWidth!!
         let root = Container{
             Handle: handle,

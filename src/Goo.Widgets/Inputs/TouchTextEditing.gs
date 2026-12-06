@@ -28,7 +28,7 @@ public open partial class TouchTextEditing : Cell[TouchTextEditingInput], IDispo
     private var handle ElementHandle?
     private var window Window?
     private var current TouchTextEditingInput
-    private var theme Theme
+    private var theme WidgetTheme
     private var focused bool
     private var visible bool
     private var disposed bool
@@ -70,8 +70,8 @@ public open partial class TouchTextEditing : Cell[TouchTextEditingInput], IDispo
         if content == nil || input.Editor == nil {
             throw ArgumentException("TouchTextEditing requires Content and an editor handle")
         }
-        theme = Theme.Read()
-        let owner = Theme.Key.Window
+        theme = WidgetTheme.Read()
+        let owner = WidgetTheme.Key.Window
         BindWindow(owner)
         viewport = viewportHandle.IsMounted ? viewportHandle.BorderBox : ElementRect{
             Width: owner.Size.Width,

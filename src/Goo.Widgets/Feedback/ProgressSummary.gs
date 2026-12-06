@@ -44,7 +44,7 @@ public data struct ProgressSummary {
 
     /// Builds a fresh labeled progress tree.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let createProgress = CreateProgress
         let createRoot = CreateRoot
         let label = Label ?? ""

@@ -67,7 +67,7 @@ public data struct SearchList {
     public func Build() Blob -> Cell.Mount[SearchList, SearchListState](nil, this)
 
     internal func BuildContent(indices[]int32, positions Dictionary[string, int32]) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let defaultWidth Length = 280.0
         let defaultHeight Length = 240.0
         let width = Width ?? defaultWidth
@@ -324,7 +324,7 @@ internal struct SearchListRow : IEquatable[SearchListRow] {
         (Options == other.Options || (Options?.Equals(other.Options) ?? false))
 
     internal func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let options = Options!!
         let item = Item with{Disabled = Item.Disabled || options.Owner.Disabled}
         let id = item.Id ?? ""

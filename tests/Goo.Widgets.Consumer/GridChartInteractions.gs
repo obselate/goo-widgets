@@ -5,6 +5,8 @@ import Goo.Widgets
 import Goo.Widgets.Charts
 import Goo.Widgets.Graphs
 import Goo.Widgets.Layout
+import Grid = Goo.Widgets.Layout.Grid
+import GridTrack = Goo.Widgets.Layout.GridTrack
 import Hexa.NET.SDL3
 import System
 import System.Collections.Generic
@@ -56,7 +58,7 @@ func GridChartContracts() {
             },
             ConfigureSlice: (input DonutChart, segment ChartSegment, prepared Shape) -> {
                 fraction += segment.Fraction
-                Require(segment.Series.Color == Theme.Read().SeriesPalette[segment.Index], "Donut chart ignored the series palette")
+                Require(segment.Series.Color == ConsumerTheme.Read().SeriesPalette[segment.Index], "Donut chart ignored the series palette")
                                     prepared.Fill = VectorPaint(Color.Parse("#22d3ee"))
 },
         }.Build() as Container
@@ -94,7 +96,7 @@ func GridChartContracts() {
                 ChartSeries{Id: "large", Label: "Large", Value: .75}
             },
             ConfigureSegment: (input StackedBar, segment ChartSegment, prepared Container) -> {
-                Require(segment.Series.Color == Theme.Read().SeriesPalette[segment.Index], "Stacked bar ignored the series palette order")
+                Require(segment.Series.Color == ConsumerTheme.Read().SeriesPalette[segment.Index], "Stacked bar ignored the series palette order")
                 }}.Build() as Container
     )!!
     Require(!((bar.Children[0] as Container)!!.Children[0]).Focusable, "Passive chart unexpectedly became focusable")

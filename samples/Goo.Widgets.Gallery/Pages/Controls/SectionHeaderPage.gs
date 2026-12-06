@@ -9,7 +9,7 @@ class SectionHeaderPage : GalleryPage {
     public override func Title() string -> "SectionHeader"
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         let defaultHeader = SectionHeader{Label: "Overview",}
 
         let accentMetaHeader = SectionHeader{

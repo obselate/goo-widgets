@@ -10,7 +10,7 @@ internal class SkeletonExample : Cell {
     private var animated bool = true
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         return Container{
             Width: Percent(100), MaxWidth: theme.ControlHeight * 12, Gap: theme.PanelPadding,
             Container{

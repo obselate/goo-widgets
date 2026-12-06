@@ -1,7 +1,6 @@
 package Goo.Widgets.Icons
 
 import Goo
-import Goo.Svg
 import Goo.Widgets
 import System
 import System.Collections.Generic
@@ -65,7 +64,7 @@ public class MaterialIcons {
                 Width: size,
                 Height: size,
                 Fit: ShapeFit.Contain,
-                Fill: VectorPaint(color ?? Theme.Read().TextColor),
+                Fill: VectorPaint(color ?? WidgetTheme.Read().TextColor),
                 UseCurrentColor: useCurrentColor,
                 Accessibility: Accessibility{Hidden: true},
             }

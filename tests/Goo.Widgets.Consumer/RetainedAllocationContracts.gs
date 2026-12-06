@@ -47,7 +47,7 @@ func RetainedAllocationContracts() {
         embedded.UpdatePreferences(PlatformPreferences{ReducedMotion: true})
         let root = RetainedAllocationHost(){Find = find, Count = Math.Max(0, count)}
         let window = Window{Root: root}
-        Theme.Attach(window)
+        ConsumerThemes.Attach(window)
         window.Attach(embedded)
         ThemeFrames(embedded)
         for index in 0 ... 30 {

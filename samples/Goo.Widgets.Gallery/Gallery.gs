@@ -17,7 +17,6 @@ import Goo.Widgets.Gallery.Pages.Graphs
 import Goo.Widgets.Gallery.Pages.Charts
 import Goo.Widgets.Gallery.Pages.Data
 import Goo.Widgets.Gallery.Pages.Content
-import Goo.Svg
 import System.Collections.Generic
 import System.IO
 
@@ -101,11 +100,8 @@ class Gallery : Cell, IDisposable {
     }
 
     internal func AttachWindow(window Window) {
-        Theme.Attach(window, Theme.Default with{
-            FontFamily = "Vend Sans", HeadingFontFamily = "Vend Sans",
-            Direction = RightToLeft ? Direction.RightToLeft: Direction.Auto
-        })
-        Theme.SetMode(window, ThemeMode.Dark)
+        window.Theme = GalleryTheme.Default(RightToLeft)
+        window.ThemeMode = ThemeMode.Dark
         if let previous = owningWindow { previous.PreviewKeyPressed -= PreviewKey }
         window.PreviewKeyPressed += PreviewKey
         owningWindow = window
@@ -191,7 +187,7 @@ class Gallery : Cell, IDisposable {
     }
 
     private func Sidebar() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         let list = Container{
             Key: "page-list", Handle: listHandle, FlexGrow: 1, FlexBasis: 0, MinHeight: 0, Gap: 12,
             OverflowY: Overflow.Scroll, ScrollbarY: theme.Scrollbar,
@@ -268,7 +264,7 @@ class Gallery : Cell, IDisposable {
                 FlexDirection: FlexDirection.Row, AlignItems: AlignItems.Center,
                 Container{
                     Width: 28, Height: 28, Accessibility: Accessibility{Hidden: true},
-                    (theme.CanvasColor == Theme.Ink.CanvasColor ? darkMark: lightMark).Render()
+                    Vector(theme.IsDark ? darkMark: lightMark)
                 },
                 Text{Content: "Goo Widgets", FontSize: 15, FontWeight: 600, LetterSpacing: -0.15}
             },
@@ -296,7 +292,7 @@ class Gallery : Cell, IDisposable {
                 Cell.Mount[ToggleGroupInput, ToggleGroup]("appearance", ToggleGroupInput{
                     Variant: ToggleGroupVariant.Segmented, Stretch: true, AccessibilityName: "Appearance",
                     Orientation: AccessibilityOrientation.Horizontal,
-                    SelectedIds: []string{theme.CanvasColor == Theme.Ink.CanvasColor ? "dark": "light"},
+                    SelectedIds: []string{theme.IsDark ? "dark": "light"},
                     Items: []ToggleOption{
                         ToggleOption{Id: "dark", Label: "Dark", Leading: MaterialIcons.Create("dark_mode", 16)},
                         ToggleOption{Id: "light", Label: "Light", Leading: MaterialIcons.Create("light_mode", 16)}
@@ -307,7 +303,7 @@ class Gallery : Cell, IDisposable {
                         button.BorderWidth = 1
                         },
                     OnSelectionChange: (ids[]string) -> {
-                        if ids.Length > 0 && owningWindow != nil { Theme.SetMode(owningWindow!!, ids[0] == "dark" ? ThemeMode.Dark: ThemeMode.Light) }
+                        if ids.Length > 0 && owningWindow != nil { owningWindow!!.ThemeMode = ids[0] == "dark" ? ThemeMode.Dark: ThemeMode.Light }
                     }
                 })
             }
@@ -315,7 +311,7 @@ class Gallery : Cell, IDisposable {
     }
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         let page = Registry.CurrentPage(currentIndex)
         page.OwningWindow = owningWindow
         let root = Container{
@@ -431,7 +427,6 @@ func CreateRegistry() GalleryRegistry -> GalleryRegistry([]GalleryCategory{
         SplitPanePage{DisplayTitle: "Split pane"},
         GridPage{DisplayTitle: "Grid"},
         WindowChromePage{DisplayTitle: "Window chrome"},
-        ThemeScopePage{DisplayTitle: "Theme scope"},
         GlassShellPage{DisplayTitle: "Glass shell"}
     }),
     GalleryCategory("Navigation", "explore", []GalleryPage{

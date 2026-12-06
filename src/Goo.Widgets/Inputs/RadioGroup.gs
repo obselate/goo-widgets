@@ -55,7 +55,7 @@ public open class RadioGroup : Cell[RadioGroupInput] {
     private let handles Dictionary[string, ElementHandle] = Dictionary[string, ElementHandle](StringComparer.Ordinal)
 
     protected override func Build(value RadioGroupInput) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         rightToLeft = theme.RightToLeft
         input = value with{
             Items = value.Items ?? []RadioOption{},

@@ -68,7 +68,7 @@ public data struct ToggleSwitch {
     var ConfigureRoot Action[ToggleSwitch, Container, Button]?
     /// Builds a fresh Goo switch tree after resolving props and factories.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let createThumb = CreateThumb
         let configureRoot = ConfigureRoot
         let fluent = theme.Controls == ControlStyle.Fluent

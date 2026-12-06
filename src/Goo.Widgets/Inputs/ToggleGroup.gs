@@ -69,7 +69,7 @@ public open class ToggleGroup : Cell[ToggleGroupInput] {
     private let handles Dictionary[string, ElementHandle] = Dictionary[string, ElementHandle](StringComparer.Ordinal)
 
     protected override func Build(value ToggleGroupInput) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         rightToLeft = theme.RightToLeft
         input = value with{
             Items = value.Items ?? []ToggleOption{},

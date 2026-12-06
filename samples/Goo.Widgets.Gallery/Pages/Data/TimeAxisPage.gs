@@ -10,7 +10,7 @@ internal class TimeAxisExample : Cell {
     private var selected string?
     private var overflow bool
     private func Event(input TimeAxisInput, placement TimeAxisPlacement, prepared Button) {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         prepared.BackgroundColor = placement.Event.Id == "release" ? theme.SuccessFillColor: theme.InfoFillColor
         if placement.Event.Id == selected {
             prepared.BorderWidth = 2

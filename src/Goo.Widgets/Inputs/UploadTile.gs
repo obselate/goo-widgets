@@ -57,7 +57,7 @@ public data struct UploadTile {
 
     /// Builds a fresh Goo element tree after resolving props and factories.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let bodySlot = Body
         let statusSlot = Status
         let actionSlot = Action

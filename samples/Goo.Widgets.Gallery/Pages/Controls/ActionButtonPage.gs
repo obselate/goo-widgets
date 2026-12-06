@@ -16,7 +16,7 @@ class ActionButtonDemo : Cell {
     private var pressed bool
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         return Container{
             Gap: 16,
             Container{

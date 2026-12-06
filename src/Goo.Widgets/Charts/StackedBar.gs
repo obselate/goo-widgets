@@ -45,7 +45,7 @@ public data struct StackedBar {
 
     /// Builds a fresh chart tree; normalization avoids overflow even for very large finite quantities.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let defaultHeight Length = 16.0
         let resolved = this with{
             Width = Width ?? Percent(100),

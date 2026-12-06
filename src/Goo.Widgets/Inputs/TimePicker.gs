@@ -38,7 +38,7 @@ public open class TimePicker : Cell[TimePickerInput] {
     private var requested bool
 
     protected override func Build(input TimePickerInput) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         current = input
         requested = false
         culture = input.Culture ?? theme.Locale
@@ -109,7 +109,7 @@ public open class TimePicker : Cell[TimePickerInput] {
             Width: Percent(100),
             Disabled: current.Disabled,
             ReadOnly: current.ReadOnly,
-            AccessibilityName: (current.AccessibilityName ?? Theme.Read().Text("Time")) + " " + Theme.Read().Text(key),
+            AccessibilityName: (current.AccessibilityName ?? WidgetTheme.Read().Text("Time")) + " " + WidgetTheme.Read().Text(key),
             Format: format,
             Parse: parse,
             OnChange: change,

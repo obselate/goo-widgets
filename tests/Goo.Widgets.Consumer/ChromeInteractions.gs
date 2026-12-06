@@ -113,7 +113,9 @@ func ChromePaint(window Window, row ElementHandle, foreground Color, background 
 func ChromePaintInteractions() {
     let host = ChromePaintHost()
     let window = Window{Title: "Chrome icon paint verification", Size: LayoutSize(320, 200), Root: host}
-    Theme.Attach(window, Theme.Ink with{OnAccentColor = Color.Black})
+    let inkOnAccent = Theme{BasedOn: ConsumerThemes.Ink(), FrameTheme: SystemTheme.Dark}
+    inkOnAccent.SetColor("on-accent", Color.Black)
+    ConsumerThemes.Attach(window, inkOnAccent)
     RunNativeWindow(window, () -> {
         window.Open()
         PumpFrames(window, 15)

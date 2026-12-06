@@ -3,6 +3,8 @@ package Goo.Widgets.Gallery.Pages.Layout
 import Goo
 import Goo.Widgets.Gallery
 import Goo.Widgets.Layout
+import Grid = Goo.Widgets.Layout.Grid
+import GridTrack = Goo.Widgets.Layout.GridTrack
 
 internal class GridExample : Cell {
     private var narrow bool

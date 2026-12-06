@@ -52,7 +52,7 @@ public open class TokenInput : Cell[TokenInputInput] {
 
     protected override func Build(input TokenInputInput) Blob {
         current = input
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let defaultWidth Length = 360
         let values = input.Value ?? []string{}
         if selected >= values.Length {
@@ -309,7 +309,7 @@ internal class TokenChip : Cell[TokenChipInput] {
             Selected: input.Selected,
             Invalid: input.Invalid,
             Disabled: input.Disabled,
-            Height: Theme.Read().ControlHeight - 8,
+            Height: WidgetTheme.Read().ControlHeight - 8,
             PaddingHorizontal: 8,
             OnClick: activate,
             OnRemove: input.ReadOnly ? nil: remove,

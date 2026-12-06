@@ -11,7 +11,7 @@ internal class RatingControlExample : Cell {
     public override func Build() Blob -> Container{
         Width: Percent(100),
         MaxWidth: 320,
-        Gap: Theme.Read().ControlGap,
+        Gap: GalleryTheme.Read().ControlGap,
         Cell.Mount[RatingControlInput, RatingControl]("rating", RatingControlInput{
             Value: rating,
             Step: 0.5,

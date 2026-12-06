@@ -9,7 +9,7 @@ internal open class RadioButtonExample : Cell {
     private var selected bool
 
     public override func Build() Blob -> Container{
-        Gap: Theme.Read().ControlGap,
+        Gap: GalleryTheme.Read().ControlGap,
         RadioButton{
             Label: "Priority",
             Value: selected,

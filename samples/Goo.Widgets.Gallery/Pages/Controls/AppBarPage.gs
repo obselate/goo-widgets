@@ -10,7 +10,7 @@ class AppBarPage : GalleryPage {
     public override func Title() string -> "AppBar"
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         let minimalTitleBar = AppBar{Title: "Dashboard Overview"}
         let leadingNav = Container{
             Width: 28.0,

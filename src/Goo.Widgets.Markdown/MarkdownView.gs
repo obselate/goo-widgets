@@ -32,13 +32,13 @@ public open class MarkdownView : Cell[MarkdownViewInput] {
     private var models[]MarkdownModel = []MarkdownModel{}
     private var source string?
     private var current MarkdownViewInput
-    private var theme Theme
+    private var theme MarkdownTheme
     private var headingCallback Action[IReadOnlyList[MarkdownHeading]]?
     private var headingList IReadOnlyList[MarkdownHeading] = []MarkdownHeading{}
     private var buildRow Func[MarkdownModel, Blob]?
 
     protected override func Build(input MarkdownViewInput) Blob {
-        let nextTheme = Theme.Read()
+        let nextTheme = MarkdownTheme.Read()
         let options = input with{
             FontSize = input.FontSize == 0.0 ? nextTheme.FontSize: input.FontSize,
             FontFamily = input.FontFamily ?? nextTheme.FontFamily,
@@ -139,7 +139,7 @@ public open class MarkdownView : Cell[MarkdownViewInput] {
         }
     }
 
-    private func Block(model MarkdownModel, weight float64, alignment TextAlign, current MarkdownViewInput, theme Theme) Blob {
+    private func Block(model MarkdownModel, weight float64, alignment TextAlign, current MarkdownViewInput, theme MarkdownTheme) Blob {
         let info = model.Block
         var content Blob
         if info.Kind == MarkdownBlockKind.Heading {
@@ -207,7 +207,7 @@ public open class MarkdownView : Cell[MarkdownViewInput] {
 
     private func OpenLink(target string) -> InvokeInputCallback(current.OnLink, target)
 
-    private func Leaf(model MarkdownModel, size float64, weight float64, alignment TextAlign, current MarkdownViewInput, theme Theme) Blob {
+    private func Leaf(model MarkdownModel, size float64, weight float64, alignment TextAlign, current MarkdownViewInput, theme MarkdownTheme) Blob {
         let path = model.Path
         let text = model.Block.Text ?? ""
         if !leaves.TryGetValue(path, out var stamp) {
@@ -224,7 +224,7 @@ public open class MarkdownView : Cell[MarkdownViewInput] {
         )
     }
 
-    private func ListBlockView(model MarkdownModel, current MarkdownViewInput, theme Theme) Blob {
+    private func ListBlockView(model MarkdownModel, current MarkdownViewInput, theme MarkdownTheme) Blob {
         let list = Column(theme.Spacing)
         let listAccessibility = if let configured = list.Accessibility { Accessibility{...configured} } else { Accessibility{} }
         listAccessibility.Role = AccessibilityRole.List
@@ -262,7 +262,7 @@ public open class MarkdownView : Cell[MarkdownViewInput] {
         return list
     }
 
-    private func Table(model MarkdownModel, current MarkdownViewInput, theme Theme) Blob {
+    private func Table(model MarkdownModel, current MarkdownViewInput, theme MarkdownTheme) Blob {
         var columns = 0
         for row in model.Children {
             columns = Math.Max(columns, row.Children.Length)

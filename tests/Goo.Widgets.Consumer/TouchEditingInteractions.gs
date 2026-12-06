@@ -61,7 +61,7 @@ func TouchEditingOwnership() {
     let root = TouchEditingOwnershipHost()
     let semantics = SearchListSemantics()
     let window = Window{Root: root, AccessibilityAdapter: semantics}
-    Theme.Attach(window)
+    ConsumerThemes.Attach(window)
     window.Attach(host)
     host.SetFocused(true)
     ThemeFrames(host)

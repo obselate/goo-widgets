@@ -11,12 +11,13 @@ import System.IO
 import System.Reflection
 
 func FocusProperty(value object, name string) object {
-    let property = value.GetType().GetProperty(
-        name,
-        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
-    )
+    let flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
+    if let property = value.GetType().GetProperty(name, flags) {
+        return property.GetValue(value) ?? throw InvalidOperationException("Missing focus property: " + name)
+    }
+    let field = value.GetType().GetField(name, flags)
     ?? throw MissingMemberException(value.GetType().FullName, name)
-    return property.GetValue(value) ?? throw InvalidOperationException("Missing focus property: " + name)
+    return field.GetValue(value) ?? throw InvalidOperationException("Missing focus field: " + name)
 }
 
 func FocusField(value object, name string) object {
@@ -194,21 +195,17 @@ func FocusGoldens() {
     page.Window = window
     var captures = 0
     var failures = 0
+    let savedCulture = CultureInfo.CurrentCulture
+    CultureInfo.CurrentCulture = CultureInfo.InvariantCulture
+    try {
     RunNativeWindow(window, () -> {
-        Theme.Attach(
-            window,
-            Theme.Default with{
-                FontFamily = "DejaVu Sans",
-                HeadingFontFamily = "DejaVu Sans",
-                MonoFontFamily = "DejaVu Sans Mono",
-                Culture = CultureInfo.InvariantCulture
-            }
-        )
+        window.Theme = ConsumerThemes.DefaultDejaVu()
+        window.ThemeMode = ThemeMode.Light
         window.Open()
         Require(window.RequestActivation() == WindowOperationResult.Accepted, "Focus fixture activation was rejected.")
         FocusSettled(window, adapter, false)
         for mode in[]ThemeMode{ThemeMode.Light, ThemeMode.Dark} {
-            Theme.SetMode(window, mode)
+            window.ThemeMode = mode
             for scale in[]float64{1, 1.5} {
                 window.UiScale = float32(scale)
                 for layout in[]string{"plain", "rounded", "toolbar"} {
@@ -250,17 +247,17 @@ func FocusGoldens() {
                             }
                             if control == "FindBar" && focused.Name == "Find" {
                                 let options = FeedbackNode(adapter, AccessibilityRole.Button, "Regular expression").Bounds
-                                let border = Theme.Read(window).BorderWidth
+                                let border = ConsumerTheme.Read(window).BorderWidth
                                 bounds = ElementRect{
                                     X: bounds.X - border, Y: bounds.Y - border,
-                                    Width: options.X + options.Width - bounds.X + Theme.Read(window).ControlPadding + border * 2,
+                                    Width: options.X + options.Width - bounds.X + ConsumerTheme.Read(window).ControlPadding + border * 2,
                                     Height: bounds.Height + border * 2,
                                 }
                             }
                             var popup ElementRect?
                             if control == "TriggerMenu" {
                                 if let list = SelectorFindRole(adapter.Tree?.Root, AccessibilityRole.List) {
-                                    let padding = Theme.Read(window).Spacing + Theme.Read(window).BorderWidth
+                                    let padding = ConsumerTheme.Read(window).Spacing + ConsumerTheme.Read(window).BorderWidth
                                     popup = ElementRect{
                                         X: list.Bounds.X - padding, Y: list.Bounds.Y - padding,
                                         Width: list.Bounds.Width + padding * 2, Height: list.Bounds.Height + padding * 2,
@@ -318,6 +315,9 @@ func FocusGoldens() {
             }
         }
     })
+    } finally {
+        CultureInfo.CurrentCulture = savedCulture
+    }
     timer.Stop()
     Console.WriteLine(
         "FOCUS controls=" + page.Controls.Length.ToString() + " crops=" + captures.ToString() +

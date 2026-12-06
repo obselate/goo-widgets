@@ -31,7 +31,7 @@ internal class MenuExample : Cell {
     }
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         let left = openLeft != (theme.Direction == Direction.RightToLeft)
         var menu = MenuInput{
             Open: isOpen,

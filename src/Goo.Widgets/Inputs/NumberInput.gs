@@ -85,7 +85,7 @@ public open class NumberInput : Cell[NumberInputInput] {
 
     protected override func Build(input NumberInputInput) Blob {
         current = input
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         locale = theme.Locale
         if !Double.IsFinite(input.Value) || (input.Minimum != nil && !Double.IsFinite(input.Minimum!!))
         || (input.Maximum != nil && !Double.IsFinite(input.Maximum!!))
@@ -410,7 +410,7 @@ public open class NumberInput : Cell[NumberInputInput] {
     }
 
     private func SpinButton(name string, icon ControlIcon, direction float64) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let radius = Math.Max(0, theme.ControlRadius!! - theme.BorderWidth)
         let button = Button{
             Width: 26,

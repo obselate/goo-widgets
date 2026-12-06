@@ -17,7 +17,7 @@ internal class TeachingTipExample : Cell {
     }
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         return Container{
             Width: Percent(100), MaxWidth: 640.0, MinHeight: theme.ControlHeight * 6, Gap: theme.ControlGap,
             Container{Handle: anchor, ActionButton{Content: "Bookmark", OnClick: () -> {

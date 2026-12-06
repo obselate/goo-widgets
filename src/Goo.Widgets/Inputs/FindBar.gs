@@ -60,7 +60,7 @@ public data struct FindBar {
     public func Build() Blob -> Cell.Mount[FindBar, FindBarState](nil, this)
 
     internal func BuildContent(state FindBarState) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let ready = !Disabled && Error == nil && !String.IsNullOrEmpty(Query) && MatchCount > 0
         let count = Math.Max(0, MatchCount)
         let status = theme.Text("{0} of {1}", Math.Clamp(ActiveMatch, 0, count), count)
@@ -190,7 +190,7 @@ internal class FindBarState : Cell[FindBar] {
         let previous = current
         let previousField = QueryField
         current = input
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let groupName = theme.Text("Find and replace")
         if GroupAccessibility?.Name != groupName {
             GroupAccessibility = Accessibility{Role: AccessibilityRole.Group, Name: groupName}
@@ -252,7 +252,7 @@ internal class FindBarField : Cell[FindBarFieldInput] {
     protected override func Build(field FindBarFieldInput) Blob {
         let input = field.Value
         current = input
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let size = theme.ControlHeight - 8.0
         return TextField{
             Value: input.Query,
@@ -301,7 +301,7 @@ internal class FindBarIcon : Cell[FindBarIconInput] {
         let disabled = input.Disabled
         let action = input.Action
         let on = input.On
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let button = Button{
             Width: size,
             Height: size,

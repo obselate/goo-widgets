@@ -99,7 +99,7 @@ public open class SplitPane : Cell[SplitPaneInput], IDisposable {
     }
 
     protected override func Build(value SplitPaneInput) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         rightToLeft = theme.RightToLeft
         if !Double.IsFinite(value.Value) || !Double.IsFinite(value.MinimumFirst) || !Double.IsFinite(
             value.MinimumSecond

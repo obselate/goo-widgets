@@ -9,7 +9,7 @@ class SpinnerPage : GalleryPage {
     public override func Title() string -> "Spinner"
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         let root = Container{
             Gap: 24,
         }

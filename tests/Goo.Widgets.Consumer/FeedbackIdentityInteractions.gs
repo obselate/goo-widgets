@@ -320,10 +320,10 @@ func FeedbackIdentityInteractions() {
     RunNativeWindow(proof, () -> {
         proof.Open()
         gallery.AttachWindow(proof)
-        Theme.SetMode(proof, ThemeMode.Light)
+        proof.ThemeMode = ThemeMode.Light
         PumpFrames(proof, 12)
         CaptureIssueProof(proof, "feedback-identity-light")
-        Theme.SetMode(proof, ThemeMode.Dark)
+        proof.ThemeMode = ThemeMode.Dark
         PumpFrames(proof, 12)
         CaptureIssueProof(proof, "feedback-identity-dark")
     })
@@ -389,7 +389,7 @@ func SkeletonInteractions() {
     let host = SkeletonHost()
     let semantics = SearchListSemantics()
     let window = Window{Title: "Skeleton verification", Size: LayoutSize(640, 480), Root: host, AccessibilityAdapter: semantics}
-    Theme.Attach(window, Theme.Ink)
+    ConsumerThemes.Attach(window, ConsumerThemes.Ink())
     var presents int32
     window.PresentationAccepted += (accepted WindowPresentationAccepted) -> { presents++ }
     RunNativeWindow(window, () -> {
@@ -441,8 +441,8 @@ func SkeletonInteractions() {
         Require(presents == idlePresents, "Static Skeleton continued presenting frames")
         Require(SkeletonDifference(still, ThemeCapture(window)) == 0 && host.Builds == staticBuilds,
             "Static Skeleton changed paint or rebuilt")
-        for palette in []Theme{Theme.Ink, Theme.Bone, Theme.Ink.WithHighContrast()} {
-            Theme.Attach(window, palette)
+        for palette in []Theme{ConsumerThemes.Ink(), ConsumerThemes.Bone(), ConsumerThemes.WithHighContrast(ConsumerThemes.Ink())} {
+            ConsumerThemes.Attach(window, palette)
             for width in []int32{480, 900, 1600, 2560} {
                 window.Size = LayoutSize(float64(width) / window.UiScale, float64(width == 2560 ? 1440: 480) / window.UiScale)
                 window.UiScale = 1.5F

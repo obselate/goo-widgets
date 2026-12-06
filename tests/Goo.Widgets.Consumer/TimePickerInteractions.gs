@@ -16,7 +16,7 @@ internal class TimePickerHost : Cell {
     internal var Changes int32
 
     public override func Build() Blob -> Container{
-        Padding: Theme.Read().ControlPadding,
+        Padding: ConsumerTheme.Read().ControlPadding,
         Width: Percent(100),
         Cell.Mount[TimePickerInput, TimePicker]("time", TimePickerInput{
             Value: Value,
@@ -41,11 +41,14 @@ func TimePickerInteractions() {
     let host = TimePickerHost()
     let semantics = SearchListSemantics()
     let window = Window{Root: ApplicationRoot(host), Size: LayoutSize(420, 180), AccessibilityAdapter: semantics}
+    let savedCulture = CultureInfo.CurrentCulture
+    CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-GB")
+    try {
     RunNativeWindow(window, () -> {
         window.Open()
         let id = OnlyNativeWindow()
-        for palette in []Theme{Theme.Bone, Theme.Ink, Theme.Ink.WithHighContrast()} {
-            Theme.Attach(window, palette with{Culture = CultureInfo.GetCultureInfo("en-GB")})
+        for palette in []Theme{ConsumerThemes.Bone(), ConsumerThemes.Ink(), ConsumerThemes.WithHighContrast(ConsumerThemes.Ink())} {
+            ConsumerThemes.Attach(window, palette)
             host.Culture = nil
             host.Value = TimeOnly(23, 45)
             host.Rebuild()
@@ -132,4 +135,7 @@ func TimePickerInteractions() {
         }
         Console.WriteLine("PASS: TimePicker culture 12/24 hour segment spin minute increment clear controlled read-only disabled accessibility light dark high-contrast")
     })
+    } finally {
+        CultureInfo.CurrentCulture = savedCulture
+    }
 }

@@ -54,7 +54,7 @@ public data struct Drawer {
 
     /// Builds a fresh Goo element tree after resolving props and factories.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let createRoot = CreateRoot
         let defaultClosedTransform = if FromEnd != theme.RightToLeft {
             PanelTransform{TranslateX: Percent(100.0)}

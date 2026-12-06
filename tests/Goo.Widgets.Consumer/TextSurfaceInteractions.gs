@@ -257,7 +257,7 @@ func TextSurfaceInteractions() {
             "CodeBlock did not use read-only core presentation"
         )
         Require(
-            host.HighlightColor == Theme.Read(window).Syntax.Keyword,
+            host.HighlightColor == ConsumerTheme.Read(window).Syntax.Keyword,
             "CodeBlock highlight did not use Theme syntax palette"
         )
         let highlights = host.Highlights
@@ -280,7 +280,7 @@ func TextSurfaceInteractions() {
                 TextCoordinateSpace.Element,
                 out var line
             ) &&
-                Math.Abs(foldedHeight - 2 * line.Height - 2 * Theme.Read(window).ControlPadding) < 1,
+                Math.Abs(foldedHeight - 2 * line.Height - 2 * ConsumerTheme.Read(window).ControlPadding) < 1,
             "Folded CodeBlock did not show exactly two lines"
         )
         TextSurfaceActivate(window, semantics, "Copy code")
@@ -368,7 +368,7 @@ func TextSurfaceGalleryProof() {
             let semantics = SearchListSemantics{}
             let window = Window{Root: gallery, Size: LayoutSize(1100, 800), Title: title, AccessibilityAdapter: semantics}
             gallery.AttachWindow(window)
-            Theme.SetMode(window, mode)
+            window.ThemeMode = mode
             RunNativeWindow(window, () -> {
                 window.Open()
                 PumpFrames(window, 15)

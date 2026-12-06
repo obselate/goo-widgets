@@ -98,7 +98,7 @@ public open partial class GraphCanvas : Cell[GraphCanvasInput] {
     private var marqueeToggle bool
 
     protected override func Build(input GraphCanvasInput) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         resolved = Resolve(input, theme)
         viewport = resolved.Viewport
         RefreshTouchNodes()
@@ -134,7 +134,7 @@ public open partial class GraphCanvas : Cell[GraphCanvasInput] {
         return root
     }
 
-    private func Resolve(input GraphCanvasInput, theme Theme) GraphCanvasInput {
+    private func Resolve(input GraphCanvasInput, theme WidgetTheme) GraphCanvasInput {
         let minimumZoom = if input.MinimumZoom == 0.0 {
             0.1
         } else {

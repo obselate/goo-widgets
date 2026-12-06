@@ -21,7 +21,7 @@ internal class TabBarExample : Cell {
     private var added int32
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         var label = selected
         for item in items {
             if item.Id == selected {

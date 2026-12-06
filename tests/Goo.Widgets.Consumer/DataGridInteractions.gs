@@ -322,7 +322,7 @@ internal class DataGridEmptyHost : Cell {
 func DataGridHeightInteractions() {
     let empty = DataGridEmptyHost()
     let emptyWindow = Window{Title: "DataGrid empty content", Size: LayoutSize(400, 300), Root: empty}
-    Theme.Attach(emptyWindow, Theme.Default)
+    ConsumerThemes.Attach(emptyWindow, ConsumerThemes.Default())
     RunNativeWindow(emptyWindow, () -> {
         emptyWindow.Open()
         WaitVirtual(emptyWindow, () -> empty.Message.IsMounted)
@@ -337,7 +337,7 @@ func DataGridHeightInteractions() {
     })
     let measured = DataGridInitialHost()
     let initial = Window{Title: "DataGrid initial measurement", Size: LayoutSize(1540, 960), Root: measured, SmoothScrolling: false}
-    Theme.Attach(initial, Theme.Default)
+    ConsumerThemes.Attach(initial, ConsumerThemes.Default())
     RunNativeWindow(initial, () -> {
         initial.Open()
         WaitVirtual(initial, () -> measured.Header.IsMounted && measured.First?.Handle?.IsMounted == true)
@@ -361,7 +361,7 @@ func DataGridHeightInteractions() {
     })
     let host = DataGridHeightHost()
     let window = Window{Title: "DataGrid mixed heights", Size: LayoutSize(400, 300), Root: host, SmoothScrolling: false}
-    Theme.Attach(window, Theme.Default)
+    ConsumerThemes.Attach(window, ConsumerThemes.Default())
     RunNativeWindow(window, () -> {
         window.Open()
         PumpFrames(window, 12)
@@ -599,7 +599,7 @@ func DataGridHeightInteractions() {
         host.WidthCase = 1
         host.Rebuild()
         PumpFrames(window, 12)
-        let headerPadding = 2.0 * Theme.Read(window).ControlPadding
+        let headerPadding = 2.0 * ConsumerTheme.Read(window).ControlPadding
         Require(
             Math.Abs(host.WidthA.BorderBox.Width + headerPadding - (host.Root!!.Handle!!.ContentBox.Width - 100.0)) < .1 &&
                 Math.Abs(host.WidthB.BorderBox.Width + headerPadding - 100.0) < .1,
@@ -1153,7 +1153,7 @@ func DataGridNavigationInteractions() {
         AccessibilityAdapter: semantics,
         SmoothScrolling: false
     }
-    Theme.Attach(window, Theme.Default)
+    ConsumerThemes.Attach(window, ConsumerThemes.Default())
     RunNativeWindow(window, () -> {
         window.Open()
         PumpFrames(window, 12)
@@ -1364,14 +1364,14 @@ func DataGridInteractions() {
         Root: host,
         AccessibilityAdapter: semantics
     }
-    Theme.Attach(window, Theme.Default)
+    ConsumerThemes.Attach(window, ConsumerThemes.Default())
     RunNativeWindow(window, () -> {
         window.Open()
         PumpFrames(window, 20)
         let id = OnlyNativeWindow()
         GridAligned(host, "name")
         GridAligned(host, "state")
-        let theme = Theme.Read(window)
+        let theme = ConsumerTheme.Read(window)
         let gridX = host.Root!!.Handle!!.ContentBox.X
         let check = host.Checks["alpha"].Handle!!.BorderBox
         Require(
@@ -1612,7 +1612,7 @@ func DataGridInteractions() {
         host.Rebuild()
         PumpFrames(window, 12)
         let fittedWidth = host.Root!!.Handle!!.ContentBox.Width - 14.0
-        let leading = 36.0 + Theme.Read(window).ControlHeight
+        let leading = 36.0 + ConsumerTheme.Read(window).ControlHeight
         let normalWidths = GridColumnWidths(semantics)
         let nameWidth = normalWidths[0]
         let stateWidth = normalWidths[1]
@@ -1823,7 +1823,7 @@ func DataGridLogicalEditingFocus() {
     let host = DataGridEditHost()
     let semantics = SearchListSemantics()
     let window = Window{Root: host, AccessibilityAdapter: semantics}
-    Theme.Attach(window, Theme.Default)
+    ConsumerThemes.Attach(window, ConsumerThemes.Default())
     window.Attach(embedded)
     embedded.SetFocused(false)
     ThemeFrames(embedded)
@@ -1879,7 +1879,7 @@ func DataGridEditingInteractions() {
     let host = DataGridEditHost()
     let semantics = SearchListSemantics()
     let window = Window{Title: "DataGrid cell editing", Size: LayoutSize(520, 340), Root: host, SmoothScrolling: false, AccessibilityAdapter: semantics}
-    Theme.Attach(window, Theme.Default)
+    ConsumerThemes.Attach(window, ConsumerThemes.Default())
     RunNativeWindow(window, () -> {
         window.Open()
         Require(window.RequestActivation() == WindowOperationResult.Accepted, "Editing window activation failed")

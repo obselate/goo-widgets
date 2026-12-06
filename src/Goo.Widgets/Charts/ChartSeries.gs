@@ -32,7 +32,7 @@ public data struct ChartSegment {
 
 internal class ChartParts {
     shared {
-        internal func Resolve(series[]ChartSeries, theme Theme)[]ChartSegment {
+        internal func Resolve(series[]ChartSeries, theme WidgetTheme)[]ChartSegment {
             let ids = HashSet[string](StringComparer.Ordinal)
             var scale = 0.0
             for item in series {
@@ -83,7 +83,7 @@ internal class ChartParts {
             blob.Accessibility = blobAccessibility
         }
 
-        internal func Legend[T](owner T, segments[]ChartSegment, label Func[T, ChartSegment, Text, Text]?, theme Theme) Container {
+        internal func Legend[T](owner T, segments[]ChartSegment, label Func[T, ChartSegment, Text, Text]?, theme WidgetTheme) Container {
             let root = Container{
                 FlexDirection: FlexDirection.Row,
                 FlexWrap: FlexWrap.Wrap,
@@ -121,7 +121,7 @@ internal class ChartParts {
             return root
         }
 
-        internal func Summary(segments[]ChartSegment, theme Theme) string {
+        internal func Summary(segments[]ChartSegment, theme WidgetTheme) string {
             let labels = List[string]()
             for segment in segments {
                 labels.Add(segment.Summary!!)

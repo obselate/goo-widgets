@@ -57,7 +57,7 @@ public open class ColorPicker : Cell[ColorPickerInput], IDisposable {
     private let wheelHandle ElementHandle = ElementHandle{}
     private let wheelSource ColorWheelSource = ColorWheelSource(384)
     private var resolved ColorPickerInput
-    private var theme Theme
+    private var theme WidgetTheme
     private var currentRgb int32
     private var currentMode ColorMode
     private var lastExternalMode ColorMode?
@@ -72,7 +72,7 @@ public open class ColorPicker : Cell[ColorPickerInput], IDisposable {
     }
 
     protected override func Build(input ColorPickerInput) Blob {
-        theme = Theme.Read()
+        theme = WidgetTheme.Read()
         resolved = Resolve(input)
         if !initialized {
             currentRgb = input.Value

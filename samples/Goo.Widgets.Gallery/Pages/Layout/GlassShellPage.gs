@@ -19,7 +19,7 @@ internal class GlassShell : Cell {
     private var recent[]string = []string{"budget"}
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         return Container{
             BasedOn: theme.GlassStyle,
             Width: Percent(100),
@@ -121,7 +121,7 @@ internal class GlassShell : Cell {
         FlexGrow: 1,
         MinWidth: 0,
         FlexDirection: FlexDirection.Row,
-        Gap: Theme.Read().Spacing * 2.0,
+        Gap: GalleryTheme.Read().Spacing * 2.0,
         Cell.Mount[TreeViewInput, TreeView](
             "folders",
             TreeViewInput{
@@ -214,15 +214,15 @@ internal class GlassShell : Cell {
 internal class GlassShellPage : GalleryPage {
     override func Title() string -> "Glass shell"
 
-    override func Build() Blob -> ThemeScope{
-        Value: Theme.Read().WithGlass(),
-        Content: () -> Container{
+    override func Build() Blob -> Theme.Scope(
+        GalleryTheme.WithGlass(Theme.Read()),
+        () -> Container{
             Width: Percent(100),
             MaxWidth: 900,
             Height: 520,
-            BackgroundColor: Theme.Read().CanvasColor,
-            BorderRadius: Theme.Read().PanelRadius!!,
+            BackgroundColor: GalleryTheme.Read().CanvasColor,
+            BorderRadius: GalleryTheme.Read().PanelRadius!!,
             Cell.Mount[GlassShell]("glass-shell"),
-        },
-    }
+        }
+    )
 }

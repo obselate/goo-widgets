@@ -9,7 +9,7 @@ internal open class ToggleButtonExample : Cell {
     private var pinned bool
 
     public override func Build() Blob -> Container{
-        Gap: Theme.Read().ControlGap,
+        Gap: GalleryTheme.Read().ControlGap,
         ToggleButton{Content: "Pinned", Value: pinned, OnChange: (value bool) -> { pinned = value }},
         ToggleButton{Content: "Muted", Value: true},
         ToggleButton{Content: "Archived", Value: true, Disabled: true},

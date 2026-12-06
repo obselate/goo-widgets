@@ -61,7 +61,7 @@ public data struct Badge {
 
     /// Builds a fresh Goo tree, resolving props before invoking either primitive factory.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         if let anchor = Anchor {
             let badge = (this with{Anchor = nil}).Build()
             badge.Position = PositionType.Absolute
@@ -227,7 +227,7 @@ public data struct StatusIndicator {
 
     /// Builds a status marker and label. Running uses Spinner.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let tone = Tone ??
             (
             switch State {

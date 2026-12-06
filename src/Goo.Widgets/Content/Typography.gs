@@ -57,7 +57,7 @@ public data struct Typography {
 
     /// Creates styled text. H1 through H6 expose their heading level.
     public func Build() Text {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let heading = Variant >= TextVariant.H1 && Variant <= TextVariant.H6
         let level = HeadingLevel ?? (heading ? int32(Variant): 0)
         if level < 0 || level > 6 || HeadingLevel == 0 {

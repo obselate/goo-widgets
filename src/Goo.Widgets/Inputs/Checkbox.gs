@@ -72,7 +72,7 @@ public data struct Checkbox {
 
     /// Builds a fresh Goo checkbox button or labeled interactive row.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let configureRoot = ConfigureRoot
         let onChange = OnChange
         let state = if Value == AccessibilityChecked.Unspecified {

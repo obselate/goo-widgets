@@ -88,7 +88,7 @@ public data struct NavigationRailInput {
     /// Return a fresh element or the supplied default.
     var CreateRoot Func[NavigationRailInput, []Button, Container]?
 
-    internal func Resolve(theme Theme) NavigationRailInput -> this with{
+    internal func Resolve(theme WidgetTheme) NavigationRailInput -> this with{
         Items = Items ?? []NavigationItem{},
         Groups = Groups ?? []NavigationGroup{},
         BottomItems = BottomItems ?? []NavigationItem{},
@@ -126,7 +126,7 @@ public open class NavigationRail : Cell[NavigationRailInput] {
     private var hasFocus bool
 
     protected override func Build(value NavigationRailInput) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         input = value.Resolve(theme)
         let resolved = input
         let configureItem = value.ConfigureItem

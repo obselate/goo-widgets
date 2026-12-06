@@ -64,7 +64,7 @@ public open class StatusBar : Cell[StatusBarInput], IDisposable {
     }
 
     protected override func Build(input StatusBarInput) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let startItems = input.Start ?? []StatusBarItem{}
         let items = List[StatusBarItem](startItems)
         items.AddRange(input.End ?? []StatusBarItem{})
@@ -149,7 +149,7 @@ public open class StatusBar : Cell[StatusBarInput], IDisposable {
     }
 
     private func BuildItem(item StatusBarItem, window Window?) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let leading = Container{FlexDirection: FlexDirection.Row, AlignItems: AlignItems.Center, Gap: theme.Spacing}
         if item.Busy {
             leading.Children.Add(

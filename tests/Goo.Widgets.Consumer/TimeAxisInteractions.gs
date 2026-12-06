@@ -101,7 +101,7 @@ func TimeAxisContracts() {
     using let embedded = ThemePreferenceHost()
     embedded.Resize(700, 360, 700, 360)
     let window = Window{Root: host}
-    Theme.Attach(window, Theme.Default)
+    ConsumerThemes.Attach(window, ConsumerThemes.Default())
     window.Attach(embedded)
     embedded.RenderFrame(0.016)
     let first = host.Buttons["close-first"].Handle!!.BorderBox

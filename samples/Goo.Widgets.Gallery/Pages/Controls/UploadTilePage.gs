@@ -10,7 +10,7 @@ class UploadTilePage : GalleryPage {
     public override func Title() string -> "UploadTile"
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         let waitingTile = UploadTile{
             AccessibilityName: "Waiting file upload specimen",
             Size: 140.0,

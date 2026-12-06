@@ -356,7 +356,7 @@ func FeedbackTree(window Window, adapter SearchListSemantics) {
     )
     PumpFrames(window, 12)
     let box = FeedbackNode(adapter, AccessibilityRole.TreeItem, "All hosts").Bounds
-    let theme = Theme.Read(window)
+    let theme = ConsumerTheme.Read(window)
     FeedbackClick(
         window,
         ElementRect{

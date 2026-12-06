@@ -3,7 +3,7 @@ package Goo.Widgets
 import Goo
 import System
 
-public data partial struct Theme {
+internal data partial struct WidgetTheme {
     internal prop ChromeColor Color {
         get -> GlassColor == nil ? PanelColor: Color.Transparent
     }
@@ -26,16 +26,13 @@ public data partial struct Theme {
         return Legible(text, target, surface, HighContrast ? 7.0: 4.5)
     }
 
-    /// Stroke of buttons, text fields and combo boxes.
     internal prop ControlStroke Color {
         get -> Controls == ControlStyle.Fluent ? BorderColor: InputBorderColor
     }
 
-    /// Text field border. Fluent adds a strong bottom edge.
     internal func FieldBorder(color Color, bottom Color? = nil) Edges[Color] -> Controls == ControlStyle.Fluent ?
         Edges[Color]{Top: color, Right: color, Left: color, Bottom: bottom ?? StrongBorderColor}: Edges[Color]{Top: color, Right: color, Bottom: color, Left: color}
 
-    /// Focused text field: the focus ring, or a Fluent accent line at the bottom.
     internal prop FieldFocusStyle Style {
         get -> Controls == ControlStyle.Fluent ? Style{BackgroundColor: FieldColor, BorderColor: FieldBorder(BorderColor, AccentColor),
             BoxShadows: []BoxShadow{BoxShadow{Inset: true, OffsetY: -1.0, Color: AccentColor}}, OutlineColor: Color.Transparent}: FocusStyle
@@ -85,8 +82,6 @@ public data partial struct Theme {
         target.DisabledStyle = disabled
     }
 
-    /// Dims caller slot content once. Inherited text takes the enabled color so the disabled text color does not dim it again.
-    /// Set fill when the content fills its parent, so the wrapper grows and lays the content out like that parent.
     internal func DisabledSlot(
         content Blob,
         color Color,
@@ -111,12 +106,10 @@ public data partial struct Theme {
 
     internal prop PressTransitions []TransitionProperty { get -> pressTransitions }
 
-    /// Accent for the Indicator pill and rail marker, kept at 3:1 against the selected row.
     internal prop IndicatorColor Color {
         get -> Legible(AccentColor, TextColor, HighContrast ? SelectedFill(ActiveColor): HoverColor, 3.0)
     }
 
-    /// Accent bar for an Indicator row. Add it to the selected row only.
     internal func SelectionBar() Container -> Container{
         Key: "selection-bar",
         Position: PositionType.Absolute,
@@ -128,8 +121,7 @@ public data partial struct Theme {
         Container{Width: 3, Height: 16, BorderRadius: 1.5, BackgroundColor: IndicatorColor},
     }
 
-    /// Fresh root declarations. Place BasedOn before application overrides.
-    public prop CanvasStyle Style {
+    internal prop CanvasStyle Style {
         get -> Style{
             BackgroundColor: CanvasColor,
             Color: TextColor,
@@ -140,9 +132,7 @@ public data partial struct Theme {
         }
     }
 
-    /// Fresh glass window root: GlassColor in PanelRadius corners with a hairline and a top highlight.
-    /// Drop the radius and border while the window is maximized.
-    public prop GlassStyle Style {
+    internal prop GlassStyle Style {
         get -> Style{
             BasedOn: CanvasStyle,
             BackgroundColor: GlassColor ?? CanvasColor,
@@ -153,9 +143,7 @@ public data partial struct Theme {
         }
     }
 
-    /// Fresh panel declarations. WithGlass themes add a hairline, a top highlight and a contact shadow.
-    /// Native themes over a system material float the panel on ElevationMd.
-    public prop PanelStyle Style {
+    internal prop PanelStyle Style {
         get -> Style{
             BackgroundColor: PanelColor,
             BorderColor: Glass ? HairlineColor: BorderColor,
@@ -166,8 +154,7 @@ public data partial struct Theme {
         }
     }
 
-    /// Fresh menu, popover, tooltip and dialog declarations. WithGlass themes blur what is behind and add depth.
-    public prop OverlayStyle Style {
+    internal prop OverlayStyle Style {
         get -> Glass ? Style{
             BackdropBlur: OverlayBlur,
             BoxShadows: []BoxShadow{ElevationLg, ElevationSm, Highlight},
@@ -180,13 +167,11 @@ public data partial struct Theme {
         get -> BoxShadow{Inset: true, OffsetY: BorderWidth, Color: HighlightColor}
     }
 
-    /// Fresh keyboard focus declarations. Use an inset offset for clipped targets.
-    public prop FocusStyle Style {
+    internal prop FocusStyle Style {
         get -> Style{OutlineWidth: Math.Max(1.0, FocusRingWidth), OutlineColor: FocusColor, OutlineOffset: FocusRingOffset}
     }
 
-    /// Fresh overlay scrollbar with real pointer-controlled track and thumb parts.
-    public prop Scrollbar Scrollbar {
+    internal prop Scrollbar Scrollbar {
         get {
             let thumb = Container{
                 BackgroundColor: ScrollbarColor == Color{} ? MutedTextColor.WithAlpha(0.5): ScrollbarColor, BorderRadius: 3.0,

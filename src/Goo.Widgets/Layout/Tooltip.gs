@@ -80,7 +80,7 @@ public open class Tooltip : Cell[TooltipInput], IDisposable {
     }
 
     protected override func Build(input TooltipInput) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         if input.Window == nil || input.Target == nil {
             throw ArgumentException("Tooltip requires Window and Target")
         }

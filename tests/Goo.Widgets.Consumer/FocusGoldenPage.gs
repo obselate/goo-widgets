@@ -88,7 +88,7 @@ internal class FocusGoldenPage : Cell {
     }
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = ConsumerTheme.Read()
         let sample = Sample()
         sample.Key = Control
         let framed = Control == "NumberInput" || Control == "DatePicker" || Control == "TimePicker"
@@ -138,7 +138,7 @@ internal class FocusGoldenPage : Cell {
     }
 
     private func Sample() Blob {
-        let theme = Theme.Read()
+        let theme = ConsumerTheme.Read()
         let date = DateOnly(2026, 9, 14)
         switch Control {
             case "Button" {

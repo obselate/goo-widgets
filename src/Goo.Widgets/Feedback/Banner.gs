@@ -73,7 +73,7 @@ public data struct Banner {
     public func Build() Blob -> OnDismiss == nil ? BuildContent(): Cell.Mount[Banner, BannerState](nil, this)
 
     internal func BuildContent() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let createText = CreateText
         let createRoot = CreateRoot
         let content = Content ?? ""
@@ -239,7 +239,7 @@ internal sealed class BannerState : Cell[Banner] {
 
     protected override func Build(input Banner) Blob {
         current = input
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         duration = theme.ReducedMotion ? 0.0: input.TransitionMs ?? theme.TransitionMs
         if closed {
             return Container{}

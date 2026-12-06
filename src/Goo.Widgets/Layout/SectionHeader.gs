@@ -59,7 +59,7 @@ public data struct SectionHeader {
 
     /// Builds a fresh Goo element tree after resolving props and factories.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let createLabel = CreateLabel
         let createMeta = CreateMeta
         let createRoot = CreateRoot

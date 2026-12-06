@@ -43,7 +43,7 @@ public data struct ProgressBar {
 
     /// Builds a fresh Goo tree, resolving props before invoking primitive factories.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let createFill = CreateFill
         let createRoot = CreateRoot
         var clampedValue = Value

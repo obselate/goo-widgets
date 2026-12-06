@@ -45,7 +45,7 @@ public open class Breadcrumb : Cell[BreadcrumbInput], IDisposable {
     private let widths Dictionary[string, float64] = Dictionary[string, float64](StringComparer.Ordinal)
     private var items[]BreadcrumbItem = []BreadcrumbItem{}
     private var input BreadcrumbInput
-    private var theme Theme
+    private var theme WidgetTheme
     private var firstHidden int32 = -1
     private var lastHidden int32 = -1
     private var active string?
@@ -72,7 +72,7 @@ public open class Breadcrumb : Cell[BreadcrumbInput], IDisposable {
     }
 
     protected open override func Build(value BreadcrumbInput) Blob {
-        let nextTheme = Theme.Read()
+        let nextTheme = WidgetTheme.Read()
         let remeasure = nextTheme.FontSize != theme.FontSize ||
             nextTheme.FontFamily != theme.FontFamily ||
             nextTheme.ControlHeight != theme.ControlHeight ||
@@ -368,6 +368,6 @@ public open class Breadcrumb : Cell[BreadcrumbInput], IDisposable {
 /// A breadcrumb for file paths with optional sibling location menus.
 public class PathBar : Breadcrumb {
     protected override func Build(input BreadcrumbInput) Blob -> base.Build(
-        input with{AccessibilityName = input.AccessibilityName ?? Theme.Read().Text("Path")}
+        input with{AccessibilityName = input.AccessibilityName ?? WidgetTheme.Read().Text("Path")}
     )
 }

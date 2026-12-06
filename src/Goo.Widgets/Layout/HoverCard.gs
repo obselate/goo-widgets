@@ -90,7 +90,7 @@ public open class HoverCard : Cell[HoverCardInput], IDisposable {
             throw ArgumentOutOfRangeException("input", "HoverCard delays must be finite and nonnegative")
         }
         current = input with{OpenDelayMs = openDelay, CloseDelayMs = closeDelay}
-        window = Theme.Key.Window
+        window = WidgetTheme.Key.Window
         let target = input.Target!!
         return Container{
             Handle: anchor,

@@ -90,7 +90,7 @@ public open class TabBar : Cell[TabBarInput] {
     private var rightToLeft bool
 
     protected override func Build(value TabBarInput) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         rightToLeft = theme.RightToLeft
         items = value.Items ?? []NavigationItem{}
         input = value with{

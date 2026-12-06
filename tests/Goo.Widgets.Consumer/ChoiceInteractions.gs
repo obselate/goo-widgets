@@ -45,7 +45,7 @@ internal class ChoiceHost : Cell {
         return Container{
             Padding: 24,
             Gap: 16,
-            BasedOn: Theme.Read().CanvasStyle,
+            BasedOn: ConsumerTheme.Read().CanvasStyle,
             Cell.Mount[RadioGroupInput, RadioGroup](
                 "radio",
                 RadioGroupInput{
@@ -142,9 +142,9 @@ internal class RadioButtonHost : Cell {
         let disabled = RadioButton{Label: "Archived", Value: true, Disabled: true, OnChange: (value bool) -> Changes++}.Build()
         DisabledHandle = disabled.Handle!!
         return Container{
-            Padding: Theme.Read().ControlPadding,
-            Gap: Theme.Read().ControlGap,
-            BasedOn: Theme.Read().CanvasStyle,
+            Padding: ConsumerTheme.Read().ControlPadding,
+            Gap: ConsumerTheme.Read().ControlGap,
+            BasedOn: ConsumerTheme.Read().CanvasStyle,
             radio,
             disabled,
             Button{Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: "Next"}, Text{Content: "Next"}},
@@ -159,8 +159,8 @@ func RadioButtonInteractions() {
     RunNativeWindow(window, () -> {
         window.Open()
         PumpFrames(window, 20)
-        for palette in []Theme{Theme.Bone, Theme.Ink, Theme.Ink.WithHighContrast()} {
-            Theme.Attach(window, palette)
+        for palette in []Theme{ConsumerThemes.Bone(), ConsumerThemes.Ink(), ConsumerThemes.WithHighContrast(ConsumerThemes.Ink())} {
+            ConsumerThemes.Attach(window, palette)
             PumpFrames(window, 8)
             Require(FeedbackNode(adapter, AccessibilityRole.Radio, "Priority").Checked == AccessibilityChecked.False, "Radio initial value changed")
             Require(FeedbackNode(adapter, AccessibilityRole.Radio, "Archived").Checked == AccessibilityChecked.True, "Disabled radio lost its value")
@@ -227,15 +227,16 @@ func ChoiceInteractions() {
             OneTabStop(host.RadioRoot!!) && OneTabStop(host.SingleRoot!!) && OneTabStop(host.MultiRoot!!),
             "Choices do not expose one tab stop per group"
         )
-        for palette in[]Theme{Theme.Bone, Theme.Ink} {
-            Theme.Attach(window, palette)
+        for palette in[]Theme{ConsumerThemes.Bone(), ConsumerThemes.Ink()} {
+            ConsumerThemes.Attach(window, palette)
             PumpFrames(window, 12)
             let button = (host.SingleRoot!!.Children[0] as Button)!!
             let bounds = button.Handle!!.BorderBox
             let image = ThemeCapture(window)
+            let resolvedPalette = ConsumerTheme.Read(window)
             Require(
-                ThemePoint(image, window, bounds.X, bounds.Y + bounds.Height / 2, palette.StrongBorderColor)
-                && ThemePoint(image, window, bounds.X + bounds.Width / 2, bounds.Y + 3, palette.RaisedColor),
+                ThemePoint(image, window, bounds.X, bounds.Y + bounds.Height / 2, resolvedPalette.StrongBorderColor)
+                && ThemePoint(image, window, bounds.X + bounds.Width / 2, bounds.Y + 3, resolvedPalette.RaisedColor),
                 "Selected segment lost its surface or contrasting boundary"
             )
         }
@@ -338,9 +339,9 @@ func ChoiceInteractions() {
                     AccessibilityAdapter: semantics,
                 }
                 gallery.AttachWindow(proof)
-                Theme.SetMode(proof, dark ? ThemeMode.Dark: ThemeMode.Light)
+                proof.ThemeMode = dark ? ThemeMode.Dark: ThemeMode.Light
                 if size == 2 {
-                    Theme.Attach(proof, Theme.Read(proof).WithTextScale(1.5))
+                    proof.Theme = ConsumerThemes.WithTextScale(Theme.Read(proof), 1.5)
                 }
                 RunNativeWindow(proof, () -> {
                     proof.Open()

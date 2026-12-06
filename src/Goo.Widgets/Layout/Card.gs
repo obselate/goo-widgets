@@ -44,7 +44,7 @@ public data struct Card {
 
     /// Builds a group or a single pressable surface.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let resolved = this with{Padding = Padding ?? theme.PanelPadding}
         let dimmed = Disabled && OnClick != nil && CreateRoot == nil
         let body = Container{

@@ -17,7 +17,7 @@ internal class RatingControlHost : Cell {
     internal var Changes int32
 
     public override func Build() Blob -> Container{
-        Padding: Theme.Read().ControlPadding,
+        Padding: ConsumerTheme.Read().ControlPadding,
         Width: Percent(100),
         Cell.Mount[RatingControlInput, RatingControl]("rating", RatingControlInput{
             Value: Value,
@@ -55,11 +55,14 @@ func RatingControlInteractions() {
     let host = RatingControlHost()
     let semantics = SearchListSemantics()
     let window = Window{Root: ApplicationRoot(host), Size: LayoutSize(480, 180), AccessibilityAdapter: semantics}
+    let savedCulture = CultureInfo.CurrentCulture
+    CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR")
+    try {
     RunNativeWindow(window, () -> {
         window.Open()
         let id = OnlyNativeWindow()
-        for palette in []Theme{Theme.Bone, Theme.Ink, Theme.Ink.WithHighContrast()} {
-            Theme.Attach(window, palette with{Culture = CultureInfo.GetCultureInfo("fr-FR")})
+        for palette in []Theme{ConsumerThemes.Bone(), ConsumerThemes.Ink(), ConsumerThemes.WithHighContrast(ConsumerThemes.Ink())} {
+            ConsumerThemes.Attach(window, palette)
             host.Value = 1.5
             host.Rebuild()
             PumpFrames(window, 8)
@@ -88,7 +91,8 @@ func RatingControlInteractions() {
             host.ReadOnly = false
             host.Rebuild()
             PumpFrames(window, 4)
-            let before = RatingAccentPixels(window, rating, palette.AccentColor)
+            let accent = ConsumerTheme.Read(window).AccentColor
+            let before = RatingAccentPixels(window, rating, accent)
             let box = rating.Bounds
             let x = float32(box.X + box.Width * 0.85)
             let y = float32(box.Y + box.Height / 2)
@@ -96,10 +100,10 @@ func RatingControlInteractions() {
             MouseMove(id, x, y)
             PumpFrames(window, 6)
             Require(host.Value == 1.5 && host.Changes == changes && FindSemantics(semantics.Tree?.Root, "Score")!!.ValueNow == 1.5, "Rating hover committed its preview")
-            Require(RatingAccentPixels(window, rating, palette.AccentColor) > before, "Rating hover did not paint a preview")
+            Require(RatingAccentPixels(window, rating, accent) > before, "Rating hover did not paint a preview")
             MouseMove(id, 460, 140)
             PumpFrames(window, 6)
-            Require(RatingAccentPixels(window, rating, palette.AccentColor) == before, "Rating pointer leave retained preview paint")
+            Require(RatingAccentPixels(window, rating, accent) == before, "Rating pointer leave retained preview paint")
             MouseMove(id, x, y)
             MouseButton(id, x, y, true)
             MouseButton(id, x, y, false)
@@ -164,7 +168,7 @@ func RatingControlInteractions() {
         SendKey(id, SDLScancode.Up)
         PumpFrames(window, 4)
         Require(Math.Abs(host.Value - 3.7) < 0.000001, "Rating step changed the fractional origin")
-        Theme.Attach(window, Theme.Bone with{Culture = CultureInfo.GetCultureInfo("fr-FR"), Direction = Direction.RightToLeft})
+        ConsumerThemes.Attach(window, ConsumerThemes.DefaultRtl())
         host.Value = 2
         host.Rebuild()
         PumpFrames(window, 5)
@@ -189,4 +193,7 @@ func RatingControlInteractions() {
         }
         Console.WriteLine("PASS: RatingControl half whole steps pointer preview leave commit arrows Home End controlled read-only disabled slider accessibility light dark high-contrast 150-percent fit")
     })
+    } finally {
+        CultureInfo.CurrentCulture = savedCulture
+    }
 }

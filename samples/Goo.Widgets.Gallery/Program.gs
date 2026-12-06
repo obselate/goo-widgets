@@ -155,7 +155,7 @@ func CaptureGallery(registry GalleryRegistry, directory string, requestedPage st
         Root: gallery
     }
     gallery.AttachWindow(window)
-    Theme.SetMode(window, mode)
+    window.ThemeMode = mode
     window.Open()
     try {
         using let diagnostics = DevTools.Attach(window)
@@ -236,7 +236,8 @@ func CaptureSpotlight(registry GalleryRegistry, directory string, requestedPage 
         Size: LayoutSize(width, height),
         Root: Spotlight(page),
     }
-    Theme.Attach(window)
+    window.Theme = GalleryTheme.Default()
+    window.ThemeMode = ThemeMode.Dark
     window.Open()
     try {
         using let diagnostics = DevTools.Attach(window)
@@ -276,8 +277,9 @@ func Main(args[]string) {
         let window = Window{Title: "Goo Widgets glass", Size: LayoutSize(1200, 760), Root: shell}
         shell.Host = window
         WindowChrome.ReplaceTitlebar(window)
-        let glass = mode == ThemeMode.Light ? Theme.BoneGlass: Theme.InkGlass
-        Theme.Attach(window, appearance == "native" ? Theme.Native: glass)
+        let glass = mode == ThemeMode.Light ? GalleryTheme.BoneGlass(): GalleryTheme.InkGlass()
+        window.Theme = appearance == "native" ? GalleryTheme.Native(): glass
+        window.ThemeMode = mode
         Application.Run(window)
         return
     }
@@ -311,6 +313,6 @@ func Main(args[]string) {
         IconPng: File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", "GooMark.png"))
     }
     gallery.AttachWindow(window)
-    Theme.SetMode(window, mode)
+    window.ThemeMode = mode
     Application.Run(window)
 }

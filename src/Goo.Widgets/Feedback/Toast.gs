@@ -101,7 +101,7 @@ public open class Toast : Cell[ToastInput], IDisposable {
     }
 
     protected override func Build(input ToastInput) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let timeout = input.Item.DurationMs ?? 5000.0
         if !Double.IsFinite(timeout) || timeout < 0.0 {
             throw ArgumentOutOfRangeException("DurationMs")
@@ -143,7 +143,6 @@ public open class Toast : Cell[ToastInput], IDisposable {
             BorderWidth: theme.BorderWidth,
             BorderColor: theme.ToneColor(input.Item.Tone),
             BackgroundColor: theme.PanelColor,
-            OpacityAnim: opacity,
             OnPointerEnter: pointerEnter,
             OnPointerLeave: pointerLeave,
             OnFocus: focus,
@@ -155,6 +154,7 @@ public open class Toast : Cell[ToastInput], IDisposable {
             },
             content,
         }
+        root.BindPaint(PaintSlot.Opacity, opacity)
         let actions = Container{
             FlexDirection: FlexDirection.Row,
             JustifyContent: JustifyContent.FlexEnd,
@@ -264,7 +264,7 @@ public open class ToastHost : Cell[ToastHostInput] {
 
     protected override func Build(input ToastHostInput) Blob {
         current = input
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let items = input.Items ?? []ToastItem{}
         incoming.Clear()
         positions.Clear()

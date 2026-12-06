@@ -10,9 +10,9 @@ internal open class GraphNodeCardExample : Cell {
         Width: 740.0,
         Height: 260.0,
         Position: PositionType.Relative,
-        BackgroundColor: Theme.Read().SunkenColor,
+        BackgroundColor: GalleryTheme.Read().SunkenColor,
         BorderWidth: 1.0,
-        BorderColor: Theme.Read().BorderColor,
+        BorderColor: GalleryTheme.Read().BorderColor,
         BorderRadius: 8.0,
         GraphNodeCard{
             Node: GraphNode{Id: "normal", Label: "Normal node", Position: Point{X: 140.0, Y: 96.0},},

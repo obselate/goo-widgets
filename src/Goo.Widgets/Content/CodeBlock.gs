@@ -89,7 +89,7 @@ public open class CodeBlock : Cell[CodeBlockInput], IDisposable {
         if input.MaxHeight != nil && input.MaxHeight!!.HasMagnitude && input.MaxHeight!!.Magnitude < 0 {
             throw ArgumentOutOfRangeException("MaxHeight")
         }
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let code = input.Code ?? ""
         let edited = source != code
         if controller == nil {

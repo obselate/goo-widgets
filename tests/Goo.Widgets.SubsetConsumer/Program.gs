@@ -147,7 +147,9 @@ func VerifyControlStates() {
     let window = Window{Root: root, AccessibilityAdapter: semantics}
     window.Attach(host)
     for rightToLeft in[]bool{false, true} {
-        Theme.Attach(window, Theme.Bone with{Direction = rightToLeft ? Direction.RightToLeft: Direction.LeftToRight})
+        let dirTheme = Theme{Direction: rightToLeft ? Direction.RightToLeft: Direction.LeftToRight}
+        dirTheme.SetMetric("direction", rightToLeft ? 2.0: 1.0)
+        window.Theme = dirTheme
         for expanded in[]bool{false, true} {
             root.Expanded = expanded
             for scenario in 0 ... 25 {

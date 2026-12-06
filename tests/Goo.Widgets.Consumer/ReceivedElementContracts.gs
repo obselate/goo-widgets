@@ -130,7 +130,7 @@ func ConfiguredIconSemanticsContract() {
     let authoredName = root.Metadata.Name
     let semantics = SearchListSemantics()
     let window = Window{Root: root, AccessibilityAdapter: semantics}
-    Theme.Attach(window)
+    ConsumerThemes.Attach(window)
     window.Attach(host)
     try {
         ThemeFrames(host)
@@ -151,7 +151,7 @@ func ReceivedElementContracts() {
     let root = RetainedFieldRoot(editor)
     let semantics = SearchListSemantics()
     let window = Window{Root: root, AccessibilityAdapter: semantics}
-    Theme.Attach(window)
+    ConsumerThemes.Attach(window)
     window.Attach(host)
     try {
         ThemeFrames(host)
@@ -192,7 +192,7 @@ func RetainedSettingsContract() {
     }))
     let semantics = SearchListSemantics()
     let window = Window{Root: root, AccessibilityAdapter: semantics}
-    Theme.Attach(window)
+    ConsumerThemes.Attach(window)
     window.Attach(host)
     try {
         host.RenderFrame(0.016)
@@ -214,7 +214,7 @@ func RetainedHoverContract() {
         Target: target, Content: Text{Handle: popup, Content: "Details"}, OpenDelayMs: 0,
     }, () -> card))
     let window = Window{Root: root}
-    Theme.Attach(window)
+    ConsumerThemes.Attach(window)
     window.Attach(host)
     host.SetFocused(true)
     try {
@@ -264,7 +264,7 @@ func RetainedTouchLayoutContract() {
     host.Resize(320, 240, 320, 240)
     let root = RetainedTouchRoot()
     let window = Window{Root: root}
-    Theme.Attach(window)
+    ConsumerThemes.Attach(window)
     window.Attach(host)
     try {
         ThemeFrames(host)

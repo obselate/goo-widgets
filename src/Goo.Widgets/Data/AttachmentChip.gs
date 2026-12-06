@@ -39,7 +39,7 @@ public data struct AttachmentChip {
     /// Builds the attachment and its independent transfer action.
     public func Build() Blob {
         let defaultWidth Length = 280
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let name = Name ?? theme.Text("Attachment")
         let extension = name.LastIndexOf('.')
         var suffix = extension > 0 ? Math.Max(name.Length - extension, Math.Min(8, name.Length / 2)): Math.Min(

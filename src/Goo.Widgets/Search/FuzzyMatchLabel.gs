@@ -5,7 +5,7 @@ import System
 
 internal class FuzzyMatchLabel {
     shared {
-        internal func Create(text string, match FuzzyMatchResult, theme Theme) Container {
+        internal func Create(text string, match FuzzyMatchResult, theme WidgetTheme) Container {
             let label = Container{
                 Direction: RightToLeftText(text) ? Direction.RightToLeft: Direction.LeftToRight,
                 FlexDirection: FlexDirection.Row,

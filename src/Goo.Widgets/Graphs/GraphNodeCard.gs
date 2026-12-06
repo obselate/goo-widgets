@@ -47,7 +47,7 @@ public data struct GraphNodeCard {
 
     /// Builds the graph node card.
     public func Build() Container {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let width = Width ?? 160.0
         let height = Height ?? 64.0
         let padding = Padding ?? theme.ControlPadding

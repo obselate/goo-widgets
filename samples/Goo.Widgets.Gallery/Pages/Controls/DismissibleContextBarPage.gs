@@ -9,7 +9,7 @@ class DismissibleContextBarPage : GalleryPage {
     public override func Title() string -> "DismissibleContextBar"
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         let baseContent = Text{Content: "3 items selected in current query", FontSize: 13.0, FontWeight: 600}
 
         let baseBar = DismissibleContextBar{Content: baseContent, AccessibilityName: "Selection context",}

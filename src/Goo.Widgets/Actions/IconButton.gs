@@ -46,7 +46,7 @@ public data struct IconButton {
 
     /// Builds a fresh Goo button tree.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let configureRoot = ConfigureRoot
         let defaultWidth Length = theme.ControlHeight
         let width = Width ?? defaultWidth

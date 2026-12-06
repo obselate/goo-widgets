@@ -277,7 +277,7 @@ func ComboBoxInteractions() {
             "ComboBox popup remained clipped to its transformed source ancestor"
         )
         Require(FindSemantics(semantics.Tree?.Root, "Beta")!!.Selected == true, "Selected option semantics missing")
-        let focus = Theme.Read(window).FocusColor
+        let focus = ConsumerTheme.Read(window).FocusColor
         let beta = host.Rows["beta"].Handle!!.BorderBox
         Require(
             !ThemePoint(ThemeCapture(window), window, Math.Ceiling(beta.X), beta.Y + beta.Height / 2, focus),

@@ -360,7 +360,7 @@ public open partial class DataGrid : Cell[DataGridInput], IDisposable {
         StringComparer.Ordinal
     )
     private var input DataGridInput
-    private var theme Theme
+    private var theme WidgetTheme
     private var columns[]DataGridColumn = []DataGridColumn{}
     private var rows[]DataGridRow = []DataGridRow{}
     private var indices Dictionary[string, int32] = Dictionary[string, int32](StringComparer.Ordinal)
@@ -381,7 +381,7 @@ public open partial class DataGrid : Cell[DataGridInput], IDisposable {
     private var activeId string?
     private var activeColumn int32
     private var rowPresentation DataGridInput
-    private var rowPresentationTheme Theme
+    private var rowPresentationTheme WidgetTheme
     private var rowPresentationVersion int64
     private var rowPresentationWidths[]float64 = []float64{}
     private var rowPresentationOffset float64
@@ -441,8 +441,8 @@ public open partial class DataGrid : Cell[DataGridInput], IDisposable {
     }
 
     protected override func Build(value DataGridInput) Blob {
-        theme = Theme.Read()
-        window = Theme.Key.Window
+        theme = WidgetTheme.Read()
+        window = WidgetTheme.Key.Window
         let sourceChanged = !Object.Equals(input.RowAt, value.RowAt) ||
             input.RowVersion != value.RowVersion ||
             input.RowCount != value.RowCount

@@ -10,23 +10,15 @@ class ColorPickerHost : Cell {
     private var liveColor int32 = 0x4F8FEA
     private var committedColor int32 = 0x4F8FEA
 
-    internal func AttachWindow(window Window) {
-        Theme.Attach(window)
-        Rebuild()
-    }
-
     override func Build() Blob {
-        let theme = Theme.Read()
         let reset Blob = ActionButton{Content: "Reset", OnClick: () -> ResetColor()}
         reset.Key = "reset"
         return Container{
-            BasedOn: theme.CanvasStyle,
             Width: Percent(100.0),
             Height: Percent(100.0),
-            Padding: theme.PanelPadding,
-            Gap: theme.ControlGap,
+            Padding: 16.0,
+            Gap: 8.0,
             FlexDirection: FlexDirection.Column,
-            BackgroundColor: theme.CanvasColor,
             Cell.Mount[ColorPickerInput, ColorPicker](
                 "color-picker",
                 ColorPickerInput{
@@ -40,8 +32,7 @@ class ColorPickerHost : Cell {
             Text{
                 Content: "Committed #${ColorMath.Hex(committedColor)}",
                 Key: "committed-value",
-                Color: theme.MutedTextColor,
-                FontSize: theme.CaptionFontSize,
+                FontSize: 12.0,
             },
             reset,
         }
@@ -66,6 +57,5 @@ func Main() {
     Application.Configure("Color picker usage", "1.0.0", "com.example.colorpicker-usage")
     let root = ColorPickerHost{}
     let window = Window{Title: "Color picker usage", Size: LayoutSize(420, 560), Root: root}
-    root.AttachWindow(window)
     Application.Run(window)
 }

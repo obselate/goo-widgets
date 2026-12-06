@@ -68,7 +68,7 @@ func CalendarHeadingLayoutContract() {
     let semantics = SearchListSemantics()
     let window = Window{Title: "Calendar heading verification", Size: LayoutSize(640, 560),
         Root: root, AccessibilityAdapter: semantics}
-    Goo.Widgets.Theme.Attach(window)
+    ConsumerThemes.Attach(window)
     RunNativeWindow(window, () -> {
         window.Open()
         PumpFrames(window, 12)

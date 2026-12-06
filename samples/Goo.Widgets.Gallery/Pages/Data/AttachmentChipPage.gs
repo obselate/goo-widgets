@@ -10,7 +10,7 @@ internal class AttachmentChipPage : GalleryPage {
     override func Title() string -> "Attachment chip"
 
     override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         return Container{
             Width: 440,
             Gap: 16,

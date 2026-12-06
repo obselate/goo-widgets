@@ -30,7 +30,7 @@ public data struct FormField {
 
     /// Builds the labelled control and its supporting text.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let label = ElementHandle()
         let description = ElementHandle()
         let issue = ElementHandle()
@@ -123,7 +123,7 @@ public data struct FormSection {
 
     /// Builds the named group and its controls.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let root = Container{
             Width: Width ?? Percent(100),
             MinWidth: 0,

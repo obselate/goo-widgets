@@ -81,7 +81,7 @@ public data struct ActionButton {
 
     /// Builds a fresh Goo button tree after resolving props and factories.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let createText = CreateText
         let configureRoot = ConfigureRoot
         let content = Content ?? ""
@@ -242,7 +242,7 @@ public data struct ActionButton {
         return Finish(root, resolved, theme)
     }
 
-    private func Finish(root Button, resolved ActionButton, theme Theme) Blob {
+    private func Finish(root Button, resolved ActionButton, theme WidgetTheme) Blob {
         if let color = HoverBackgroundColor { root.HoverStyle = Style{BackgroundColor: color, BasedOn: root.HoverStyle} }
         if let color = ActiveBackgroundColor { root.ActiveStyle = Style{BackgroundColor: color, BasedOn: root.ActiveStyle} }
         if let transform = ActiveTransform { root.ActiveStyle = Style{Transform: transform, BasedOn: root.ActiveStyle} }

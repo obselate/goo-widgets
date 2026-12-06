@@ -122,7 +122,7 @@ public data struct ModalDialog {
             }
         }
 
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let configureCancel = ConfigureCancel
         let configureConfirm = ConfigureConfirm
         let configureRoot = ConfigureRoot

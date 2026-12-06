@@ -88,7 +88,7 @@ public open class CommandPalette : Cell[CommandPaletteInput] {
             wasOpen = false
             return Cell.Mount[ModalDialog, ModalDialogHost]("dialog", ModalDialog{})
         }
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let query = input.Query ?? ""
         let items = input.Items ?? []CommandItem{}
         var changedIds = priorIds.Count != items.Length
@@ -296,7 +296,7 @@ public open class CommandPalette : Cell[CommandPaletteInput] {
     private func AddCommand(item CommandItem) -> ordered.Add(item.Id)
 
     private func Row(snapshot CommandPaletteInput, item SelectionItem, button Button) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let id = item.Id!!
         if headers.TryGetValue(id, out var header) {
             return Container{

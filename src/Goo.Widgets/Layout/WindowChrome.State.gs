@@ -30,10 +30,10 @@ internal open class WindowChromeState : Cell[WindowChrome], IDisposable {
         BindOverlay(nil)
     }
 
-    private var theme Theme
+    private var theme WidgetTheme
 
     protected override func Build(input WindowChrome) Blob {
-        theme = Theme.Read()
+        theme = WidgetTheme.Read()
         source = input
         current = input.Resolve(theme)
         BindHost(input.Host)

@@ -24,7 +24,7 @@ internal class NavigationHost : Cell {
     internal var RailExpanded bool = true
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = ConsumerTheme.Read()
         let items = List[NavigationItem]()
         for id in[]string{"one", "two", "three", "four", "five", "six", "seven", "eight"} {
             if id != Closed {
@@ -179,7 +179,7 @@ func NavigationInteractions() {
     let root = ApplicationRoot(host)
     let window = Window{Title: "Navigation acceptance", Size: LayoutSize(800, 650), Root: root}
     window.AccessibilityAdapter = semantics
-    Theme.Attach(window)
+    ConsumerThemes.Attach(window)
     RunNativeWindow(window, () -> {
         window.Open()
         PumpFrames(window, 16)
@@ -239,7 +239,7 @@ func NavigationInteractions() {
         ChoiceKey(window, SDLScancode.Return)
         Require(host.Selected == "eight", "Overflow menu did not select a tab")
         for mode in[]ThemeMode{ThemeMode.Light, ThemeMode.Dark} {
-            Theme.SetMode(window, mode)
+            window.ThemeMode = mode
             PumpFrames(window, 10)
             CaptureIssueProof(window, "navigation-" + mode.ToString())
             host.RailExpanded = false
@@ -306,7 +306,7 @@ func NavigationInteractions() {
             window.Size = LayoutSize(float64(800) / window.UiScale, float64(650) / window.UiScale)
             PumpFrames(window, 8)
         }
-        Theme.Attach(window, Theme.Default with{Direction = Direction.RightToLeft})
+        ConsumerThemes.Attach(window, ConsumerThemes.DefaultRtl())
         PumpFrames(window, 8)
         host.Tabs["four"].Handle!!.Focus()
         ChoiceKey(window, SDLScancode.Left)

@@ -59,9 +59,9 @@ class TextFieldPage : GalleryPage {
             Value = "team",
             Clearable = true,
             MaxLength = 20,
-            PrefixAddon = Text{Content: "https://", Color: Theme.Read().MutedTextColor},
-            SuffixAddon = Text{Content: ".dev", Color: Theme.Read().MutedTextColor},
-            Leading = MaterialIcons.Create("link", 16, Theme.Read().MutedTextColor),
+            PrefixAddon = Text{Content: "https://", Color: GalleryTheme.Read().MutedTextColor},
+            SuffixAddon = Text{Content: ".dev", Color: GalleryTheme.Read().MutedTextColor},
+            Leading = MaterialIcons.Create("link", 16, GalleryTheme.Read().MutedTextColor),
         }
 
         return Container{

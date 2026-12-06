@@ -10,7 +10,7 @@ import Goo.Widgets.Media
 
 internal class HoverCardExample : Cell {
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         return Container{
             Width: 560,
             Height: 110,

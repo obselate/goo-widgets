@@ -18,7 +18,7 @@ class FeedbackIdentityDemo(Page ToastPage) : Cell {
     private var restored bool
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         let root = Container{
             Gap: 24,
             MaxWidth: Percent(100),

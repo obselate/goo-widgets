@@ -9,7 +9,7 @@ class DrawerPage : GalleryPage {
     public override func Title() string -> "Drawer"
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         let leftNavContent = Container{
             Gap: 6.0,
             Text{Content: "Navigation", FontSize: 13.0, FontWeight: 700},

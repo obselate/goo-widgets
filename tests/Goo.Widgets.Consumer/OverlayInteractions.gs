@@ -558,17 +558,17 @@ func OverlayInteractions() {
             FindSemantics(semantics.Tree?.Root, "Background action") == nil,
             "Modal exposed background accessibility content"
         )
-        let originalTheme = Theme.Read(window)
+        let originalTheme = window.Theme
         let linear = (value float32) -> value <= 0.04045F ? float64(value) / 12.92: Math.Pow((float64(value) + 0.055) / 1.055, 2.4)
         let luminance = (color Color) -> 0.2126 * linear(color.R) + 0.7152 * linear(color.G) + 0.0722 * linear(color.B)
-        for palette in []Theme{Theme.Bone, Theme.Ink} {
-            Theme.Attach(window, palette with{TransitionMs = 0.0})
+        for palette in []Theme{ConsumerThemes.Bone(), ConsumerThemes.Ink()} {
+            ConsumerThemes.Attach(window, ConsumerThemes.WithTransitionZero(palette))
             for tone in []Tone{Tone.Neutral, Tone.Info, Tone.Success, Tone.Warning, Tone.Danger} {
                 host.DialogTone = tone
                 host.Rebuild()
                 MouseMove(id, 4.0F, 4.0F)
                 PumpFrames(window, 16)
-                let theme = Theme.Read(window)
+                let theme = ConsumerTheme.Read(window)
                 let semanticTone = tone != Tone.Neutral && tone != Tone.Danger
                 let fill = semanticTone ? theme.ToneColor(tone): tone == Tone.Danger ? theme.DangerFillColor: theme.AccentColor
                 let surface = luminance(fill) + 0.05
@@ -613,7 +613,7 @@ func OverlayInteractions() {
                 }
             }
         }
-        Theme.Attach(window, originalTheme)
+        window.Theme = originalTheme
         host.DialogTone = nil
         host.Rebuild()
         PumpFrames(window, 16)
@@ -884,21 +884,22 @@ func OverlayInteractions() {
         SendKey(id, SDLScancode.Home)
         PumpFrames(window, 7)
         Require(OverlayFocus(semantics, "Open"), "Menu Home failed")
-        let classic = Theme.Default with{
-            HoverColor = Color.Rgb(0, 0, 128),
-            FocusColor = Color.Black,
-            ControlRadius = 0.0,
-            TransitionMs = 0.0,
-        }
+        let classic = Theme{BasedOn: ConsumerThemes.Bone(), FrameTheme: SystemTheme.Light}
+        classic.SetColor("hover", Color.Rgb(0, 0, 128))
+        classic.SetColor("focus", Color.Black)
+        classic.SetMetric("control-radius", 0.0)
+        classic.SetMetric("transition-ms", 0.0)
         host.MenuFocusColor = Color.White
-        Theme.Attach(window, classic)
+        ConsumerThemes.Attach(window, classic)
         PumpFrames(window, 6)
         Require(WhiteTextOnNavy(window, host.MenuRows["open"].Handle!!), "Menu row focus color did not reach the label")
         host.MenuFocusColor = nil
-        Theme.Attach(window, classic with{HoverTextColor = Color.White})
+        let classicHover = Theme{BasedOn: classic, FrameTheme: SystemTheme.Light}
+        classicHover.SetColor("hover-text", Color.White)
+        ConsumerThemes.Attach(window, classicHover)
         PumpFrames(window, 6)
         Require(WhiteTextOnNavy(window, host.MenuRows["open"].Handle!!), "Menu highlight ignored the theme text color")
-        Theme.Attach(window)
+        ConsumerThemes.Attach(window)
         PumpFrames(window, 6)
         host.KeepMenu = true
         host.Rebuild()
@@ -989,13 +990,13 @@ func TeachingTipInteractions() {
     let semantics = SearchListSemantics()
     let window = Window{Title: "Teaching tip verification", Size: LayoutSize(640, 480),
         Root: ApplicationRoot(host), AccessibilityAdapter: semantics}
-    Theme.Attach(window, Theme.Ink)
+    ConsumerThemes.Attach(window, ConsumerThemes.Ink())
     RunNativeWindow(window, () -> {
         window.Open()
         let id = OnlyNativeWindow()
         WaitVirtual(window, () -> host.Anchor.IsMounted)
-        for palette in []Theme{Theme.Ink, Theme.Bone, Theme.Ink.WithHighContrast()} {
-            Theme.Attach(window, palette)
+        for palette in []Theme{ConsumerThemes.Ink(), ConsumerThemes.Bone(), ConsumerThemes.WithHighContrast(ConsumerThemes.Ink())} {
+            ConsumerThemes.Attach(window, palette)
             for anchored in []bool{true, false} {
                 host.Anchored = anchored
                 host.LightDismiss = false

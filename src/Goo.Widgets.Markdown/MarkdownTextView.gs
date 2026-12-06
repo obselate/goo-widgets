@@ -12,7 +12,7 @@ internal data struct MarkdownLeafInput {
     var Weight float64
     var Alignment TextAlign
     var Stamp MarkdownLeafStamp?
-    var Theme Theme
+    var Theme MarkdownTheme
 }
 
 /// A leaf starts from a fresh document and mount key, preserving attached controllers and avoiding accumulated undo history.
@@ -23,7 +23,7 @@ internal class MarkdownTextView : Cell[MarkdownLeafInput], IDisposable {
     private let handle ElementHandle = ElementHandle()
     private var width float64
     private var disposed bool
-    private var presentationTheme Theme
+    private var presentationTheme MarkdownTheme
     public init() {
         handle.MetricsChanged += Metrics
     }
@@ -54,7 +54,7 @@ internal class MarkdownTextView : Cell[MarkdownLeafInput], IDisposable {
         UpdatePresentation(theme)
     }
 
-    private func UpdatePresentation(theme Theme) {
+    private func UpdatePresentation(theme MarkdownTheme) {
         let input = current
         let model = input.Model!!
         let options = input.Options
@@ -102,7 +102,7 @@ internal class MarkdownTextView : Cell[MarkdownLeafInput], IDisposable {
     }
 
     protected override func Build(input MarkdownLeafInput) Blob {
-        let theme = Theme.Read()
+        let theme = MarkdownTheme.Read()
         let model = input.Model!!
         let options = input.Options
         var editor = TextEditor(){
@@ -204,7 +204,7 @@ internal class MarkdownTextView : Cell[MarkdownLeafInput], IDisposable {
         return ranges
     }
 
-    private func Inline(run MarkdownInline, style Style, theme Theme) Blob? {
+    private func Inline(run MarkdownInline, style Style, theme MarkdownTheme) Blob? {
         if run.Kind == MarkdownInlineKind.Text {
             return nil
         }

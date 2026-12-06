@@ -69,7 +69,7 @@ public data struct PropertyGrid {
 
     /// Builds the filtered sections and optional search field.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let query = Query ?? ""
         let items = Items ?? []PropertyGridItem{}
         let root = Container{Width: Percent(100), MinWidth: 0, Gap: theme.ControlGap * 2}
@@ -183,7 +183,7 @@ public data struct PropertyGrid {
 
     /// Builds one row using FormField accessibility relationships.
     public func BuildRow(item PropertyGridItem) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let layout = Layout
         let labelWidth = LabelWidth ?? 160
         let reset Blob? = if item.Modified && item.OnReset != nil {

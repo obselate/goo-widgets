@@ -160,7 +160,7 @@ public open class TimeAxis : Cell[TimeAxisInput], IDisposable {
     }
 
     protected override func Build(value TimeAxisInput) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         input = value with{
             TickInterval = value.TickInterval ?? TimeSpan.FromHours(1),
             PixelsPerHour = value.PixelsPerHour ?? 120.0,

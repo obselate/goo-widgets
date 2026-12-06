@@ -29,7 +29,7 @@ public data struct Kbd {
 
     /// Creates a row of labeled keycaps.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let family = theme.MonoFontFamily + ", sans-serif"
         let root = Container{FlexDirection: FlexDirection.Row, AlignItems: AlignItems.Center, Gap: theme.Spacing}
         let labels = List[string]()

@@ -75,7 +75,7 @@ public open class Skeleton : Cell[SkeletonInput] {
     }
 
     protected override func Build(input SkeletonInput) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let lines = input.Lines ?? 3
         if input.Variant == SkeletonVariant.Text && lines <= 0 { throw ArgumentOutOfRangeException("Lines") }
         let circle = input.Variant == SkeletonVariant.Circle
@@ -115,8 +115,8 @@ public open class Skeleton : Cell[SkeletonInput] {
             if animated {
                 shape.Children.Add(Container{
                     Position: PositionType.Absolute, Left: Percent(-50), Top: 0, Bottom: 0, Width: Percent(200),
-                    BackgroundGradient: gradient!!, TranslateAnim: sweep, HitTestSelf: false,
-                })
+                    BackgroundGradient: gradient!!, HitTestSelf: false,
+                }.WithPaint(PaintSlot.Translate, sweep))
             }
             root.Children.Add(shape)
         }

@@ -129,7 +129,7 @@ public open class MediaTransport : Cell[MediaTransportInput] {
 
     protected override func Build(input MediaTransportInput) Blob {
         current = input
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let createRoot = input.CreateRoot
         let resolved = Resolve(input, theme)
         let previous = ActionButton(
@@ -247,7 +247,7 @@ public open class MediaTransport : Cell[MediaTransportInput] {
         return root
     }
 
-    private func Resolve(input MediaTransportInput, theme Theme) MediaTransportInput {
+    private func Resolve(input MediaTransportInput, theme WidgetTheme) MediaTransportInput {
         if !Double.IsFinite(input.Position) {
             throw ArgumentOutOfRangeException("Position")
         }
@@ -298,7 +298,7 @@ public open class MediaTransport : Cell[MediaTransportInput] {
     }
 
     private func ActionButton(
-        theme Theme,
+        theme WidgetTheme,
         input MediaTransportInput,
         slot MediaTransportAction,
         action Action?,
@@ -384,7 +384,7 @@ public open class MediaTransport : Cell[MediaTransportInput] {
         return button
     }
 
-    private func TimeText(theme Theme, value float64, color Color) Blob -> Text{
+    private func TimeText(theme WidgetTheme, value float64, color Color) Blob -> Text{
         Content: FormatTime(value),
         FontFamily: theme.FontFamily,
         FontWeight: theme.CaptionFontWeight,

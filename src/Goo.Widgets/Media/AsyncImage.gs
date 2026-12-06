@@ -64,7 +64,7 @@ public data struct AsyncImage {
 
     /// Builds a fresh Goo tree after resolving props and selecting one child.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let createImage = CreateImage
         let createPlaceholder = CreatePlaceholder
         let createError = CreateError

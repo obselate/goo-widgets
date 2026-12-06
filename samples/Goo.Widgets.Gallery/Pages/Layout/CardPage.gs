@@ -10,7 +10,7 @@ internal class CardPage : GalleryPage {
     override func Title() string -> "Card"
 
     override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         let root = Container{Width: Percent(100), MinWidth: 0, Gap: 12, FlexDirection: FlexDirection.Row}
         let left = Container{FlexGrow: 1, FlexBasis: 0, MinWidth: 0, Gap: 12}
         let right = Container{FlexGrow: 1, FlexBasis: 0, MinWidth: 0, Gap: 12}

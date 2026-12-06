@@ -54,7 +54,7 @@ public open class Spinner : Cell[SpinnerInput] {
     }
 
     protected override func Build(input SpinnerInput) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let size = input.Size ?? 24.0
         let stroke = input.StrokeWidth ?? Math.Max(2.0, size / 10.0)
         if !Double.IsFinite(size) || size <= 0.0 || !Double.IsFinite(stroke) || stroke <= 0.0 || stroke > size / 2.0 {
@@ -105,9 +105,7 @@ public open class Spinner : Cell[SpinnerInput] {
                             .Cap: StrokeCap.Round,
                             .VectorEffect: VectorEffect.NonScalingStroke,
                         },
-                        OpacityAnim: opacities[index],
-                        ScaleAnim: scales[index],
-                    }
+                    }.WithPaint(PaintSlot.Opacity, opacities[index]).WithPaint(PaintSlot.Scale, scales[index])
                 )
             } else {
                 root.Children.Add(
@@ -119,8 +117,7 @@ public open class Spinner : Cell[SpinnerInput] {
                         Height: width,
                         BorderRadius: width / 2.0,
                         BackgroundColor: resolved.Color!!,
-                        OpacityAnim: opacities[index],
-                    }
+                    }.WithPaint(PaintSlot.Opacity, opacities[index])
                 )
             }
         }

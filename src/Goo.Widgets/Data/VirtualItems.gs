@@ -32,7 +32,7 @@ public func VirtualItems[T](
     if itemBuilder == nil {
         throw ArgumentNullException("itemBuilder")
     }
-    let theme = Theme.Read()
+    let theme = WidgetTheme.Read()
     return Virtual(){
         Source = VirtualItemsSource[T](items, width, height, itemKey, itemBuilder),
         ScrollbarX = theme.Scrollbar,

@@ -45,7 +45,7 @@ public data struct DonutChart {
 
     /// Builds fresh vector slices, including a two-arc full circle and an empty track.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let resolved = this with{
             Size = Size ?? 160.0,
             Thickness = Thickness ?? 24.0,

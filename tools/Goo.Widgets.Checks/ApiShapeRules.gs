@@ -88,7 +88,7 @@ class ApiShapeCheck {
     func Inventory() {
         let reviewed = HashSet[string](StringComparer.Ordinal)
         for group in []string{
-            "Goo.Widgets|Kbd ShortcutList ThemeScope Typography",
+            "Goo.Widgets|Kbd ShortcutList Typography",
             "Goo.Widgets.Actions|ActionButton IconButton ToggleButton",
             "Goo.Widgets.Charts|DonutChart StackedBar",
             "Goo.Widgets.Colors|ColorPicker",

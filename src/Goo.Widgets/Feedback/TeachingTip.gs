@@ -41,7 +41,7 @@ public data struct TeachingTip {
 
     /// Builds the tip with shared buttons, theme paint, focus containment, and focus restoration.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let name = AccessibilityName ?? Title ?? theme.Text("Dialog")
         let heading = Container{FlexGrow: 1, MinWidth: 0, Gap: theme.Spacing}
         if let title = Title {

@@ -114,7 +114,7 @@ internal data struct ComboBoxRow {
 /// An anchored selector with virtual options and commit/cancel keyboard navigation.
 public open class ComboBox : Cell[ComboBoxInput], IDisposable {
     private var current ComboBoxInput
-    private var theme Theme
+    private var theme WidgetTheme
     private let trigger ElementHandle = ElementHandle()
     private let listHandle ElementHandle = ElementHandle()
     private let searchHandle ElementHandle = ElementHandle()
@@ -160,7 +160,7 @@ public open class ComboBox : Cell[ComboBoxInput], IDisposable {
             current.AllowFreeText != input.AllowFreeText || !Object.Equals(current.FormatCreateText, input.FormatCreateText)
         let selectionChanged = itemsChanged || current.Multiple != input.Multiple ||
             !Object.ReferenceEquals(current.SelectedIds, input.SelectedIds)
-        theme = Theme.Read()
+        theme = WidgetTheme.Read()
         let defaultWidth Length = 280.0
         current = input with{
             Width = input.Width ?? defaultWidth,

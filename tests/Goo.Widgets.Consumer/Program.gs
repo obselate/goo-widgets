@@ -8,9 +8,11 @@ import Goo.Widgets.Feedback
 import Goo.Widgets.Icons
 import Goo.Widgets.Inputs
 import Goo.Widgets.Layout
+import Grid = Goo.Widgets.Layout.Grid
 import Goo.Widgets.Media
 import Goo.Widgets.Navigation
 import System
+import System.Globalization
 
 internal class SliderProbe : Slider {
     internal func Render(input SliderInput) Blob -> base.Build(input)
@@ -328,11 +330,7 @@ func RunContracts(action Action, theme Theme? = nil, content Blob? = nil) {
     embedded.Resize(320, 240, 320, 240)
     let host = ContractHost(action){Content = content}
     let window = Window{Root: host}
-    if let value = theme {
-        Theme.Attach(window, value)
-    } else {
-        Theme.Attach(window)
-    }
+    ConsumerThemes.Attach(window, theme)
     window.Attach(embedded)
     embedded.RenderFrame(0.016)
     Require(host.Complete, "Retained contract build did not run.")
@@ -513,8 +511,14 @@ func Main() {
         nil,
         emptyPaths
     )
-    RunContracts(MirroredSliderKeys, Theme.Default with{Direction = Direction.RightToLeft})
-    RunContracts(LocalizedSliderValue, Theme.Default with{Culture = System.Globalization.CultureInfo.GetCultureInfo("de-DE")})
+    RunContracts(MirroredSliderKeys, ConsumerThemes.DefaultRtl())
+    let savedCulture = CultureInfo.CurrentCulture
+    CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE")
+    try {
+        RunContracts(LocalizedSliderValue)
+    } finally {
+        CultureInfo.CurrentCulture = savedCulture
+    }
     if Environment.GetEnvironmentVariable("GOO_WIDGETS_WINDOW") == "1" {
         WindowInteractions()
     }

@@ -89,7 +89,7 @@ public data struct Chip {
 
     /// Builds a fresh Goo button tree after resolving props and factories.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let createText = CreateText
         let configureRoot = ConfigureRoot
         let originalLeading = Leading
@@ -228,7 +228,7 @@ public data struct Chip {
         guard let remove = input.OnRemove else {
             return button
         }
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let color = input.Selected ? input.SelectedTextColor!!: input.Disabled ? theme.DisabledTextColor: input.TextColor!!
         let height = input.Height!!.HasMagnitude && !input.Height!!.IsPercent ? input.Height!!.Magnitude: theme.ControlHeight
         let action = Button{

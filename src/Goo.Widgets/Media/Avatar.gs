@@ -57,7 +57,7 @@ public data struct Avatar {
 
     /// Builds a fresh Goo tree, resolving props before invoking selected primitive factories.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let createImage = CreateImage
         let createFallback = CreateFallback
         let createRoot = CreateRoot
@@ -154,7 +154,7 @@ public data struct Avatar {
         return root
     }
 
-    internal func BuildPresence(theme Theme, size float64) Container? {
+    internal func BuildPresence(theme WidgetTheme, size float64) Container? {
         guard let presence = Presence else {
             return nil
         }
@@ -197,7 +197,7 @@ public data struct AvatarGroup {
 
     /// Builds a named group. Only actionable avatars enter the tab order.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let size = Size ?? 40.0
         let overlap = Overlap ?? 12.0
         let items = Items ?? []Avatar{}

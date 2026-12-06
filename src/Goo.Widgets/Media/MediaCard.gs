@@ -59,7 +59,7 @@ public data struct MediaCard {
 
     /// Builds a fresh Goo card tree.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let createContent = CreateContent
         let configureRoot = ConfigureRoot
         let title = Title ?? ""
@@ -161,7 +161,7 @@ public data struct MediaCard {
         return button
     }
 
-    private func SupportingText(theme Theme, input MediaCard, content string) Blob -> Text{
+    private func SupportingText(theme WidgetTheme, input MediaCard, content string) Blob -> Text{
         Content: content,
         FontFamily: theme.FontFamily,
         FontWeight: theme.CaptionFontWeight,

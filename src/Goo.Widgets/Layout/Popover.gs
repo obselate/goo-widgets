@@ -152,7 +152,7 @@ public open class Popover : Cell[PopoverInput], IDisposable {
     }
 
     protected override func Build(input PopoverInput) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let previous = current
         current = Resolve(input, theme)
         if input.Open && input.WindowPoint != nil && (!previous.Open || previous.WindowPoint == nil) {
@@ -162,7 +162,7 @@ public open class Popover : Cell[PopoverInput], IDisposable {
             panelHandle.MetricsChanged -= PanelMetrics
         }
         BindAnchor(input.Open ? input.Anchor: nil)
-        let preview Window? = input.Open && input.TakeFocus == false ? Theme.Key.Window: nil
+        let preview Window? = input.Open && input.TakeFocus == false ? WidgetTheme.Key.Window: nil
         BindPreview(preview)
         if !input.Open {
             anchorWasMounted = false
@@ -366,7 +366,7 @@ public open class Popover : Cell[PopoverInput], IDisposable {
         content,
     }
 
-    private func Resolve(input PopoverInput, theme Theme) PopoverInput {
+    private func Resolve(input PopoverInput, theme WidgetTheme) PopoverInput {
         let defaultSize Length = Length.Auto
         let readableWidth Length? = 32.5 * theme.FontSize * theme.PlatformTextScaleFactor
         let result = input with{

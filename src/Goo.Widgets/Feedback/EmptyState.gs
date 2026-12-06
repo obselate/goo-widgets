@@ -76,7 +76,7 @@ public data struct EmptyState {
         let createDescription = CreateDescription
         let createRoot = CreateRoot
 
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let resolvedTitle = Title ?? ""
         let defaultMinHeight Length = 240.0
         let resolved = this with{

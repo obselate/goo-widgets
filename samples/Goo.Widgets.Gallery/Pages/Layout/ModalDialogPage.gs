@@ -52,7 +52,7 @@ internal open class ModalDialogExample : Cell {
                 Header: Text{Content: "Confirm change", FontSize: 18.0, FontWeight: 700},
                 Content: preset == ModalDialogPreset.Form ?
                 TextField{Label: "Project name", Value: "Studio"}:
-                Text{Content: "Apply this change to the selected items?", Color: Theme.Read().TextColor},
+                Text{Content: "Apply this change to the selected items?", Color: GalleryTheme.Read().TextColor},
                 OnOpenChange: (isOpen bool) -> {
                     dialogOpen = isOpen
                     Rebuild()

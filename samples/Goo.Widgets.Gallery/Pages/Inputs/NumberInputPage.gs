@@ -70,7 +70,7 @@ internal class NumberInputExample : Cell {
                 }
             }
         ),
-        Text{Content: "Committed " + committed, Color: Theme.Read().MutedTextColor},
+        Text{Content: "Committed " + committed, Color: GalleryTheme.Read().MutedTextColor},
     }
 }
 

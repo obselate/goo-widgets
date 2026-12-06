@@ -26,9 +26,9 @@ internal class ToggleButtonHost : Cell {
         DisabledRoot = ToggleButton{Content: "Archived", Value: true, Disabled: true, OnChange: (value bool) -> Changes++}.Build()
         DisabledRoot!!.Handle = ElementHandle()
         return Container{
-            Padding: Theme.Read().ControlPadding,
-            Gap: Theme.Read().ControlGap,
-            BasedOn: Theme.Read().CanvasStyle,
+            Padding: ConsumerTheme.Read().ControlPadding,
+            Gap: ConsumerTheme.Read().ControlGap,
+            BasedOn: ConsumerTheme.Read().CanvasStyle,
             Root!!,
             DisabledRoot!!,
             Button{Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: "Next"}, Text{Content: "Next"}},
@@ -43,8 +43,8 @@ func ToggleButtonInteractions() {
     RunNativeWindow(window, () -> {
         window.Open()
         PumpFrames(window, 20)
-        for palette in []Theme{Theme.Bone, Theme.Ink, Theme.Ink.WithHighContrast()} {
-            Theme.Attach(window, palette with{TransitionMs = 0.0})
+        for palette in []Theme{ConsumerThemes.Bone(), ConsumerThemes.Ink(), ConsumerThemes.WithHighContrast(ConsumerThemes.Ink())} {
+            ConsumerThemes.Attach(window, ConsumerThemes.WithTransitionZero(palette))
             PumpFrames(window, 8)
             Require(FeedbackNode(adapter, AccessibilityRole.Button, "Archived").Checked == AccessibilityChecked.True, "Disabled toggle lost its value")
             CompositeClick(window, host.DisabledRoot!!.Handle!!)
@@ -67,7 +67,7 @@ func ToggleButtonInteractions() {
         Require(host.Value && host.Changes == 3, "Pointer did not press the toggle")
         let bounds = host.Root!!.Handle!!.BorderBox
         let selectedImage = ThemeCapture(window)
-        Require(ThemePoint(selectedImage, window, bounds.X + bounds.Width / 2, bounds.Y + 3, Theme.Read(window).ActiveColor), "Selected toggle lost its surface on hover")
+        Require(ThemePoint(selectedImage, window, bounds.X + bounds.Width / 2, bounds.Y + 3, ConsumerTheme.Read(window).ActiveColor), "Selected toggle lost its surface on hover")
         host.Accept = false
         CompositeClick(window, host.Root!!.Handle!!)
         Require(host.Value && host.Changes == 4 && FeedbackNode(adapter, AccessibilityRole.Button, "Pinned").Checked == AccessibilityChecked.True, "Toggle changed its controlled value without host acceptance")

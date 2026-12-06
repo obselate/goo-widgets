@@ -32,7 +32,7 @@ public data struct RadioButton {
 
     /// Builds one focusable radio choice. Activation never clears a checked value.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let selected = Value
         let enabled = !Disabled
         let onChange = OnChange

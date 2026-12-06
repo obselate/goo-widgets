@@ -47,7 +47,7 @@ public open class MenuButton : Cell[MenuButtonInput] {
             sourceItems = input.Items
             forwardedItems = forwardMenuCallbacks(input.Items, invokeItemCallback)
         }
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let button = (
             (
                 input.Button with{
@@ -129,7 +129,7 @@ public data struct SplitButton {
 
     /// Builds the primary action and its menu arrow.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let primary = (Button.Build() as Button)!!
         primary.BorderEndWidth = 0
         SquareCorners(primary, theme.RightToLeft)

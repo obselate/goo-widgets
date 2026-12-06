@@ -32,8 +32,8 @@ class AvatarPage : GalleryPage {
         let squareAvatar = baseAvatar with{
             AccessibilityName = "GX",
             FallbackText = "GX",
-            BackgroundColor = Theme.Read().SunkenColor,
-            BorderColor = Theme.Read().StrongBorderColor,
+            BackgroundColor = GalleryTheme.Read().SunkenColor,
+            BorderColor = GalleryTheme.Read().StrongBorderColor,
             Size = 72.0,
             BorderRadius = 10.0,
         }

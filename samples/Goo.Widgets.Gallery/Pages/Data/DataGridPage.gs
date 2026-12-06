@@ -83,20 +83,20 @@ internal class DataGridExample : Cell {
         Container{
             FlexGrow: 1,
             Gap: 4,
-            Typography{Content: "Environment", Variant: TextVariant.Caption, Color: Theme.Read().MutedTextColor},
-            Text{Content: "Production", FontSize: Theme.Read().FontSize}
+            Typography{Content: "Environment", Variant: TextVariant.Caption, Color: GalleryTheme.Read().MutedTextColor},
+            Text{Content: "Production", FontSize: GalleryTheme.Read().FontSize}
         },
         Container{
             FlexGrow: 1,
             Gap: 4,
-            Typography{Content: "Region", Variant: TextVariant.Caption, Color: Theme.Read().MutedTextColor},
-            Text{Content: "Europe West", FontSize: Theme.Read().FontSize}
+            Typography{Content: "Region", Variant: TextVariant.Caption, Color: GalleryTheme.Read().MutedTextColor},
+            Text{Content: "Europe West", FontSize: GalleryTheme.Read().FontSize}
         },
         Container{
             FlexGrow: 1,
             Gap: 4,
-            Typography{Content: "Last checked", Variant: TextVariant.Caption, Color: Theme.Read().MutedTextColor},
-            Text{Content: "2 minutes ago", FontSize: Theme.Read().FontSize}
+            Typography{Content: "Last checked", Variant: TextVariant.Caption, Color: GalleryTheme.Read().MutedTextColor},
+            Text{Content: "2 minutes ago", FontSize: GalleryTheme.Read().FontSize}
         }
     }
 
@@ -125,7 +125,7 @@ internal class DataGridExample : Cell {
                     OnChange: Filter,
                     Width: 220,
                     EntryHeight: 36,
-                    Leading: MaterialIcons.Create("search", 16, Theme.Read().MutedTextColor),
+                    Leading: MaterialIcons.Create("search", 16, GalleryTheme.Read().MutedTextColor),
                     Clearable: true
                 },
                 ActionButton{
@@ -156,7 +156,7 @@ internal class DataGridExample : Cell {
                     EmptyContent: Container{
                         Gap: 8,
                         AlignItems: AlignItems.Center,
-                        MaterialIcons.Create("search_off", 24, Theme.Read().MutedTextColor),
+                        MaterialIcons.Create("search_off", 24, GalleryTheme.Read().MutedTextColor),
                         Typography{Content: "No hosts found", Variant: TextVariant.Subtitle}
                     },
                     Columns: []DataGridColumn{
@@ -186,11 +186,11 @@ internal class DataGridExample : Cell {
                     Footer: Container{
                         FlexDirection: FlexDirection.Row,
                         JustifyContent: JustifyContent.SpaceBetween,
-                        Typography{Content: selected.Length.ToString() + " selected", Variant: TextVariant.Caption, Color: Theme.Read().MutedTextColor},
+                        Typography{Content: selected.Length.ToString() + " selected", Variant: TextVariant.Caption, Color: GalleryTheme.Read().MutedTextColor},
                         Typography{
                             Content: rows.Length == 0 ? "No load data": "Average load " + (total / rows.Length).ToString() + "%",
                             Variant: TextVariant.Caption,
-                            Color: Theme.Read().MutedTextColor
+                            Color: GalleryTheme.Read().MutedTextColor
                         }
                     },
                     CreateCell: (input DataGridInput, row DataGridRow, column DataGridColumn, content Blob) -> {
@@ -200,7 +200,7 @@ internal class DataGridExample : Cell {
                         return Text{
                             Content: row.Values!!["load"] + "%",
                             TextAlign: TextAlign.Right,
-                            FontSize: Theme.Read().FontSize
+                            FontSize: GalleryTheme.Read().FontSize
                         }
                     },
                     Selection: DataGridSelection.Multiple,

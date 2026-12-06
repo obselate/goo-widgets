@@ -50,7 +50,7 @@ public open class RatingControl : Cell[RatingControlInput] {
     private let handle ElementHandle = ElementHandle()
 
     protected override func Build(input RatingControlInput) Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         current = input
         maximum = input.Maximum ?? 5
         step = input.Step ?? 1

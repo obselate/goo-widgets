@@ -66,7 +66,7 @@ public open class TriggerMenu : Cell[TriggerMenuInput], IDisposable {
         && (!Double.IsFinite(input.MaxHeight!!.Magnitude) || input.MaxHeight!!.Magnitude < 0.0)) {
             throw ArgumentOutOfRangeException("input", "TriggerMenu MinQueryLength and MaxHeight must be finite and nonnegative")
         }
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         current = input
         Bind(input.Controller!!.Document, input.Editor!!)
         let previousTrigger = trigger
@@ -83,7 +83,7 @@ public open class TriggerMenu : Cell[TriggerMenuInput], IDisposable {
                 anchorRect = rect
             } else if postedVersion != document!!.Version {
                 postedVersion = document!!.Version
-                Theme.Key.Window.Post(() -> Rebuild())
+                WidgetTheme.Key.Window.Post(() -> Rebuild())
             }
         }
         visible = found && anchorRect != nil
@@ -136,7 +136,7 @@ public open class TriggerMenu : Cell[TriggerMenuInput], IDisposable {
         }
     }
 
-    private func Row(match FuzzyMatchItem[string], theme Theme, highlighted int32) Container {
+    private func Row(match FuzzyMatchItem[string], theme WidgetTheme, highlighted int32) Container {
         let row = Container{
             Key: match.Item + "\0" + match.Order.ToString(),
             Height: rowHeight,

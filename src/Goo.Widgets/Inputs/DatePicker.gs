@@ -85,7 +85,7 @@ public data struct DatePickerInput {
 /// Composes an editable date field, Calendar, and the shared anchored Popover lifecycle.
 public open class DatePicker : Cell[DatePickerInput], IDisposable {
     private var current DatePickerInput
-    private var theme Theme
+    private var theme WidgetTheme
     private let entryHandle ElementHandle = ElementHandle()
     private let fieldHandle ElementHandle = ElementHandle()
     private let calendarHandle ElementHandle = ElementHandle()
@@ -118,7 +118,7 @@ public open class DatePicker : Cell[DatePickerInput], IDisposable {
     }
 
     protected override func Build(input DatePickerInput) Blob {
-        theme = Theme.Read()
+        theme = WidgetTheme.Read()
         let defaultWidth Length = 280.0
         current = input with{
             AllowEmpty = input.AllowEmpty ?? true,

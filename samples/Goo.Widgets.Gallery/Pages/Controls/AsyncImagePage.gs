@@ -9,7 +9,7 @@ class AsyncImagePage : GalleryPage {
     public override func Title() string -> "AsyncImage"
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         let createImage Func[AsyncImage, Image] = (resolved) -> {
             return Image{
                 Width: Percent(100.0),

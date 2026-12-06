@@ -279,7 +279,7 @@ func NavigationRailOwnership() {
     icon.Handle = handle
     let root = RailHost(){Icon = icon, Selected = "three", SelectedTextColor = selected}
     let window = Window{Root: root}
-    Theme.Attach(window)
+    ConsumerThemes.Attach(window)
     window.Attach(host)
     ThemeFrames(host)
     for id in []string{"one", "three", "one"} {
@@ -296,7 +296,7 @@ func NavigationRailOwnership() {
     root.Rebuild()
     ThemeFrames(host)
     let disabled = (root.Buttons[0].Children[0] as Shape)!!
-    Require(icon.Fill!!.Color == original && disabled.Fill!!.Color == Theme.Read(window).DisabledTextColor,
+    Require(icon.Fill!!.Color == original && disabled.Fill!!.Color == ConsumerTheme.Read(window).DisabledTextColor,
         "Navigation rail changed the supplied icon or lost its disabled tint")
 }
 

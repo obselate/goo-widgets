@@ -100,7 +100,7 @@ public open class Slider : Cell[SliderInput] {
 
     protected override func Build(input SliderInput) Blob {
         let configureRoot = input.ConfigureRoot
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         rightToLeft = theme.RightToLeft
         resolved = Resolve(input, theme)
         current = Quantize(input.Value)
@@ -392,7 +392,7 @@ public open class Slider : Cell[SliderInput] {
         }
     }
 
-    private func Resolve(input SliderInput, theme Theme) SliderInput {
+    private func Resolve(input SliderInput, theme WidgetTheme) SliderInput {
         let minimum = input.Minimum ?? 0.0
         let maximum = input.Maximum ?? 1.0
         if !Double.IsFinite(minimum) {

@@ -10,7 +10,7 @@ class EmptyStatePage : GalleryPage {
     public override func Title() string -> "EmptyState"
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         let emptyIll = Container{
             Width: 36.0,
             Height: 36.0,

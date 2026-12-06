@@ -432,7 +432,7 @@ func FieldGalleryProof() {
             let semantics = SearchListSemantics{}
             let window = Window{Root: gallery, Size: LayoutSize(1100, 800), Title: title, AccessibilityAdapter: semantics}
             gallery.AttachWindow(window)
-            Theme.SetMode(window, mode)
+            window.ThemeMode = mode
             RunNativeWindow(window, () -> {
                 window.Open()
                 PumpFrames(window, 15)
@@ -499,9 +499,9 @@ internal class AddonFrameHost : Cell {
     internal let Trailing ElementHandle = ElementHandle()
 
     public override func Build() Blob {
-        let leading = MaterialIcons.Create("search", 16, Theme.Read().MutedTextColor)
+        let leading = MaterialIcons.Create("search", 16, ConsumerTheme.Read().MutedTextColor)
         leading.Handle = Leading
-        let trailing = MaterialIcons.Create("close", 16, Theme.Read().MutedTextColor)
+        let trailing = MaterialIcons.Create("close", 16, ConsumerTheme.Read().MutedTextColor)
         trailing.Handle = Trailing
         return Container{
             Width: Percent(100),
@@ -560,8 +560,8 @@ func AddonFramePixels() {
     let window = Window{Root: host, Size: LayoutSize(360, 240), AccessibilityAdapter: semantics}
     RunNativeWindow(window, () -> {
         window.Open()
-        for palette in[]Theme{Theme.Bone, Theme.Ink} {
-            Theme.Attach(window, palette)
+        for palette in[]Theme{ConsumerThemes.Bone(), ConsumerThemes.Ink()} {
+            ConsumerThemes.Attach(window, palette)
             for invalid in[]bool{false, true} {
                 host.Invalid = invalid
                 host.Rebuild()
@@ -588,14 +588,15 @@ func AddonFramePixels() {
                     )
                     let box = host.Frame.BorderBox
                     let image = ThemeCapture(window)
+                    let resolvedPalette = ConsumerTheme.Read(window)
                     Require(ThemePoint(image, window, box.X + box.Width / 2,
-                        box.Y - palette.FocusRingOffset - palette.FocusRingWidth / 2,
-                        focused ? palette.FocusColor: palette.CanvasColor),
+                        box.Y - resolvedPalette.FocusRingOffset - resolvedPalette.FocusRingWidth / 2,
+                        focused ? resolvedPalette.FocusColor: resolvedPalette.CanvasColor),
                         "TextField factory focus callbacks did not preserve frame focus visibility")
                     let pixelScale = float64(image.Width) / float64(window.NativeWidth)
                     let pixelAt = int32(box.Y * pixelScale) * int32(image.RowBytes) + int32(box.X * pixelScale) * 4
-                    let canvas = palette.CanvasColor
-                    let focus = palette.FocusColor
+                    let canvas = resolvedPalette.CanvasColor
+                    let focus = resolvedPalette.FocusColor
                     let coverage = focused ? (float64(image.Pixels[pixelAt]) / 255.0 - canvas.R) / (focus.R - canvas.R): 0.0
                     let corner = Color.Rgb(
                         int32(Math.Round((canvas.R + (focus.R - canvas.R) * coverage) * 255)),
@@ -604,7 +605,7 @@ func AddonFramePixels() {
                     )
                     let cornerMatches = ThemePoint(image, window, box.X, box.Y, canvas)
                         || focused && coverage >= 0 && coverage <= 1 && ThemePoint(image, window, box.X, box.Y, corner)
-                    let border = invalid ? palette.DangerColor: palette.InputBorderColor
+                    let border = invalid ? resolvedPalette.DangerColor: resolvedPalette.InputBorderColor
                     for offset in[]Point{
                         Point{X: 24, Y: 1},
                         Point{X: box.Width - 24, Y: 1},
@@ -631,7 +632,7 @@ func AddonFramePixels() {
             let trailing = host.Trailing.BorderBox
             CaptureIssueProof(
                 window,
-                "textfield-leading-" + (palette.CanvasColor == Theme.Bone.CanvasColor ? "light": "dark")
+                "textfield-leading-" + (palette.FrameTheme == SystemTheme.Light ? "light": "dark")
             )
             let scale = float64(ThemeCapture(window).Width) / float64(window.NativeWidth)
             let inset = Math.Round(13 * scale, MidpointRounding.AwayFromZero) / scale

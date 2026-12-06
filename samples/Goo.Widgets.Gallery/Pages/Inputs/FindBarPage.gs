@@ -16,7 +16,7 @@ internal class FindBarExample : Cell {
     private var isOpen bool = true
 
     public override func Build() Blob {
-        let theme = Theme.Read()
+        let theme = GalleryTheme.Read()
         var issue string? = nil
         var expression Regex? = nil
         var matches MatchCollection? = nil

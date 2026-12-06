@@ -118,11 +118,11 @@ public data struct WindowChrome {
         if Host != nil || EnableDoubleClick || EnableContextMenu {
             return Cell.Mount[WindowChrome, WindowChromeState](nil, this)
         }
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         return Resolve(theme).BuildResolved(theme)
     }
 
-    internal func Resolve(theme Theme) WindowChrome {
+    internal func Resolve(theme WidgetTheme) WindowChrome {
         let host = Host
         let maximized = IsMaximized ?? (host?.State == WindowState.Maximized || host?.State == WindowState.Fullscreen)
         let controls = host?.TitlebarControlsRect
@@ -164,7 +164,7 @@ public data struct WindowChrome {
         return resolved
     }
 
-    internal func BuildResolved(theme Theme, blankPointer Action[PointerEvent]? = nil) Container {
+    internal func BuildResolved(theme WidgetTheme, blankPointer Action[PointerEvent]? = nil) Container {
         let createContent = CreateControlContent
         let configureControl = ConfigureControl
         let configureRoot = ConfigureRoot
@@ -260,7 +260,7 @@ public data struct WindowChrome {
     }
 
     private func BuildControl(
-        theme Theme,
+        theme WidgetTheme,
         resolved WindowChrome,
         command WindowChromeAction,
         action Action?,

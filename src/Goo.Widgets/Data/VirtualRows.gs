@@ -39,7 +39,7 @@ public func VirtualRows[T](
     if itemBuilder == nil {
         throw ArgumentNullException("itemBuilder")
     }
-    let theme = Theme.Read()
+    let theme = WidgetTheme.Read()
     let source = VirtualRowsSource[T](items, estimate, itemKey, itemBuilder, nil)
     source.StableItems = version != nil
     source.Version = version ?? 0

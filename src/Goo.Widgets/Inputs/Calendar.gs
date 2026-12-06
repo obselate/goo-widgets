@@ -89,7 +89,7 @@ public data struct CalendarInput {
 /// A six-week calendar with roving date focus, month navigation, and host-owned selection.
 public open class Calendar : Cell[CalendarInput], IDisposable {
     private var current CalendarInput
-    private var theme Theme
+    private var theme WidgetTheme
     private let rootHandle ElementHandle = ElementHandle()
     private let handles Dictionary[int32, ElementHandle] = Dictionary[int32, ElementHandle]()
     private var month DateOnly
@@ -115,7 +115,7 @@ public open class Calendar : Cell[CalendarInput], IDisposable {
     }
 
     protected override func Build(input CalendarInput) Blob {
-        theme = Theme.Read()
+        theme = WidgetTheme.Read()
         let width Length = 280.0
         let culture = input.Culture ?? theme.Locale
         current = input with{

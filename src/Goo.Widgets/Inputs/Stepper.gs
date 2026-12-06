@@ -56,7 +56,7 @@ public data struct Stepper {
 
     /// Builds a fresh Goo element tree after resolving props and factories.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let createLabel = CreateLabel
         let createStep = CreateStep
         let createRoot = CreateRoot

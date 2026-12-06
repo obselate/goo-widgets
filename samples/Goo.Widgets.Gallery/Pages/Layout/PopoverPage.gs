@@ -25,13 +25,13 @@ internal class PopoverExample : Cell {
             Top: 0.0,
             Width: 190.0,
             Height: 38.0,
-            BackgroundColor: Theme.Read().AccentColor,
+            BackgroundColor: GalleryTheme.Read().AccentColor,
             BorderRadius: 6.0,
             OnClick: () -> {
                 isOpen = true
                 Rebuild()
             },
-            Text{Content: "Show release details", Color: Theme.Read().OnAccentColor}
+            Text{Content: "Show release details", Color: GalleryTheme.Read().OnAccentColor}
         },
         Cell.Mount[PopoverInput, Popover](
             "popover",
@@ -46,13 +46,13 @@ internal class PopoverExample : Cell {
                     Gap: 13.0,
                     Text{Content: "Release 24.9", FontSize: 20.0, FontWeight: 700},
                     Text{Content: "Three services are ready to deploy. Review their health before continuing.",},
-                    Text{Content: "All checks passed", Color: Theme.Read().SuccessColor, FontSize: 13.0},
+                    Text{Content: "All checks passed", Color: GalleryTheme.Read().SuccessColor, FontSize: 13.0},
                     Button{
                         Height: 34.0,
-                        BackgroundColor: Theme.Read().AccentColor,
+                        BackgroundColor: GalleryTheme.Read().AccentColor,
                         BorderRadius: 5.0,
                         OnClick: () -> Dismiss(PopoverDismissReason.OutsideClick),
-                        Text{Content: "Done", Color: Theme.Read().OnAccentColor}
+                        Text{Content: "Done", Color: GalleryTheme.Read().OnAccentColor}
                     }
                 }
             }

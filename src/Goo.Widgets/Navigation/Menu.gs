@@ -104,7 +104,7 @@ public data struct MenuInput {
 /// A controlled anchored/context menu with roving focus and pointer/keyboard submenus.
 public open class Menu : Cell[MenuInput] {
     private var current MenuInput
-    private var theme Theme
+    private var theme WidgetTheme
     private let items Dictionary[string, MenuItem] = Dictionary[string, MenuItem](StringComparer.Ordinal)
     private let handles Dictionary[string, ElementHandle] = Dictionary[string, ElementHandle](StringComparer.Ordinal)
     private let active Dictionary[int32, string] = Dictionary[int32, string]()
@@ -113,7 +113,7 @@ public open class Menu : Cell[MenuInput] {
     private var wasOpen bool
 
     protected override func Build(input MenuInput) Blob {
-        theme = Theme.Read()
+        theme = WidgetTheme.Read()
         current = input
         if input.SubmenuPlacement != nil && input.SubmenuPlacement != PopoverPlacement.LeftStart
         && input.SubmenuPlacement != PopoverPlacement.RightStart {

@@ -42,7 +42,7 @@ public data struct MasterDetail {
 
     /// Builds a fresh responsive master-detail tree.
     public func Build() Blob {
-        let theme = Theme.Read()
+        let theme = WidgetTheme.Read()
         let createBack = CreateBack
         let createRoot = CreateRoot
         let resolved = this with{

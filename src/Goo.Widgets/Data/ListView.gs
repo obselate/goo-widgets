@@ -104,7 +104,7 @@ public open class ListView : Cell[ListViewInput] {
     private var hasCaption bool
     private var searchable List[string] = List[string]()
     private var input ListViewInput
-    private var theme Theme
+    private var theme WidgetTheme
     private var activeId string?
     private var anchorId string?
     private var modifiers KeyModifiers
@@ -114,7 +114,7 @@ public open class ListView : Cell[ListViewInput] {
     protected override func Build(value ListViewInput) Blob {
         let prepare = !prepared || !Object.ReferenceEquals(input.Items, value.Items) ||
             !Object.ReferenceEquals(input.Sections, value.Sections) || input.Query != value.Query
-        theme = Theme.Read()
+        theme = WidgetTheme.Read()
         let height Length = 280
         input = value with{
             Width = value.Width ?? Percent(100),
