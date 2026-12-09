@@ -1,5 +1,7 @@
 # Goo Widgets
 
+![Goo Widgets gallery](docs/assets/goo-widgets-gallery.png)
+
 Composable desktop UI widgets for [Goo](https://github.com/obselate/goo) across G#, C#, F#, and VB.NET.
 
 ## Install
@@ -38,6 +40,7 @@ dotnet pack src/Goo.Widgets/Goo.Widgets.gsproj -c Release --no-build
 
 ## Links
 
+- [Usage guide](https://github.com/obselate/goo-widgets/blob/main/docs/usage.md)
 - [Quick start](https://github.com/obselate/goo-widgets/tree/main/samples/Goo.Widgets.QuickStart)
 - [Widget gallery](https://github.com/obselate/goo-widgets/tree/main/samples/Goo.Widgets.Gallery)
 - [Release process](https://github.com/obselate/goo-widgets/blob/main/.github/RELEASING.md)

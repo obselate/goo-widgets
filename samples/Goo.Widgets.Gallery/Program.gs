@@ -37,7 +37,7 @@ func Main() {
     let initialTheme = GalleryThemes.Build(GalleryThemeId.Obsidian, false, fonts)
     let app = GalleryApp(fonts)
     let window = Window{
-        Title: "Goo Widgets 0.33.0 Gallery",
+        Title: "Goo Widgets Gallery",
         Size: LayoutSize(1360.0, 860.0),
         MinSize: LayoutSize(900.0, 600.0),
         Theme: initialTheme,
