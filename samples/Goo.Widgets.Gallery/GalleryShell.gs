@@ -373,8 +373,8 @@ internal class GalleryApp : Cell, IDisposable {
                 Height: 26.0,
                 Accessibility: Accessibility{Hidden: true},
             },
-            Title: "Goo Widgets 0.33.0 Gallery",
-            Subtitle: "All 56 public widgets across Waves 1 to 5",
+            Title: "Goo Widgets Gallery",
+            Subtitle: "All 56 widgets for Goo 0.33.0",
             Trailing: Row{
                 Gap: 8.0,
                 AlignItems: AlignItems.Center,

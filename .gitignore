@@ -1,7 +1,6 @@
 **/bin/
 **/obj/
 artifacts/
-/docs/social/
 .vs/
 .idea/
 .env
