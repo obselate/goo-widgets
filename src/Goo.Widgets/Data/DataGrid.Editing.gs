@@ -1,84 +1,149 @@
-package Goo.Widgets.Data
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
-import Goo.Widgets.Inputs
-import Goo.Widgets.Layout
 import System
 import System.Collections.Generic
 
-/// Placement of a cell's native editor.
+/// Selects how a DataGrid cell editor is presented.
 public enum DataGridEditPresentation {
-    /// Edits within the existing cell height.
+    /// Presents the editor inline inside the cell bounds.
     Inline;
-    /// Edits in a nonmodal popup anchored to the cell.
+    /// Presents the editor inside a nonmodal popover anchored to the cell.
     Popover
 }
 
-/// The reason an uncommitted cell edit was discarded.
-public enum DataGridEditCancelReason {
-    /// The user pressed Escape.
-    Escape;
-    /// The row, column or original raw value changed or disappeared.
-    SourceChanged;
-    /// The cell no longer permits editing.
-    Unavailable
+/// Describes one committed or validated cell edit.
+public data struct DataGridCellEdit {
+    private var cell DataGridCellAddress
+    private var rowIndex int32
+    private var originalValue string = ""
+    private var value string = ""
+
+    /// Initializes an empty cell edit payload.
+    public init() { }
+
+    /// Initializes a cell edit payload with cell address, row index, original value, and edited value.
+    public init(cell DataGridCellAddress, rowIndex int32, originalValue string, value string) {
+        this.cell = cell
+        this.rowIndex = rowIndex
+        this.originalValue = originalValue ?? ""
+        this.value = value ?? ""
+    }
+
+    /// Gets or initializes the stable row and column address of the edited cell.
+    public prop Cell DataGridCellAddress {
+        get -> cell;
+        init -> cell = value
+    }
+
+    /// Gets or initializes the current zero-based row index of the edited cell.
+    public prop RowIndex int32 {
+        get -> rowIndex;
+        init -> rowIndex = value
+    }
+
+    /// Gets or initializes the raw cell value captured when editing started.
+    public prop OriginalValue string {
+        get -> originalValue;
+        init -> originalValue = value ?? ""
+    }
+
+    /// Gets or initializes the edited value being validated or committed.
+    public prop Value string {
+        get -> value;
+        init -> this.value = value ?? ""
+    }
 }
 
-/// The final result of a closed cell edit.
-public enum DataGridEditOutcome {
-    /// Validation accepted the draft and the host setter ran.
-    Commit;
-    /// The draft was discarded without calling the setter.
-    Cancel
-}
-
-/// One physical key chord. Modifiers must match exactly.
-public data struct DataGridEditKey {
-    /// Physical key, including keys used for ordinary navigation.
-    var Key Key
-    /// Required modifier state. The default requires no modifiers.
-    var Modifiers KeyModifiers
-}
-
-/// A host-owned cell value and its current edit draft, identified by stable IDs.
-public data struct DataGridEdit {
-    /// Stable row ID, not its current display position.
-    var RowId string
-    /// Stable column ID, not its current display position.
-    var ColumnId string
-    /// Refreshed source-index hint. Never use this as identity.
-    var SourceIndex int32
-    /// Raw value captured when editing began.
-    var OriginalValue string
-    /// Current committed editor text, excluding IME preedit.
-    var Draft string
-}
-
-/// Synchronous validation result for one commit attempt.
-public data struct DataGridEditResult {
-    /// Nil accepts. Nonempty text rejects and is announced. Empty text is invalid.
-    var ErrorMessage string?
-}
-
-/// Draft binding and lifecycle actions supplied to a column's editor factory.
+/// Supplies draft state, validation errors, and lifecycle callbacks to a custom DataGrid cell editor.
 public data struct DataGridEditContext {
-    /// Current session snapshot. Replaced when draft or source index changes.
-    var Edit DataGridEdit
-    /// Retained validation error. Nil means no rejected attempt.
-    var ErrorMessage string?
-    /// Required native editor handle. Preserve it in custom content.
-    var EditorHandle ElementHandle
-    /// Updates only the draft, never the host model. DataGrid always supplies this callback.
-    var OnDraftChange Action[string]?
-    /// Validates and commits on the same cell.
-    var Commit Action
-    /// Discards this session as an Escape cancellation.
-    var Cancel Action
+    private var cell DataGridCellAddress
+    private var originalValue string = ""
+    private var draft string = ""
+    private var errorMessage string?
+    private var editorHandle ElementHandle?
+    private var onDraftChange Callback[string]
+    private var onCommit Callback
+    private var onCancel Callback
+
+    /// Initializes an empty edit context.
+    public init() { }
+
+    /// Initializes an edit context for one active cell editing session.
+    public init(
+        cell DataGridCellAddress,
+        originalValue string,
+        draft string,
+        errorMessage string?,
+        editorHandle ElementHandle?,
+        onDraftChange Callback[string],
+        onCommit Callback,
+        onCancel Callback
+    ) {
+        this.cell = cell
+        this.originalValue = originalValue ?? ""
+        this.draft = draft ?? ""
+        this.errorMessage = errorMessage
+        this.editorHandle = editorHandle
+        this.onDraftChange = onDraftChange
+        this.onCommit = onCommit
+        this.onCancel = onCancel
+    }
+
+    /// Gets or initializes the stable row and column address of the edited cell.
+    public prop Cell DataGridCellAddress {
+        get -> cell;
+        init -> cell = value
+    }
+
+    /// Gets or initializes the raw cell value captured when editing began.
+    public prop OriginalValue string {
+        get -> originalValue;
+        init -> originalValue = value ?? ""
+    }
+
+    /// Gets or initializes the current uncommitted draft text.
+    public prop Draft string {
+        get -> draft;
+        init -> draft = value ?? ""
+    }
+
+    /// Gets or initializes the current validation error message, or nil when valid.
+    public prop ErrorMessage string? {
+        get -> errorMessage;
+        init -> errorMessage = value
+    }
+
+    /// Gets or initializes the handle bound to the editor element for focus and accessibility attachment.
+    public prop EditorHandle ElementHandle? {
+        get -> editorHandle;
+        init -> editorHandle = value
+    }
+
+    /// Gets or initializes the callback updating the uncommitted draft text.
+    public prop OnDraftChange Callback[string] {
+        get -> onDraftChange;
+        init -> onDraftChange = value
+    }
+
+    /// Gets or initializes the callback validating and committing the active edit session.
+    public prop OnCommit Callback {
+        get -> onCommit;
+        init -> onCommit = value
+    }
+
+    /// Gets or initializes the callback cancelling the active edit session and discarding the draft.
+    public prop OnCancel Callback {
+        get -> onCancel;
+        init -> onCancel = value
+    }
 }
 
 internal class DataGridEditSession {
-    internal var Value DataGridEdit
+    internal var Cell DataGridCellAddress
+    internal var RowIndex int32
+    internal var OriginalValue string = ""
+    internal var Draft string = ""
     internal var Error string?
     internal let Editor ElementHandle = ElementHandle()
     internal let Anchor ElementHandle = ElementHandle()
@@ -94,87 +159,122 @@ internal class DataGridEditSession {
     internal var OnUnmount Action?
 }
 
-public open partial class DataGrid {
+internal partial class DataGridCell[TRow] {
     private var editSession DataGridEditSession?
     private var editRevision int64
     private var editTransition bool
-    private let cellHandles Dictionary[string, Dictionary[string, ElementHandle]] = Dictionary[string, Dictionary[string, ElementHandle]](StringComparer.Ordinal)
+    private let cellHandles Dictionary[string, Dictionary[string, ElementHandle]] = Dictionary[
+        string,
+        Dictionary[string, ElementHandle]
+    ](StringComparer.Ordinal)
 
     private func CellHandle(rowId string, columnId string) ElementHandle {
         if !cellHandles.TryGetValue(rowId, out var handles) {
             handles = Dictionary[string, ElementHandle](StringComparer.Ordinal)
             cellHandles.Add(rowId, handles)
         }
-        return Handle(handles, columnId)
+        return HandleFor(handles, columnId)
     }
 
-    private func CellValue(row DataGridRow, column DataGridColumn) string {
-        if let get = input.GetCellValue { return get(row, column) }
-        if let values = row.Values {
-            if values.TryGetValue(column.Id!!, out var value) { return value }
+    private func CellValue(row TRow, column DataGridColumn[TRow]) string -> column.Value?.Invoke(row) ?? ""
+
+    private func CanEditCell(row TRow, column DataGridColumn[TRow], checkFullWidth bool = true) bool ->
+    !Props.Disabled
+    && !RowIsDisabled(row)
+    && !RowIsGroup(row)
+    && !Props.OnCellCommit.IsEmpty
+    && (!checkFullWidth || Props.FullWidthRow?.Invoke(row) == nil)
+    && (Props.CanEdit?.Invoke(row, column) ?? column.Editable)
+
+    private func EditLocation(session DataGridEditSession, out row TRow, out column DataGridColumn[TRow]) bool {
+        row = default(TRow)
+        column = default(DataGridColumn[TRow])
+        let index = if Props.RowAt != nil {
+            if let lookup = Props.RowIndex {
+                lookup(session.Cell.RowId)
+            } else {
+                RawIndex(session.Cell.RowId)
+            }
+        } else {
+            RawIndex(session.Cell.RowId)
         }
-        return ""
-    }
-
-    private func CanEditCell(row DataGridRow, column DataGridColumn, checkFullWidth bool = true) bool ->
-        !input.Disabled && !row.Disabled && !row.IsGroup && input.SetCellValue != nil &&
-        (!checkFullWidth || input.CreateFullWidthRow?.Invoke(input, row) == nil) &&
-        (input.CanEdit?.Invoke(row, column) ?? row.Editable ?? column.Editable)
-
-    private func EditLocation(session DataGridEditSession, out row DataGridRow, out column DataGridColumn) bool {
-        row = default(DataGridRow)
-        column = default(DataGridColumn)
-        let index = input.RowAt == nil ? RawIndex(session.Value.RowId): input.RowIndex!!(session.Value.RowId)
-        let columnIndex = ColumnIndex(session.Value.ColumnId)
-        if index < 0 || index >= RowCount || columnIndex < 0 { return false }
-        row = input.RowAt == nil ? rows[index]: input.RowAt!!(index)
-        if row.Id != session.Value.RowId { return false }
-        indices[session.Value.RowId] = index
+        let columnIndex = ColumnIndex(session.Cell.ColumnId)
+        if index < 0 || index >= EffectiveRowCount || columnIndex < 0 {
+            return false
+        }
+        row = Props.RowAt == nil ? rows[index] : Props.RowAt!!(index)
+        let id = RowKeyOf(row)
+        if id != session.Cell.RowId {
+            return false
+        }
+        indices[id] = index
         column = columns[columnIndex]
-        session.Value = session.Value with{SourceIndex = index}
+        session.RowIndex = index
         return true
     }
 
     private func SynchronizeEdit(rebuilding bool = false) {
-        guard let session = editSession else { return }
-        if editTransition { return }
-        if !EditLocation(session, out var row, out var column) || CellValue(row, column) != session.Value.OriginalValue {
-            CancelEdit(DataGridEditCancelReason.SourceChanged, session.Focused, !rebuilding)
-        } else if !CanEditCell(row, column) {
-            CancelEdit(DataGridEditCancelReason.Unavailable, session.Focused, !rebuilding)
+        guard let session = editSession else {
+            return
+        }
+        if editTransition {
+            return
+        }
+        if !EditLocation(session, out var row, out var column)
+        || CellValue(row, column) != session.OriginalValue
+        || !CanEditCell(row, column) {
+            CancelEdit(session.Focused, !rebuilding)
         }
     }
 
     private func BeginEdit(rowId string, columnIndex int32, appended string = "") bool {
-        if editSession != nil || editTransition || columnIndex < 0 || columnIndex >= columns.Length { return false }
-        let index = input.RowAt == nil ? RawIndex(rowId): input.RowIndex!!(rowId)
-        if index < 0 || index >= RowCount { return false }
-        let row = input.RowAt == nil ? rows[index]: input.RowAt!!(index)
-        if row.Id != rowId { return false }
+        if editSession != nil || editTransition || columnIndex < 0 || columnIndex >= columns.Length {
+            return false
+        }
+        let index = if Props.RowAt != nil {
+            if let lookup = Props.RowIndex {
+                lookup(rowId)
+            } else {
+                RawIndex(rowId)
+            }
+        } else {
+            RawIndex(rowId)
+        }
+        if index < 0 || index >= EffectiveRowCount {
+            return false
+        }
+        let row = Props.RowAt == nil ? rows[index] : Props.RowAt!!(index)
+        if RowKeyOf(row) != rowId {
+            return false
+        }
         indices[rowId] = index
         let column = columns[columnIndex]
-        if !CanEditCell(row, column) { return false }
-        let original = CellValue(row, column)
-        let value = DataGridEdit{RowId: rowId, ColumnId: column.Id!!, SourceIndex: index, OriginalValue: original, Draft: original + appended}
-        editTransition = true
-        var allowed bool
-        try { allowed = InvokeInputCallback(input.OnEditBegin, value, true) }
-        finally { editTransition = false }
-        if !allowed { return false }
-        editRevision++
-        let session = DataGridEditSession(){
-            Value = value,
-            Presentation = input.GetEditPresentation?.Invoke(row, column) ?? column.EditPresentation,
-            Multiline = column.Multiline,
-            Revision = editRevision, Identity = editRevision
+        if !CanEditCell(row, column) {
+            return false
         }
-        session.RowHeight = input.RowHeightProvider?.Invoke(row) ?? input.RowHeight!!
+        let original = CellValue(row, column)
+        editRevision++
+        let session = DataGridEditSession()
+        session.Cell = DataGridCellAddress(rowId, column.Id)
+        session.RowIndex = index
+        session.OriginalValue = original
+        session.Draft = original + appended
+        session.Presentation = column.EditPresentation
+        session.Multiline = column.Multiline
+        session.Revision = editRevision
+        session.Identity = editRevision
+        session.RowHeight = if let heightFor = Props.RowHeightFor {
+            float64(VirtualHelpers.PositiveExtent(heightFor(row), "RowHeightFor"))
+        } else {
+            effectiveRowHeight
+        }
         if cellHandles.TryGetValue(rowId, out var handles) {
             for handle in handles.Values {
-                if handle.IsMounted { session.RowHeight = Math.Max(session.RowHeight, handle.BorderBox.Height) }
+                if handle.IsMounted {
+                    session.RowHeight = Math.Max(session.RowHeight, handle.BorderBox.Height)
+                }
             }
         }
-        if !Enum.IsDefined(session.Presentation) { throw ArgumentOutOfRangeException("EditPresentation") }
         session.Editor.MetricsChanged += (metrics ElementMetrics) -> {
             if !metrics.IsMounted {
                 if session != editSession {
@@ -186,7 +286,7 @@ public open partial class DataGrid {
                 complete?.Invoke()
             }
             if session == editSession && session.FocusPending && metrics.IsMounted {
-                session.Editor.Focus()
+                let _ = session.Editor.Focus()
             }
         }
         editSession = session
@@ -194,75 +294,106 @@ public open partial class DataGrid {
         activeId = rowId
         SetActiveColumn(columnIndex, false)
         if activeChanged {
-            InvokeInputCallback(input.OnActiveRowIndexChange, index)
-            InvokeInputCallback(input.OnActiveRowChange, rowId)
+            NotifyActiveCell()
         }
         Reveal()
         Rebuild()
         return true
     }
 
-    private func CancelEdit(reason DataGridEditCancelReason, restore bool = true, rebuild bool = true) {
-        guard let session = editSession else { return }
-        if editTransition { return }
+    private func CancelEdit(restore bool = true, rebuild bool = true) {
+        guard let session = editSession else {
+            return
+        }
+        if editTransition {
+            return
+        }
         editTransition = true
         try {
-            if rebuild {
-                InvokeInputCallback(input.OnEditCancel, session.Value, reason)
-            } else {
-                input.OnEditCancel?.Invoke(session.Value, reason)
-            }
             CloseEdit(session, rebuild)
-            if rebuild {
-                InvokeInputCallback(input.OnEditEnd, session.Value, DataGridEditOutcome.Cancel)
-            } else {
-                input.OnEditEnd?.Invoke(session.Value, DataGridEditOutcome.Cancel)
-            }
-        } finally { editTransition = false }
-        if restore { ReturnEditFocus(session, false, true) }
+            Props.OnEditCancel.Invoke(session.Cell)
+        } finally {
+            editTransition = false
+        }
+        if restore {
+            ReturnEditFocus(session, false, true)
+        }
     }
 
     private func CommitEdit(restore bool = true, traversal int32 = 0) bool {
-        guard let session = editSession else { return false }
-        if editTransition { return false }
+        guard let session = editSession else {
+            return false
+        }
+        if editTransition {
+            return false
+        }
         SynchronizeEdit()
-        if editSession != session { return false }
+        if editSession != session {
+            return false
+        }
         editTransition = true
+        let edit = DataGridCellEdit(session.Cell, session.RowIndex, session.OriginalValue, session.Draft)
         try {
-            let result = InvokeInputCallback(input.OnEditCommit, session.Value, DataGridEditResult{})
-            if let error = result.ErrorMessage {
-                if error.Length == 0 { throw ArgumentException("Edit ErrorMessage must be nil or nonempty") }
-                session.Error = error
-                editRevision++
-                session.Revision = editRevision
-                Rebuild()
-                window?.Post(() -> {
-                    if editSession == session && window?.IsFocused == true { session.Editor.Focus() }
-                })
-                return false
+            if let validate = Props.ValidateEdit {
+                if let errorText = validate(edit) {
+                    if errorText.Length > 0 {
+                        session.Error = errorText
+                        editRevision++
+                        session.Revision = editRevision
+                        Rebuild()
+                        if let win = hostWindow {
+                            let _ = win.Post(
+                                () -> {
+                                    if editSession == session && win.IsFocused {
+                                        let _ = session.Editor.Focus()
+                                    }
+                                }
+                            )
+                        }
+                        return false
+                    }
+                }
             }
-            InvokeInputCallback(input.SetCellValue, session.Value)
             CloseEdit(session)
-            InvokeInputCallback(input.OnEditEnd, session.Value, DataGridEditOutcome.Commit)
-        } finally { editTransition = false }
-        if traversal != 0 && MoveEdit(session.Value, traversal) { return true }
-        if restore || traversal != 0 { ReturnEditFocus(session, traversal != 0, traversal >= 0) }
+            Props.OnCellCommit.Invoke(edit)
+        } finally {
+            editTransition = false
+        }
+        if traversal != 0 && MoveEdit(session.Cell, traversal) {
+            return true
+        }
+        if restore || traversal != 0 {
+            ReturnEditFocus(session, traversal != 0, traversal >= 0)
+        }
         return true
     }
 
     private func CloseEdit(session DataGridEditSession, rebuild bool = true) {
         editSession = nil
-        if !session.Editor.IsMounted { session.Controller?.Dispose() }
-        if rebuild { Rebuild() }
+        if !session.Editor.IsMounted {
+            session.Controller?.Dispose()
+            session.Controller = nil
+        }
+        if rebuild {
+            Rebuild()
+        }
     }
 
     private func ReturnEditFocus(session DataGridEditSession, traverse bool, forward bool) {
         session.OnUnmount = () -> {
-            window?.Post(() -> {
-                if disposed || editSession != nil { return }
-                Reveal()
-                if rootHandle.Focus() && traverse { window!!.Focus.Move(forward) }
-            })
+            if let win = hostWindow {
+                let _ = win.Post(
+                    () -> {
+                        if disposed || editSession != nil {
+                            return
+                        }
+                        Reveal()
+                        if rootHandle.Focus() && traverse {
+                            let _ = win.Focus.Move(forward)
+                        }
+                    }
+                )
+            }
         }
         if !session.Editor.IsMounted {
             let complete = session.OnUnmount
@@ -271,10 +402,18 @@ public open partial class DataGrid {
         }
     }
 
-    private func MoveEdit(value DataGridEdit, direction int32) bool {
-        var rowIndex = input.RowAt == nil ? RawIndex(value.RowId): input.RowIndex!!(value.RowId)
-        var columnIndex = ColumnIndex(value.ColumnId) + direction
-        while rowIndex >= 0 && rowIndex < RowCount {
+    private func MoveEdit(cell DataGridCellAddress, direction int32) bool {
+        var rowIndex = if Props.RowAt != nil {
+            if let lookup = Props.RowIndex {
+                lookup(cell.RowId)
+            } else {
+                RawIndex(cell.RowId)
+            }
+        } else {
+            RawIndex(cell.RowId)
+        }
+        var columnIndex = ColumnIndex(cell.ColumnId) + direction
+        while rowIndex >= 0 && rowIndex < EffectiveRowCount {
             if columnIndex < 0 {
                 rowIndex--
                 columnIndex = columns.Length - 1
@@ -283,151 +422,284 @@ public open partial class DataGrid {
                 rowIndex++
                 columnIndex = 0
             }
-            if rowIndex < 0 || rowIndex >= RowCount || columns.Length == 0 { return false }
-            let row = Row(rowIndex)
-            if CanEditCell(row, columns[columnIndex]) && BeginEdit(row.Id!!, columnIndex) { return true }
+            if rowIndex < 0 || rowIndex >= EffectiveRowCount || columns.Length == 0 {
+                return false
+            }
+            let row = RowAt(rowIndex)
+            if CanEditCell(row, columns[columnIndex]) && BeginEdit(RowKeyOf(row), columnIndex) {
+                return true
+            }
             columnIndex += direction
         }
         return false
     }
 
     private func IsBeginEditKey(e KeyEvent) bool {
-        if let keys = input.BeginEditKeys {
-            for chord in keys { if chord.Key == e.Key && chord.Modifiers == e.Modifiers { return true } }
+        if e.Modifiers != KeyModifiers.None {
             return false
         }
-        return e.Modifiers == KeyModifiers{} &&
-            (e.Key == Key.Enter || e.Key == Key.Space && input.Selection != DataGridSelection.Multiple)
+        if e.Key == Key.F2 || e.Key == Key.Enter || e.Key == Key.KeypadEnter {
+            return true
+        }
+        return e.Key == Key.Space && selectionMode != SelectionMode.Multiple
     }
 
-    private func EditKeyDown(e KeyEvent) {
+    private func EditKeyDown(e KeyEvent) bool {
         e.StopPropagation()
-        if e.IsComposing || (window?.Focus.Editor?.CompositionStart ?? -1) >= 0 { return }
-        let commit = input.CommitEditKey ?? DataGridEditKey{Key: Key.Enter}
-        if e.Key == Key.Escape || e.Key == Key.Tab || e.Key == commit.Key && e.Modifiers == commit.Modifiers {
-            e.PreventDefault()
-            if e.Repeat { return }
-            if e.Key == Key.Escape { CancelEdit(DataGridEditCancelReason.Escape) }
-            else if e.Key == Key.Tab {
-                if e.Modifiers.Ctrl {
-                    let session = editSession
-                    if CommitEdit(false) && session != nil { ReturnEditFocus(session, true, !e.Modifiers.Shift) }
-                } else { CommitEdit(false, e.Modifiers.Shift ? -1: 1) }
-            } else { CommitEdit() }
+        if e.IsComposing || (hostWindow?.Focus.Editor?.CompositionStart ?? -1) >= 0 {
+            return false
         }
+        guard let session = editSession else {
+            return false
+        }
+        let isEnter = e.Key == Key.Enter || e.Key == Key.KeypadEnter
+        let isSingleLineCommit = !session.Multiline && isEnter && e.Modifiers == KeyModifiers.None
+        let isMultiLineCommit = session.Multiline && isEnter && (e.Modifiers.HasPrimary || e.Modifiers.HasCtrl)
+        if e.Key == Key.Escape || e.Key == Key.Tab || isSingleLineCommit || isMultiLineCommit {
+            e.PreventDefault()
+            if e.Repeat {
+                return true
+            }
+            if e.Key == Key.Escape {
+                CancelEdit()
+            } else if e.Key == Key.Tab {
+                if e.Modifiers.HasCtrl {
+                    if CommitEdit(false) {
+                        ReturnEditFocus(session, true, !e.Modifiers.HasShift)
+                    }
+                } else {
+                    let _ = CommitEdit(false, e.Modifiers.HasShift ? -1 : 1)
+                }
+            } else {
+                let _ = CommitEdit()
+            }
+            return true
+        }
+        return false
     }
 
     private func EditBlur(session DataGridEditSession) {
         session.Focused = false
-        window?.Post(() -> {
-            if editSession == session && !session.Focused && !editTransition { CommitEdit(false) }
-        })
+        if let win = hostWindow {
+            let _ = win.Post(
+                () -> {
+                    if editSession == session && !session.Focused && !editTransition {
+                        let _ = CommitEdit(false)
+                    }
+                }
+            )
+        }
     }
 
-    private func ConfigureEditor(editor Blob, session DataGridEditSession) {
-        editor.OnKeyDown = EditKeyDown
-        editor.OnFocus = (e FocusEvent) -> {
-            if session.FocusPending {
-                session.FocusPending = false
-                window!!.Focus.SetSelection(session.Value.Draft.Length, session.Value.Draft.Length)
+    private func HandleEditorFocus(session DataGridEditSession) {
+        if session.FocusPending {
+            session.FocusPending = false
+            if let win = hostWindow {
+                let _ = win.Focus.SetSelection(session.Draft.Length, session.Draft.Length)
             }
         }
-        editor.Accessibility ??= Accessibility{}
-        editor.Accessibility!!.Multiline = session.Multiline
     }
 
-    private func BuildEditor(session DataGridEditSession, column DataGridColumn, height float64) Blob {
-        let name = theme.Text("Edit {0}", column.Label ?? column.Id!!)
-        let change Action[string] = (value string) -> {
-            if editSession == session && !editTransition { session.Value = session.Value with{Draft = value} }
-        }
-        var editor Blob
-        if session.Multiline {
-            session.Controller ??= TextEditorController(TextDocument(session.Value.Draft))
-            editor = Cell.Mount[TextAreaInput, TextArea]("cell-editor", TextAreaInput{
-                Controller: session.Controller,
-                Width: Percent(100), Height: height, MinHeight: 0, MinimumRows: 1,
-                AccessibilityName: name, Invalid: session.Error != nil, OnChange: change,
-                ConfigureEditor: (input TextAreaInput, value TextEditor) -> {
-                    value.Handle = session.Editor
-                    ConfigureEditor(value, session)
-                    if session.Presentation == DataGridEditPresentation.Inline {
-                        value.Padding = Edges{Left: theme.ControlPadding, Right: theme.ControlPadding}
-                    }
-                }})
-        } else {
-            editor = TextField{
-                Handle: session.Editor, Value: session.Value.Draft, Width: Percent(100), EntryHeight: height,
-                AccessibilityName: name, Invalid: session.Error != nil, OnChange: change,
-                ConfigureEntry: (input TextField, value TextEntry) -> ConfigureEditor(value, session),
-            }.Build()
-        }
-        if let create = column.CreateEditor {
-            editor = create(column, DataGridEditContext{
-                Edit: session.Value, ErrorMessage: session.Error, EditorHandle: session.Editor,
-                OnDraftChange: change,
-                Commit: () -> {
-                    if editSession != session { return }
-                    CommitEdit()
-                },
-                Cancel: () -> {
-                    if editSession == session { CancelEdit(DataGridEditCancelReason.Escape) }
+    private func BuildEditor(session DataGridEditSession, row TRow, column DataGridColumn[TRow], height float64) Blob {
+        let name = "Edit " + (column.Header ?? column.Id)
+        let invalid = session.Error != nil
+        let onDraftChange = Callback[string](
+            (nextValue string) -> {
+                if editSession == session && !editTransition {
+                    session.Draft = nextValue ?? ""
+                    session.Error = nil
+                    editRevision++
+                    session.Revision = editRevision
                 }
-            }, editor)
-        }
-        return Container{
-            Width: Percent(100), MinWidth: 0, MinHeight: 0,
-            OnKeyDown: EditKeyDown,
-            OnFocus: (e FocusEvent) -> {
-                session.Focused = true
-                e.StopPropagation()
-            },
-            OnBlur: (e FocusEvent) -> {
-                EditBlur(session)
-                e.StopPropagation()
-            },
-            AccessibilityAttachment{
-                Content: editor,
-                Target: session.Editor,
-                Invalid: session.Error != nil,
-                Relationships: AccessibilityRelationships{
-                    DescribedBy: session.Error != nil ? []ElementHandle{session.ErrorHandle}: []ElementHandle{},
-                    ErrorMessage: session.Error != nil ? []ElementHandle{session.ErrorHandle}: []ElementHandle{},
+            }
+        )
+        var editor Blob
+        if let customEditor = column.Editor {
+            let context = DataGridEditContext(
+                session.Cell,
+                session.OriginalValue,
+                session.Draft,
+                session.Error,
+                session.Editor,
+                onDraftChange,
+                Callback(
+                    () -> {
+                        if editSession == session {
+                            let _ = CommitEdit()
+                        }
+                    }
+                ),
+                Callback(
+                    () -> {
+                        if editSession == session {
+                            CancelEdit()
+                        }
+                    }
+                )
+            )
+            editor = customEditor(row, context)
+        } else if session.Multiline {
+            let controller = session.Controller ?? TextEditorController(TextDocument(session.Draft))
+            session.Controller = controller
+            let textEditor = TextEditor{
+                Key: "cell-editor",
+                Handle: session.Editor,
+                Controller: controller,
+                DefaultStyle: tokens.TextAreaEditorDefault(invalid),
+                Width: Length.Percent(100.0),
+                Height: height,
+                MinWidth: 0.0,
+                MinHeight: 0.0,
+                AcceptsTab: false,
+                TextWrap: TextWrap.Wrap,
+                OverflowX: Overflow.Hidden,
+                OverflowY: Overflow.Scroll,
+                OnChange: Callback[TextDocumentChange](
+                    (_ TextDocumentChange) -> {
+                        if editSession == session && !editTransition {
+                            if let controller = session.Controller {
+                                session.Draft = controller.Document.GetText()
+                            }
+                            if session.Error != nil {
+                                session.Error = nil
+                                editRevision++
+                                session.Revision = editRevision
+                            } else {
+                                SkipRebuild()
+                            }
+                        } else {
+                            SkipRebuild()
+                        }
+                    }
+                ),
+                OnKeyDown: (e KeyEvent) -> EditKeyDown(e),
+                OnFocus: Callback[FocusEvent]((_ FocusEvent) -> HandleEditorFocus(session)),
+                Accessibility: Accessibility{
+                    Role: AccessibilityRole.TextEditor,
+                    Name: name,
+                    Invalid: invalid,
+                    Multiline: true,
                 },
-            },
+            }
+            if invalid {
+                textEditor.BasedOn = tokens.InvalidFieldOverride
+            }
+            if session.Presentation == DataGridEditPresentation.Inline {
+                textEditor.Padding = Edges(0.0, tokens.ControlPadding)
+            }
+            editor = textEditor
+        } else {
+            let textEntry = TextEntry{
+                Key: "cell-editor",
+                Handle: session.Editor,
+                Value: session.Draft,
+                DefaultStyle: tokens.TextEntryDefault(invalid),
+                Width: Length.Percent(100.0),
+                Height: height,
+                MinWidth: 0.0,
+                OnChange: onDraftChange,
+                OnKeyDown: (e KeyEvent) -> EditKeyDown(e),
+                OnFocus: Callback[FocusEvent]((_ FocusEvent) -> HandleEditorFocus(session)),
+                Accessibility: Accessibility{
+                    Role: AccessibilityRole.TextInput,
+                    Name: name,
+                    Invalid: invalid,
+                    Multiline: false,
+                },
+            }
+            if invalid {
+                textEntry.BasedOn = tokens.InvalidFieldOverride
+            }
+            editor = textEntry
+        }
+
+        let relations = AccessibilityRelationships{
+            DescribedBy: invalid ? []ElementHandle{session.ErrorHandle} : []ElementHandle{},
+            ErrorMessage: invalid ? []ElementHandle{session.ErrorHandle} : []ElementHandle{},
+        }
+        let attached = Accessibility.Attach(editor, session.Editor, relations, nil, invalid)
+        return Container{
+            Width: Length.Percent(100.0),
+            MinWidth: 0.0,
+            MinHeight: 0.0,
+            OnKeyDown: (e KeyEvent) -> EditKeyDown(e),
+            OnFocus: Callback[FocusEvent](
+                (e FocusEvent) -> {
+                    session.Focused = true
+                    e.StopPropagation()
+                }
+            ),
+            OnBlur: Callback[FocusEvent](
+                (e FocusEvent) -> {
+                    EditBlur(session)
+                    e.StopPropagation()
+                }
+            ),
+            attached,
         }
     }
 
     private func EditError(session DataGridEditSession) Blob -> Container{
-        Key: "edit-error", MaxHeight: theme.ControlHeight * 2.0, FlexShrink: 0, OverflowY: Overflow.Scroll,
+        Key: "edit-error",
+        MaxHeight: tokens.ControlHeight * 2.0,
+        FlexShrink: 0.0,
+        OverflowY: Overflow.Scroll,
+        Padding: Edges(tokens.Spacing, tokens.ControlPadding),
         Text{
-            Handle: session.ErrorHandle, Content: session.Error!!, TextWrap: TextWrap.Wrap,
-            Color: theme.DangerColor, FontSize: theme.CaptionFontSize,
-            Accessibility: Accessibility{Role: AccessibilityRole.Alert, Name: session.Error!!, Live: AccessibilityLive.Polite}
-        }
+            Handle: session.ErrorHandle,
+            Content: session.Error ?? "",
+            DefaultStyle: tokens.ErrorTextDefault,
+            TextWrap: TextWrap.Wrap,
+            Accessibility: Accessibility{
+                Role: AccessibilityRole.Alert,
+                Name: session.Error ?? "",
+                Live: AccessibilityLive.Polite,
+            },
+        },
     }
 
     private func BuildEditPopover(session DataGridEditSession) Blob {
-        let index = ColumnIndex(session.Value.ColumnId)
-        let editor = BuildEditor(session, columns[index], session.Multiline ? theme.ControlHeight * 4.0: theme.ControlHeight)
-        let content = Container{
-            Width: Percent(100), MinWidth: 0, FlexDirection: FlexDirection.Column, Gap: theme.ControlGap,
-            Accessibility: Accessibility{
-                Role: AccessibilityRole.Group, Name: theme.Text("Cell editor"), Modal: false,
-                Relationships: AccessibilityRelationships{LabelledBy: []ElementHandle{session.Anchor}}
-            },
-            editor
+        if !EditLocation(session, out var row, out var column) {
+            return Container{Display: Display.None, Accessibility: Accessibility{Hidden: true}}
         }
-        if session.Error != nil { content.Children.Add(EditError(session)) }
-        return Cell.Mount[PopoverInput, Popover]("grid-editor:" + session.Identity.ToString(), PopoverInput{
-            Open: true, Anchor: session.Anchor, Content: content, InitialFocus: session.Editor, DismissOnOutsideClick: false,
-            Width: 280.0, AccessibilityName: theme.Text("Cell editor popup"),
-            OnDismiss: (reason PopoverDismissReason) -> {
-                if reason == PopoverDismissReason.Escape { CancelEdit(DataGridEditCancelReason.Escape) }
-                else if reason == PopoverDismissReason.AnchorRemoved { CancelEdit(DataGridEditCancelReason.Unavailable) }
-                else { CommitEdit(false) }
-                return
+        let editorHeight = session.Multiline ? tokens.ControlHeight * 4.0 : tokens.ControlHeight
+        let editor = BuildEditor(session, row, column, editorHeight)
+        let content = Container{
+            Width: Length.Percent(100.0),
+            MinWidth: 0.0,
+            FlexDirection: FlexDirection.Column,
+            Gap: tokens.ControlGap,
+            Accessibility: Accessibility{
+                Role: AccessibilityRole.Group,
+                Name: "Cell editor",
+                Modal: false,
+                Relationships: AccessibilityRelationships{LabelledBy: []ElementHandle{session.Anchor}},
             },
-        })
+            editor,
+        }
+        if session.Error != nil {
+            content.Add(EditError(session))
+        }
+        return Popover{
+            Key: "grid-editor:" + session.Identity.ToString(),
+            Open: true,
+            Anchor: session.Anchor,
+            Content: content,
+            InitialFocus: session.Editor,
+            DismissOnOutsideClick: false,
+            AccessibilityName: "Cell editor popup",
+            Style: Style{Width: 280.0},
+            OnDismiss: Callback[PopupDismissReason](
+                (reason PopupDismissReason) -> {
+                    if reason == PopupDismissReason.Escape
+                    || reason == PopupDismissReason.OwnerHidden
+                    || reason == PopupDismissReason.OwnerClosed {
+                        CancelEdit()
+                    } else {
+                        let _ = CommitEdit(false)
+                    }
+                }
+            ),
+        }.Build()
     }
 }

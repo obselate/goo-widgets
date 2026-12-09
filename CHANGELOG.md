@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.24.0 - 2026-12-09
+
+- Requires the published Goo `0.33.0` package from NuGet.org. Multi-targets `net10.0` and `net11.0`, built with `Gsharp.NET.Sdk 0.6.23`.
+- Breaking: flattened all 56 public widgets into the single `Goo.Widgets` namespace.
+- Breaking: unified every widget into a drop-in `public data struct` with CLR `get`/`init` properties, `Build() Blob`, in-struct `op_Implicit` to `Blob`, `Goo.Callback` / `Callback[T]` events, and `IReadOnlyList[T]` collections for G#, C#, F#, and VB.NET interop. Removed public `*Input` structs and external `Cell.Mount` splits.
+- Breaking: replaced `Goo.Widgets.Theme`, scalar S20 paint properties, and `Configure*` hooks with native `Goo.Theme` cascade, cached `WidgetTokens`, semantic `Variant`/`Tone`/`Density`, `Style` (`BasedOn`), and a zero-config light/dark/high-contrast fallback theme.
+- Breaking: replaced untyped `DataGrid` rows with generic `DataGrid[TRow]` and `DataGridColumn[TRow]` supporting materialized and 100k+ lazy indexed sources, configurable `DataGridEditTrigger` (`DoubleClick`, `SingleClick`, `SelectedClick`, `KeyPress`), and `ShowRowHover`.
+- Breaking: migrated `ColorPicker` to native `Goo.Color` with optional `ShowAlpha` and editable hex input, and migrated `Checkbox` to `bool Value` plus `Indeterminate`.
+- Breaking: consolidated `Alert`, `InlineMessage`, and `DismissibleContextBar` into `Banner`, `StatusIndicator` into `Badge`, `ModalDialog` and `ModalDialogHost` into `Dialog`, `Toast` and `ToastHost` into `ToastHost`, `SplitButton` into `MenuButton`, and `PathBar` into `Breadcrumb`.
+- Breaking: removed `Goo.Widgets.Markdown`, embedded Material Symbols SVGs and MSBuild subset targets (switched to internal vector control glyphs under a pure `MIT` license), `Layout.Grid` (use `Goo.Grid`), `TouchTextEditing`, and niche domain widgets (`Graphs`, `Charts`, `MediaTransport`, `MediaCard`, `CodeBlock`, `PropertyGrid`, `MasterDetail`, `SettingsLayout`, `FindBar`, `TeachingTip`, `TriggerMenu`, `UploadTile`, `TimeAxis`).
+- Added: `TextField.PeekPassword` hold-to-peek mode, `Slider.ShowTicks` step markers, `Tooltip.FollowCursor` pointer-relative placement, interactive `Stepper`, uncontrolled local state defaults on `TextField`, `SearchList`, `MenuButton`, `NavigationRail`, `TreeView`, and `CommandPalette`, and a rewritten 10-page `Goo.Widgets.Gallery`.
+
 ## 0.23.2 - 2026-11-23
 
 - Fixed: `DataGrid` cells from `CreateCellContent` are centered vertically again, and `CreateFullWidthRow` content keeps its start position and row height. 0.23.0 placed them at the top of the row and stretched full-width content.

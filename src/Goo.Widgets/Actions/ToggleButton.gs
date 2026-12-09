@@ -1,37 +1,130 @@
-package Goo.Widgets.Actions
+package Goo.Widgets
 
 import Goo
-import System
 
-/// A controlled two-state button with pressed accessibility semantics.
+/// A controlled two-state toggle button that reports toggled values and pressed accessibility semantics.
 public data struct ToggleButton {
-    /// Controlled pressed value. False means released.
-    var Value bool
-    /// Requests the opposite value after activation. Nil ignores the request.
-    var OnChange Action[bool]?
-    /// Visible label. Nil leaves the label empty.
-    var Content string?
-    /// Content before the label. Nil leaves this slot empty.
-    var Leading Blob?
-    /// Rejects interaction and removes the button from Tab traversal.
-    var Disabled bool
-    /// Accessible name. Nil uses Content.
-    var AccessibilityName string?
+    private var key string?
+    private var handle ElementHandle?
+    private var value bool
+    private var onChange Callback[bool]
+    private var content string?
+    private var variant ButtonVariant
+    private var density Density
+    private var leading Blob?
+    private var trailing Blob?
+    private var disabled bool
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
 
-    /// Builds a button that retains Value until the host supplies a new value.
+    /// Initializes an empty toggle button.
+    public init() { }
+
+    /// Initializes a toggle button with a controlled value, optional change callback, label, and variant.
+    public init(
+        value bool,
+        onChange Callback[bool] = default(Callback[bool]),
+        content string? = nil,
+        variant ButtonVariant = ButtonVariant.Default
+    ) {
+        this.value = value
+        this.onChange = onChange
+        this.content = content
+        this.variant = variant
+    }
+
+    /// Gets or initializes the reconciliation key.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets or initializes the mounted element handle.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets or initializes the controlled pressed value.
+    public prop Value bool {
+        get -> value;
+        init -> this.value = value
+    }
+    /// Gets or initializes the callback invoked with the toggled value when activated.
+    public prop OnChange Callback[bool] {
+        get -> onChange;
+        init -> onChange = value
+    }
+    /// Gets or initializes the visible button label text.
+    public prop Content string? {
+        get -> content;
+        init -> content = value
+    }
+    /// Gets or initializes the visual button variant.
+    public prop Variant ButtonVariant {
+        get -> variant;
+        init -> variant = value
+    }
+    /// Gets or initializes the control density preset.
+    public prop Density Density {
+        get -> density;
+        init -> density = value
+    }
+    /// Gets or initializes optional content placed before the label.
+    public prop Leading Blob? {
+        get -> leading;
+        init -> leading = value
+    }
+    /// Gets or initializes optional content placed after the label.
+    public prop Trailing Blob? {
+        get -> trailing;
+        init -> trailing = value
+    }
+    /// Gets or initializes whether the button rejects input and renders disabled styling.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
+    /// Gets or initializes the accessible name override. Nil falls back to Content.
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets or initializes additional theme class names.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets or initializes the style override layered over the default style and theme classes.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+
+    /// Builds a fresh Goo element tree for this toggle button.
     public func Build() Blob {
-        let value = Value
-        let onChange = OnChange
+        let current = value
+        let change = onChange
+        var click = Callback.Empty
+        if !disabled && !change.IsEmpty {
+            click = () -> change.Invoke(!current)
+        }
         return ActionButton{
-            Content: Content,
-            Leading: Leading,
-            Disabled: Disabled,
-            AccessibilityName: AccessibilityName,
-            Pressed: value,
-            OnClick: () -> onChange?.Invoke(!value),
+            Key: key,
+            Handle: handle,
+            Content: content,
+            Variant: variant,
+            Density: density,
+            Leading: leading,
+            Trailing: trailing,
+            Pressed: current,
+            Disabled: disabled,
+            OnClick: click,
+            AccessibilityName: accessibilityName,
+            Class: className,
+            Style: style,
         }.Build()
     }
-}
 
-/// Builds a fresh Goo tree for a Blob slot.
-public func operator implicit (w ToggleButton) Blob -> w.Build()
+    /// Converts a toggle button into a Goo element tree.
+    public func operator implicit(widget ToggleButton) Blob -> widget.Build()
+}

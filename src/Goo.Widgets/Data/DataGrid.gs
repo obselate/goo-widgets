@@ -1,372 +1,780 @@
-package Goo.Widgets.Data
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
-import Goo.Widgets.Icons
-import Goo.Widgets.Inputs
 import System
 import System.Collections.Generic
-import System.Globalization
 
-/// Host-owned sorting; None preserves the host's current order.
-public enum DataGridSort {
-    /// Preserves the host-provided row order.
-    None;
-    /// Requests increasing values for the column.
-    Ascending;
-    /// Requests decreasing values for the column.
-    Descending
+/// Controls how pointer or keyboard actions initiate cell editing in a DataGrid.
+public enum DataGridEditTrigger {
+    /// Double-clicking an editable cell, or pressing F2 or Enter on the active cell, enters edit mode.
+    DoubleClick,
+    /// A single click on any editable cell enters edit mode immediately.
+    SingleClick,
+    /// Clicking an editable cell that is already active enters edit mode.
+    SelectedClick,
+    /// Only keyboard commands (F2, Enter, or printable text) enter edit mode; pointer clicks only select.
+    KeyPress,
 }
 
-/// Row selection policy.
-public enum DataGridSelection {
-    /// Disables row selection.
-    None;
-    /// Permits one selected row.
-    Single;
-    /// Permits a set of selected rows.
-    Multiple
-}
-
-/// One host-owned sort, ordered from highest to lowest priority.
-/// Configure callbacks edit only the supplied fresh element. Create callbacks return a fresh element or the supplied default.
-/// Changing a widget-owned scalar throws. Set its input value instead.
-/// Root configuration targets the returned outermost layout element.
+/// Describes one column sort entry in precedence order.
 public data struct DataGridSortColumn {
-    /// Stable ID of the column to sort. It must identify a current column.
-    var ColumnId string?
-    /// Requested direction for this column. None leaves its order unchanged.
-    var Direction DataGridSort
+    private var columnId string = ""
+    private var direction SortDirection
+
+    /// Initializes an empty sort descriptor.
+    public init() { }
+
+    /// Initializes a sort descriptor with a column identifier and sort direction.
+    public init(columnId string, direction SortDirection = SortDirection.Ascending) {
+        this.columnId = columnId ?? ""
+        this.direction = direction
+    }
+
+    /// Gets or initializes the stable column identifier to sort.
+    public prop ColumnId string {
+        get -> columnId;
+        init -> columnId = value ?? ""
+    }
+
+    /// Gets or initializes the requested sort direction for the column.
+    public prop Direction SortDirection {
+        get -> direction;
+        init -> direction = value
+    }
 }
 
-/// One stable column definition used by headers, filters, and body cells.
-public data struct DataGridColumn {
-    /// Required stable, nonempty column ID, unique in the grid.
-    var Id string?
-    /// Header label. Nil falls back to the column ID.
-    var Label string?
-    /// Fixed logical width; nil participates in flex distribution.
-    var Width float64?
-    /// With no fixed Width, grows to the natural width of headers and realized cells without shrinking on scroll.
-    var AutoWidth bool
-    /// Representative content measured for automatic width. Nil uses the header measurement.
-    var AutoWidthContent Blob?
-    /// Positive relative flex weight. Nil resolves to 1.
-    var Flex float64?
-    /// Width bounds. Nil resolves to 60 and 1000000.
-    var Minimum float64?
-    /// Maximum column width in logical pixels. Nil leaves the width unbounded.
-    var Maximum float64?
-    /// Enables header activation to request a sort change. The host applies row ordering.
-    var Sortable bool
-    /// Aligns default header and cell text. Defaults to left.
-    var Alignment TextAlign
-    /// Nil resolves to true; resizing requires the callback for the selected sizing mode.
-    var Resizable bool?
-    /// Arbitrary header and filter content. Filtering stays in the application.
-    var Header Blob?
-    /// Caller-built filter content below this column header. Nil omits the filter.
-    var Filter Blob?
-    /// Enables editing unless the row or CanEdit overrides it. False is the default.
-    var Editable bool
-    /// Uses a native multiline editor. False uses a single-line field.
-    var Multiline bool
-    /// Editor placement. Inline preserves the row height.
-    var EditPresentation DataGridEditPresentation
-    /// Receives this column, the edit context and the prepared editor. Preserve its handle, draft binding and lifecycle routing.
-    /// Hosts must not change state in this callback.
-    /// Return a fresh element or the supplied default.
-    var CreateEditor Func[DataGridColumn, DataGridEditContext, Blob, Blob]?
+/// Identifies one grid cell by its stable row and column identifiers.
+public data struct DataGridCellAddress {
+    private var rowId string = ""
+    private var columnId string = ""
+
+    /// Initializes an empty cell address.
+    public init() { }
+
+    /// Initializes a cell address with stable row and column identifiers.
+    public init(rowId string, columnId string) {
+        this.rowId = rowId ?? ""
+        this.columnId = columnId ?? ""
+    }
+
+    /// Gets or initializes the stable row identifier.
+    public prop RowId string {
+        get -> rowId;
+        init -> rowId = value ?? ""
+    }
+
+    /// Gets or initializes the stable column identifier.
+    public prop ColumnId string {
+        get -> columnId;
+        init -> columnId = value ?? ""
+    }
 }
 
-/// A stable row. Applications may use Id to look up domain objects in cell/detail factories.
-public data struct DataGridRow {
-    /// Required stable, nonempty row ID, unique in the grid.
-    var Id string?
-    /// Accessible row label. Nil falls back to the row ID.
-    var Label string?
-    /// Host-owned data passed unchanged to row and cell factories.
-    var Tag object?
-    /// Host-owned source index passed unchanged to factories.
-    var SourceIndex int32
-    /// Rejects user interaction and applies disabled presentation. False permits interaction.
-    var Disabled bool
-    /// Optional row-wide editing override. Nil uses each column's Editable value.
-    var Editable bool?
-    /// Excludes this row from selection. Navigation requires OnGroupExpandedChange.
-    var IsGroup bool
-    /// Text values indexed by column ID. Nil supplies empty cell text.
-    var Values IReadOnlyDictionary[string, string]?
-    /// Advertises a lazily built detail supplied by CreateDetail.
-    var HasDetail bool
-    /// Expanded row content. Nil supplies no default detail.
-    var Detail Blob?
+/// Describes one column in a typed DataGrid.
+public data struct DataGridColumn[TRow] {
+    private var id string = ""
+    private var header string?
+    private var headerContent Blob?
+    private var filter Blob?
+    private var valueSelector Func[TRow, string]?
+    private var cell Func[TRow, Blob]?
+    private var width float64?
+    private var flex float64?
+    private var minWidth float64?
+    private var maxWidth float64?
+    private var autoWidth bool
+    private var autoWidthSample Blob?
+    private var resizable bool?
+    private var alignment TextAlign
+    private var sortable bool
+    private var editable bool
+    private var multiline bool
+    private var editPresentation DataGridEditPresentation
+    private var editor Func[TRow, DataGridEditContext, Blob]?
+
+    /// Initializes an empty column definition.
+    public init() { }
+
+    /// Initializes a column definition with an identifier, header label, optional value selector, and optional fixed width.
+    public init(id string, header string, value Func[TRow, string]? = nil, width float64? = nil) {
+        this.id = id ?? ""
+        this.header = header
+        this.valueSelector = value
+        this.width = width
+    }
+
+    /// Gets or initializes the stable, non-empty, unique column identifier.
+    public prop Id string {
+        get -> id;
+        init -> id = value ?? ""
+    }
+
+    /// Gets or initializes the header text. Nil falls back to Id.
+    public prop Header string? {
+        get -> header;
+        init -> header = value
+    }
+
+    /// Gets or initializes custom header content. Nil renders the default header text and sort indicator.
+    public prop HeaderContent Blob? {
+        get -> headerContent;
+        init -> headerContent = value
+    }
+
+    /// Gets or initializes optional filter content displayed in the filter row below the header.
+    public prop Filter Blob? {
+        get -> filter;
+        init -> filter = value
+    }
+
+    /// Gets or initializes the raw cell text selector used by default cell rendering, accessibility, and editing.
+    public prop Value Func[TRow, string]? {
+        get -> valueSelector;
+        init -> valueSelector = value
+    }
+
+    /// Gets or initializes a custom cell content factory. Nil renders text from Value.
+    public prop Cell Func[TRow, Blob]? {
+        get -> cell;
+        init -> cell = value
+    }
+
+    /// Gets or initializes the fixed column width in layout units. Nil participates in flex distribution.
+    public prop Width float64? {
+        get -> width;
+        init -> width = value
+    }
+
+    /// Gets or initializes the positive relative flex weight when Width is nil. Nil resolves to 1.
+    public prop Flex float64? {
+        get -> flex;
+        init -> flex = value
+    }
+
+    /// Gets or initializes the minimum column width in layout units. Nil resolves to 60.
+    public prop MinWidth float64? {
+        get -> minWidth;
+        init -> minWidth = value
+    }
+
+    /// Gets or initializes the maximum column width in layout units. Nil resolves to 1000000.
+    public prop MaxWidth float64? {
+        get -> maxWidth;
+        init -> maxWidth = value
+    }
+
+    /// Gets or initializes whether the column grows to fit measured headers and realized cells when Width is nil.
+    public prop AutoWidth bool {
+        get -> autoWidth;
+        init -> autoWidth = value
+    }
+
+    /// Gets or initializes representative sample content measured for AutoWidth instead of header or cell measurements.
+    public prop AutoWidthSample Blob? {
+        get -> autoWidthSample;
+        init -> autoWidthSample = value
+    }
+
+    /// Gets or initializes whether the column can be resized when OnColumnWidthsChange is provided. Nil resolves to true.
+    public prop Resizable bool? {
+        get -> resizable;
+        init -> resizable = value
+    }
+
+    /// Gets or initializes the text alignment for default header and cell content.
+    public prop Alignment TextAlign {
+        get -> alignment;
+        init -> alignment = value
+    }
+
+    /// Gets or initializes whether activating the column header requests a sort change.
+    public prop Sortable bool {
+        get -> sortable;
+        init -> sortable = value
+    }
+
+    /// Gets or initializes whether cells in this column can enter edit mode.
+    public prop Editable bool {
+        get -> editable;
+        init -> editable = value
+    }
+
+    /// Gets or initializes whether editing uses a multiline text editor instead of a single-line entry.
+    public prop Multiline bool {
+        get -> multiline;
+        init -> multiline = value
+    }
+
+    /// Gets or initializes how the cell editor is presented.
+    public prop EditPresentation DataGridEditPresentation {
+        get -> editPresentation;
+        init -> editPresentation = value
+    }
+
+    /// Gets or initializes an optional custom cell editor factory.
+    public prop Editor Func[TRow, DataGridEditContext, Blob]? {
+        get -> editor;
+        init -> editor = value
+    }
 }
 
-/// Controlled data and composition for a virtualized grid. Replace changed arrays/maps and rebuild the host.
-public data struct DataGridInput {
-    /// Column descriptors in display order. Nil supplies no columns. IDs must be nonempty and unique.
-    var Columns[]?DataGridColumn
-    /// Host-owned rows in display order. Nil supplies no rows unless the indexed source is used. IDs must be unique.
-    var Rows[]?DataGridRow
-    /// Lazy indexed rows. Supply RowIndex and replace RowAt or increment RowVersion after data changes.
-    /// Hosts must not change state in this callback.
-    var RowAt Func[int32, DataGridRow]?
-    /// Nonnegative row count for RowAt. Used only when RowAt supplies the indexed source.
-    var RowCount int32
-    /// Returns the current index of a stable row ID, or -1 when absent.
-    /// Hosts must not change state in this callback.
-    var RowIndex Func[string, int32]?
-    /// Indexed-source revision. Change this after source edits so retained rows are refreshed.
-    var RowVersion int64
-    /// Advertises detail controls without enumerating lazy rows.
-    var HasRowDetails bool
-    /// Controlled pixel preferences; fit mode keeps definition-flex columns flexible.
-    var ColumnWidths IReadOnlyDictionary[string, float64]?
-    /// Receives the column ID and new width in logical pixels during a resize. Nil disables ordinary column resizing.
-    var OnColumnWidthChange Action[string, float64]?
-    /// Pointer-up or keyboard commit; cancellation keeps prior change requests but does not commit.
-    var OnColumnWidthCommit Action[string, float64]?
-    /// Fits columns to the measured root content width, excluding a reserved vertical scrollbar.
-    var FitColumnsToViewport bool
-    /// Builds only visible center columns while retaining pinned columns.
-    var VirtualizeColumns bool
-    /// Receives all resolved widths atomically. Columns without a definition width or AutoWidth remain flexible.
-    var OnFittedColumnWidthsChange Action[IReadOnlyDictionary[string, float64]]?
-    /// Receives the complete fitted column-width map in logical pixels after a resize completes. Nil ignores the commit.
-    var OnFittedColumnWidthsCommit Action[IReadOnlyDictionary[string, float64]]?
-    /// ID of the single sorted column. Nil means no single-column sort.
-    var SortColumnId string?
-    /// Controlled single-column sort direction. The host supplies rows in the requested order.
-    var SortDirection DataGridSort
-    /// Receives the column ID and requested sort direction after header activation. Nil ignores the request.
-    var OnSort Action[string, DataGridSort]?
-    /// Controlled multi-column sorts in precedence order. Nil uses the single-column sort fields.
-    var Sorts[]?DataGridSortColumn
-    /// Receives the new ordered sort descriptors after header input. Nil ignores the request.
-    var OnSortsChange Action[[]DataGridSortColumn]?
-    /// Column IDs pinned at the leading edge. Nil pins no columns.
-    var PinnedColumns[]?string
-    /// Controlled column IDs in display order. Nil uses the descriptor order.
-    var ColumnOrder[]?string
-    /// Receives a new array of column IDs in requested display order after a reorder. Nil ignores the request.
-    var OnColumnOrderChange Action[[]string]?
-    /// Content below the main body. Nil omits the footer.
-    var Footer Blob?
-    /// Selects row-height metrics when RowHeight is nil. Standard uses the current theme control height.
-    var Density Density
-    /// Receives the row ID on row activation. Nil ignores the request.
-    var OnClick Action[string]?
-    /// Row-selection policy. None disables selection, Single permits one ID, and Multiple permits a set.
-    var Selection DataGridSelection
-    /// Controlled selected item IDs. Nil means an empty selection.
-    var SelectedIds[]?string
-    /// Receives a new array of selected IDs after user input. An empty array clears selection. Nil ignores the request.
-    var OnSelectionChange Action[[]string]?
-    /// Selects every eligible row without materializing indexed IDs. SelectedIds is ignored while true.
-    /// A later explicit selection request sends OnSelectionChange and the owner clears this value.
-    var AllSelected bool
-    /// Runs on Ctrl+A for indexed sources in Multiple mode. The owner sets AllSelected and rebuilds.
-    /// No row IDs are read. Nil leaves indexed select-all unhandled.
-    var OnSelectAll Action?
-    /// Requests copying the controlled selected rows on Ctrl+C or Ctrl+Insert.
-    var OnCopy Action?
-    /// Runs before OnSelectionChange with source indices in the same order. Missing IDs have index -1.
-    var OnSelectionIndicesChange Action[[]int32]?
-    /// Nil keeps the grid's active row. A valid ID controls its focus outline and active descendant.
-    var ActiveRowId string?
-    /// Receives the new keyboard-active row ID after navigation. Nil ignores the notification.
-    var OnActiveRowChange Action[string]?
-    /// Receives the active source index without a host ID lookup.
-    var OnActiveRowIndexChange Action[int32]?
-    /// Nil keeps the current column. A valid ID controls horizontal keyboard navigation.
-    var ActiveColumnId string?
-    /// Runs after a pointer or keyboard gesture changes the current column.
-    var OnActiveColumnChange Action[string]?
-    /// When set, the host owns selection and its range anchor. Arguments are ID, toggle, extend.
-    var OnSelectionRequest Action[string, bool, bool]?
-    /// Adds a leading composed checkbox. The row's semantics expose selection once.
-    var ShowSelection bool
-    /// Selection column width. Nil uses the theme's control height.
-    var SelectionColumnWidth float64?
-    /// Optional row-header content. Its pointer gestures use the row selection policy.
-    /// Hosts must not change state in this callback.
-    /// Return a fresh element or the supplied default.
-    var CreateRowHeader Func[DataGridInput, DataGridRow, Blob]?
-    /// Row-header width in logical pixels. Nil uses the theme control height.
-    var RowHeaderWidth float64?
-    /// Controlled expanded row IDs. Nil collapses all details.
-    var ExpandedIds[]?string
-    /// Receives the row ID and requested expanded state after a detail toggle. Nil ignores the request.
-    var OnExpandedChange Action[string, bool]?
-    /// Host-owned expanded group IDs. Nil collapses every group. Groups remain outside row selection.
-    var ExpandedGroupIds[]?string
-    /// Sends the group ID and requested expanded state on expander, double-click or Left/Right.
-    var OnGroupExpandedChange Action[string, bool]?
-    /// Expansion control width. Nil uses the theme's control height; zero hides the control.
-    var ExpandColumnWidth float64?
-    /// Padding inside details, after the leading control columns. Nil uses theme control padding; zero is preserved.
-    var DetailPadding float64?
-    /// Detail surface color. Nil uses the nearest theme.
-    var DetailBackground Color?
-    /// Rejects user interaction and applies disabled presentation. False permits interaction.
-    var Disabled bool
-    /// Root layout width. Nil fills the available width.
-    var Width Length?
-    /// Root layout height. Nil uses 300 and grows or shrinks to fill the free space of the parent.
-    var Height Length?
-    /// Positive row height in logical pixels. Nil uses the theme control height scaled by Density.
-    var RowHeight float64?
-    /// Height of AutoRowHeight rows before measurement. Nil uses RowHeight. Must be at least RowHeight.
-    /// Keep it constant, because a new value discards measured heights.
-    var EstimatedRowHeight float64?
-    /// Measures visible cell content at the resolved column widths. RowHeight is the minimum.
-    var AutoRowHeight bool
-    /// Caps the measured cells area, excluding expanded details.
-    var MaximumRowHeight float64?
-    /// Supplies finite positive cell heights. Replace this delegate when heights change.
-    /// Hosts must not change state in this callback.
-    var RowHeightProvider Func[DataGridRow, float64]?
-    /// Positive column-header height in logical pixels. Nil uses the theme control height.
-    var HeaderHeight float64?
-    /// Positive filter-row height in logical pixels. Nil uses the theme control height.
-    var FilterHeight float64?
-    /// Accessible name override. Nil uses the widget label or localized default.
-    var AccessibilityName string?
-    /// Grid background. Nil uses the theme panel color.
-    var BackgroundColor Color?
-    /// Cell text color. Nil uses the theme text color.
-    var TextColor Color?
-    /// Selected row fill. Nil uses the theme selection color.
-    var SelectedColor Color?
-    /// Keyboard focus outline color for the active row's cells.
-    var FocusColor Color?
-    /// Caller-owned handle attached to the composed root. Nil uses the widget-owned root handle.
-    var RootHandle ElementHandle?
-    /// Caller-owned handle attached to the scroll viewport. Nil uses the widget-owned handle.
-    var ViewportHandle ElementHandle?
-    /// Receives the routed key event. Nil adds no key handler.
-    var OnKeyDown((KeyEvent) -> void)?
-    /// Receives typed text routed through the grid. Nil adds no text-input handler.
-    var OnTextInput Action[string]?
-    /// Nil preserves built-in keyboard navigation and activation.
-    var UseDefaultKeyboard bool?
-    /// Horizontal scrollbar appearance. Nil uses the nearest theme scrollbar.
-    var ScrollbarX Scrollbar?
-    /// Horizontal scrollbar visibility policy. Nil uses Goo default visibility.
-    var ScrollbarVisibilityX ScrollbarVisibility?
-    /// Vertical scrollbar appearance. Nil uses the nearest theme scrollbar.
-    var ScrollbarY Scrollbar?
-    /// Vertical scrollbar visibility policy. Nil uses Goo default visibility.
-    var ScrollbarVisibilityY ScrollbarVisibility?
-    /// Base style for the resizehandle part. Nil uses the prepared widget style. Required behavior and layout are applied by the widget.
-    var ResizeHandleStyle Style?
-    /// Configures the fresh resizehandle before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Accessibility.Actions, Accessibility.Name, Accessibility.OnAction, Accessibility.Orientation, Accessibility.Range, Accessibility.Role, Focusable, Handle, Key, OnKeyDown, TabStop.
-    var ConfigureResizeHandle Action[DataGridInput, DataGridColumn, Container]?
-    /// Base style for the header part. Nil uses the prepared widget style. Required behavior and layout are applied by the widget.
-    var HeaderStyle Style?
-    /// Content shown when no rows exist. Nil uses the default empty-state content.
-    var EmptyContent Blob?
-    /// Replaces content inside the shared-width cell slot.
-    /// Hosts must not change state in this callback.
-    /// Return a fresh element or the supplied default.
-    var CreateCell Func[DataGridInput, DataGridRow, DataGridColumn, Blob, Blob]?
-    /// Receives the widget input, the row descriptor, and the column descriptor, and returns the replacement content. Nil uses the default composition.
-    /// Hosts must not change state in this callback.
-    /// Return a fresh element or the supplied default.
-    var CreateCellContent Func[DataGridInput, DataGridRow, DataGridColumn, Blob]?
-    /// Replaces content inside the sortable header button.
-    /// Hosts must not change state in this callback.
-    /// Return a fresh element or the supplied default.
-    var CreateHeader Func[DataGridInput, DataGridColumn, Blob, Blob]?
-    /// Receives the widget input, the column descriptor, and the prepared content, and returns the replacement content. Nil uses the default composition.
-    /// Hosts must not change state in this callback.
-    /// Return a fresh element or the supplied default.
-    var CreateFilter Func[DataGridInput, DataGridColumn, Blob, Blob]?
-    /// Configures the fresh selection before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Accessibility.Hidden, Disabled, Focusable, OnClick, OnPointerDown, TabStop.
-    var ConfigureSelection Action[DataGridInput, DataGridRow, Button]?
-    /// Receives the widget input and the row descriptor, and returns the replacement content. Nil uses the default composition.
-    /// Hosts must not change state in this callback.
-    /// Return a fresh element or the supplied default.
-    var CreateDetail Func[DataGridInput, DataGridRow, Blob]?
-    /// Configures the fresh row before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Accessibility.Actions, Accessibility.ColumnCount, Accessibility.Expanded, Accessibility.Name, Accessibility.OnAction, Accessibility.Role, Accessibility.RowIndex, Accessibility.Selected, Disabled, Focusable, Handle, Key, OnClick, OnPointerCancel, OnPointerDown, OnPointerUp, TabStop.
-    var ConfigureRow Action[DataGridInput, DataGridRow, Container]?
-    /// Lazily replaces the cell slots with full-width content. Nil keeps the normal cells.
-    /// Set IsGroup on group headers to exclude them from selection.
-    /// Hosts must not change state in this callback.
-    /// Return a fresh element or the supplied default.
-    var CreateFullWidthRow Func[DataGridInput, DataGridRow, Blob?]?
-    /// Configures the fresh root before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Accessibility.ColumnCount, Accessibility.Description, Accessibility.MultiSelectable, Accessibility.Name, Accessibility.Relationships.ActiveDescendant, Accessibility.Role, Accessibility.RowCount, Disabled, FocusTarget, Focusable, Handle, OnBlur, OnFocus, OnKeyDown, OnPointerDown, OnTextInput, TabStop.
-    var ConfigureRoot Action[DataGridInput, Container]?
-    /// Raw cell text getter. Nil reads Values by column ID, with empty text for missing values.
-    /// Hosts must not change state in this callback.
-    var GetCellValue Func[DataGridRow, DataGridColumn, string]?
-    /// Required editing setter, called after validation. Replace host rows/maps or increment RowVersion.
-    var SetCellValue Action[DataGridEdit]?
-    /// Overrides row and column editing defaults. Disabled, group and full-width cells always reject editing.
-    /// Hosts must not change state in this callback.
-    var CanEdit Func[DataGridRow, DataGridColumn, bool]?
-    /// Overrides a column's editor placement for one cell. Nil uses the column's EditPresentation.
-    /// Hosts must not change state in this callback.
-    var GetEditPresentation Func[DataGridRow, DataGridColumn, DataGridEditPresentation]?
-    /// Runs once before mounting an editor. Nil permits editing. False refuses without lifecycle events.
-    var OnEditBegin Func[DataGridEdit, bool]?
-    /// Validates each commit attempt. Nil accepts. A nonempty ErrorMessage retains the editor and draft.
-    var OnEditCommit Func[DataGridEdit, DataGridEditResult]?
-    /// Reports a discarded draft before the editor closes. Nil ignores cancellation.
-    /// Hosts must not change state when this callback runs during Build.
-    var OnEditCancel Action[DataGridEdit, DataGridEditCancelReason]?
-    /// Reports one closed session after its setter or cancellation callback. Nil ignores closure.
-    /// Hosts must not change state when this callback runs during Build.
-    var OnEditEnd Action[DataGridEdit, DataGridEditOutcome]?
-    /// Exact begin chords. Nil uses Enter and, outside Multiple selection, Space. An empty array disables key entry.
-    var BeginEditKeys[]?DataGridEditKey
-    /// Exact commit chord. Nil uses unmodified Enter. Escape and Tab retain their lifecycle roles.
-    var CommitEditKey DataGridEditKey?
+/// Displays a virtualized, keyboard-navigable, editable data grid over typed rows.
+public data struct DataGrid[TRow] {
+    private var columns IReadOnlyList[DataGridColumn[TRow]]?
+    private var rows IReadOnlyList[TRow]?
+    private var rowKey Func[TRow, string]?
+    private var rowLabel Func[TRow, string]?
+    private var rowAt Func[int32, TRow]?
+    private var rowCount int32
+    private var rowIndex Func[string, int32]?
+    private var rowVersion int64
+    private var rowDisabled Func[TRow, bool]?
+    private var rowIsGroup Func[TRow, bool]?
+    private var fullWidthRow Func[TRow, Blob?]?
+
+    private var sorts IReadOnlyList[DataGridSortColumn]?
+    private var multiSort bool
+    private var onSortChange Callback[IReadOnlyList[DataGridSortColumn]]
+
+    private var columnWidths IReadOnlyDictionary[string, float64]?
+    private var onColumnWidthsChange Callback[IReadOnlyDictionary[string, float64]]
+    private var onColumnWidthsCommit Callback[IReadOnlyDictionary[string, float64]]
+    private var fitColumnsToViewport bool
+    private var virtualizeColumns bool
+    private var pinnedColumns IReadOnlyList[string]?
+    private var columnOrder IReadOnlyList[string]?
+    private var onColumnOrderChange Callback[IReadOnlyList[string]]
+
+    private var selectionMode SelectionMode?
+    private var showSelectionColumn bool
+    private var selectedId string?
+    private var selectedIds IReadOnlyList[string]?
+    private var allSelected bool
+    private var onSelect Callback[string]
+    private var onSelectionChange Callback[IReadOnlyList[string]]
+    private var onSelectAll Callback
+    private var onCopy Callback
+    private var activeCell DataGridCellAddress?
+    private var onActiveCellChange Callback[DataGridCellAddress]
+    private var onRowClick Callback[string]
+    private var onRowInvoke Callback[string]
+
+    private var rowDetail Func[TRow, Blob?]?
+    private var expandedIds IReadOnlyList[string]?
+    private var onExpandedIdsChange Callback[IReadOnlyList[string]]
+    private var expandedGroupIds IReadOnlyList[string]?
+    private var onExpandedGroupIdsChange Callback[IReadOnlyList[string]]
+    private var rowHeader Func[TRow, Blob]?
+
+    private var canEdit Func[TRow, DataGridColumn[TRow], bool]?
+    private var validateEdit Func[DataGridCellEdit, string?]?
+    private var onCellCommit Callback[DataGridCellEdit]
+    private var onEditCancel Callback[DataGridCellAddress]
+    private var editTrigger DataGridEditTrigger
+    private var showRowHover bool?
+
+    private var key string?
+    private var handle ElementHandle?
+    private var viewportHandle ElementHandle?
+    private var emptyContent Blob?
+    private var footer Blob?
+    private var density Density
+    private var rowHeight float64?
+    private var estimatedRowHeight float64?
+    private var autoRowHeight bool
+    private var maxRowHeight float64?
+    private var rowHeightFor Func[TRow, float64]?
+    private var headerHeight float64?
+    private var filterHeight float64?
+    private var scrollbarX Scrollbar?
+    private var scrollbarY Scrollbar?
+    private var disabled bool
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
+    private var headerStyle Style?
+    private var rowStyle Style?
+    private var cellStyle Style?
+
+    /// Initializes an empty data grid.
+    public init() { }
+
+    /// Initializes a data grid backed by a materialized list of rows.
+    public init(columns IReadOnlyList[DataGridColumn[TRow]], rows IReadOnlyList[TRow], rowKey Func[TRow, string]) {
+        this.columns = columns
+        this.rows = rows
+        this.rowKey = rowKey
+    }
+
+    /// Initializes a data grid backed by a lazy indexed row source.
+    public init(
+        columns IReadOnlyList[DataGridColumn[TRow]],
+        rowCount int32,
+        rowAt Func[int32, TRow],
+        rowKey Func[TRow, string],
+        rowIndex Func[string, int32]? = nil
+    ) {
+        this.columns = columns
+        this.rowCount = rowCount
+        this.rowAt = rowAt
+        this.rowKey = rowKey
+        this.rowIndex = rowIndex
+    }
+
+    /// Gets or initializes the column definitions.
+    public prop Columns IReadOnlyList[DataGridColumn[TRow]]? {
+        get -> columns;
+        init -> columns = value
+    }
+
+    /// Gets or initializes the materialized rows in display order.
+    public prop Rows IReadOnlyList[TRow]? {
+        get -> rows;
+        init -> rows = value
+    }
+
+    /// Gets or initializes the selector returning a stable, non-empty, unique row identifier.
+    public prop RowKey Func[TRow, string]? {
+        get -> rowKey;
+        init -> rowKey = value
+    }
+
+    /// Gets or initializes an optional accessible row label selector. Nil falls back to RowKey.
+    public prop RowLabel Func[TRow, string]? {
+        get -> rowLabel;
+        init -> rowLabel = value
+    }
+
+    /// Gets or initializes the lazy indexed row factory for virtualized large datasets.
+    public prop RowAt Func[int32, TRow]? {
+        get -> rowAt;
+        init -> rowAt = value
+    }
+
+    /// Gets or initializes the non-negative row count used when RowAt is provided.
+    public prop RowCount int32 {
+        get -> rowCount;
+        init -> rowCount = value
+    }
+
+    /// Gets or initializes an optional reverse index lookup from stable row identifier to index for RowAt sources.
+    public prop RowIndex Func[string, int32]? {
+        get -> rowIndex;
+        init -> rowIndex = value
+    }
+
+    /// Gets or initializes a revision token bumped when external row data changes without replacing references.
+    public prop RowVersion int64 {
+        get -> rowVersion;
+        init -> rowVersion = value
+    }
+
+    /// Gets or initializes a predicate identifying disabled rows.
+    public prop RowDisabled Func[TRow, bool]? {
+        get -> rowDisabled;
+        init -> rowDisabled = value
+    }
+
+    /// Gets or initializes a predicate identifying group header rows excluded from selection.
+    public prop RowIsGroup Func[TRow, bool]? {
+        get -> rowIsGroup;
+        init -> rowIsGroup = value
+    }
+
+    /// Gets or initializes an optional factory rendering full-width custom row content instead of column cells.
+    public prop FullWidthRow Func[TRow, Blob?]? {
+        get -> fullWidthRow;
+        init -> fullWidthRow = value
+    }
+
+    /// Gets or initializes the controlled sort columns in precedence order.
+    public prop Sorts IReadOnlyList[DataGridSortColumn]? {
+        get -> sorts;
+        init -> sorts = value
+    }
+
+    /// Gets or initializes whether Shift-clicking sortable headers appends to existing sorts.
+    public prop MultiSort bool {
+        get -> multiSort;
+        init -> multiSort = value
+    }
+
+    /// Gets or initializes the callback invoked with the next sort order when a sortable header is activated.
+    public prop OnSortChange Callback[IReadOnlyList[DataGridSortColumn]] {
+        get -> onSortChange;
+        init -> onSortChange = value
+    }
+
+    /// Gets or initializes controlled pixel column widths keyed by column identifier.
+    public prop ColumnWidths IReadOnlyDictionary[string, float64]? {
+        get -> columnWidths;
+        init -> columnWidths = value
+    }
+
+    /// Gets or initializes the callback invoked with updated column widths during a column resize.
+    public prop OnColumnWidthsChange Callback[IReadOnlyDictionary[string, float64]] {
+        get -> onColumnWidthsChange;
+        init -> onColumnWidthsChange = value
+    }
+
+    /// Gets or initializes the callback invoked with final column widths when a column resize commits.
+    public prop OnColumnWidthsCommit Callback[IReadOnlyDictionary[string, float64]] {
+        get -> onColumnWidthsCommit;
+        init -> onColumnWidthsCommit = value
+    }
+
+    /// Gets or initializes whether columns distribute to fit the measured viewport width.
+    public prop FitColumnsToViewport bool {
+        get -> fitColumnsToViewport;
+        init -> fitColumnsToViewport = value
+    }
+
+    /// Gets or initializes whether off-screen unpinned columns are omitted from row trees.
+    public prop VirtualizeColumns bool {
+        get -> virtualizeColumns;
+        init -> virtualizeColumns = value
+    }
+
+    /// Gets or initializes column identifiers pinned to the leading edge during horizontal scroll.
+    public prop PinnedColumns IReadOnlyList[string]? {
+        get -> pinnedColumns;
+        init -> pinnedColumns = value
+    }
+
+    /// Gets or initializes controlled column identifiers specifying display order.
+    public prop ColumnOrder IReadOnlyList[string]? {
+        get -> columnOrder;
+        init -> columnOrder = value
+    }
+
+    /// Gets or initializes the callback invoked with the next column order after a drag or keyboard reorder.
+    public prop OnColumnOrderChange Callback[IReadOnlyList[string]] {
+        get -> onColumnOrderChange;
+        init -> onColumnOrderChange = value
+    }
+
+    /// Gets or initializes the row selection mode. Nil infers Multiple, Single, or None from selection props.
+    public prop SelectionMode SelectionMode? {
+        get -> selectionMode;
+        init -> selectionMode = value
+    }
+
+    /// Gets or initializes whether a leading selection checkbox column is rendered.
+    public prop ShowSelectionColumn bool {
+        get -> showSelectionColumn;
+        init -> showSelectionColumn = value
+    }
+
+    /// Gets or initializes the controlled selected row identifier for single-selection usage.
+    public prop SelectedId string? {
+        get -> selectedId;
+        init -> selectedId = value
+    }
+
+    /// Gets or initializes the controlled selected row identifiers.
+    public prop SelectedIds IReadOnlyList[string]? {
+        get -> selectedIds;
+        init -> selectedIds = value
+    }
+
+    /// Gets or initializes whether all eligible rows are selected without enumerating lazy row identifiers.
+    public prop AllSelected bool {
+        get -> allSelected;
+        init -> allSelected = value
+    }
+
+    /// Gets or initializes the callback invoked with the primary selected row identifier.
+    public prop OnSelect Callback[string] {
+        get -> onSelect;
+        init -> onSelect = value
+    }
+
+    /// Gets or initializes the callback invoked with the next set of selected row identifiers.
+    public prop OnSelectionChange Callback[IReadOnlyList[string]] {
+        get -> onSelectionChange;
+        init -> onSelectionChange = value
+    }
+
+    /// Gets or initializes the callback invoked on Ctrl+A in multiple-selection mode for lazy sources.
+    public prop OnSelectAll Callback {
+        get -> onSelectAll;
+        init -> onSelectAll = value
+    }
+
+    /// Gets or initializes the callback invoked on Ctrl+C or Ctrl+Insert.
+    public prop OnCopy Callback {
+        get -> onCopy;
+        init -> onCopy = value
+    }
+
+    /// Gets or initializes the controlled active cell address for keyboard focus and navigation.
+    public prop ActiveCell DataGridCellAddress? {
+        get -> activeCell;
+        init -> activeCell = value
+    }
+
+    /// Gets or initializes the callback invoked when keyboard or pointer navigation changes the active cell.
+    public prop OnActiveCellChange Callback[DataGridCellAddress] {
+        get -> onActiveCellChange;
+        init -> onActiveCellChange = value
+    }
+
+    /// Gets or initializes the callback invoked when a row is clicked.
+    public prop OnRowClick Callback[string] {
+        get -> onRowClick;
+        init -> onRowClick = value
+    }
+
+    /// Gets or initializes the callback invoked when a row is activated via double-click, Enter, or accessibility action.
+    public prop OnRowInvoke Callback[string] {
+        get -> onRowInvoke;
+        init -> onRowInvoke = value
+    }
+
+    /// Gets or initializes an optional factory producing expandable row detail content.
+    public prop RowDetail Func[TRow, Blob?]? {
+        get -> rowDetail;
+        init -> rowDetail = value
+    }
+
+    /// Gets or initializes the controlled identifiers of rows whose details are expanded.
+    public prop ExpandedIds IReadOnlyList[string]? {
+        get -> expandedIds;
+        init -> expandedIds = value
+    }
+
+    /// Gets or initializes the callback invoked with the next list of expanded row identifiers.
+    public prop OnExpandedIdsChange Callback[IReadOnlyList[string]] {
+        get -> onExpandedIdsChange;
+        init -> onExpandedIdsChange = value
+    }
+
+    /// Gets or initializes the controlled identifiers of expanded group rows.
+    public prop ExpandedGroupIds IReadOnlyList[string]? {
+        get -> expandedGroupIds;
+        init -> expandedGroupIds = value
+    }
+
+    /// Gets or initializes the callback invoked with the next list of expanded group identifiers.
+    public prop OnExpandedGroupIdsChange Callback[IReadOnlyList[string]] {
+        get -> onExpandedGroupIdsChange;
+        init -> onExpandedGroupIdsChange = value
+    }
+
+    /// Gets or initializes an optional factory rendering leading row-header content.
+    public prop RowHeader Func[TRow, Blob]? {
+        get -> rowHeader;
+        init -> rowHeader = value
+    }
+
+    /// Gets or initializes an optional predicate overriding column Editable for individual cells.
+    public prop CanEdit Func[TRow, DataGridColumn[TRow], bool]? {
+        get -> canEdit;
+        init -> canEdit = value
+    }
+
+    /// Gets or initializes a synchronous edit validator returning nil or empty to accept, or an error message to reject.
+    public prop ValidateEdit Func[DataGridCellEdit, string?]? {
+        get -> validateEdit;
+        init -> validateEdit = value
+    }
+
+    /// Gets or initializes the callback invoked when a cell edit passes validation and commits.
+    public prop OnCellCommit Callback[DataGridCellEdit] {
+        get -> onCellCommit;
+        init -> onCellCommit = value
+    }
+
+    /// Gets or initializes the callback invoked when an in-progress cell edit is cancelled.
+    public prop OnEditCancel Callback[DataGridCellAddress] {
+        get -> onEditCancel;
+        init -> onEditCancel = value
+    }
+
+    /// Gets or initializes how pointer or keyboard interaction enters edit mode on editable cells.
+    public prop EditTrigger DataGridEditTrigger {
+        get -> editTrigger;
+        init -> editTrigger = value
+    }
+
+    /// Gets or initializes whether hovered rows show a hover background tint. Nil defaults to true.
+    public prop ShowRowHover bool? {
+        get -> showRowHover;
+        init -> showRowHover = value
+    }
+
+    /// Gets or initializes the reconciliation key for the mounted data grid cell.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+
+    /// Gets or initializes an optional handle bound to the grid root element.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+
+    /// Gets or initializes an optional handle bound to the scrollable body viewport.
+    public prop ViewportHandle ElementHandle? {
+        get -> viewportHandle;
+        init -> viewportHandle = value
+    }
+
+    /// Gets or initializes custom content shown when there are no rows.
+    public prop EmptyContent Blob? {
+        get -> emptyContent;
+        init -> emptyContent = value
+    }
+
+    /// Gets or initializes optional footer content rendered below the body viewport.
+    public prop Footer Blob? {
+        get -> footer;
+        init -> footer = value
+    }
+
+    /// Gets or initializes the control density preset affecting row and header heights and padding.
+    public prop Density Density {
+        get -> density;
+        init -> density = value
+    }
+
+    /// Gets or initializes an explicit row height in layout units. Nil derives height from Density.
+    public prop RowHeight float64? {
+        get -> rowHeight;
+        init -> rowHeight = value
+    }
+
+    /// Gets or initializes the estimated height for unmeasured AutoRowHeight rows.
+    public prop EstimatedRowHeight float64? {
+        get -> estimatedRowHeight;
+        init -> estimatedRowHeight = value
+    }
+
+    /// Gets or initializes whether rows measure to fit wrapped cell content.
+    public prop AutoRowHeight bool {
+        get -> autoRowHeight;
+        init -> autoRowHeight = value
+    }
+
+    /// Gets or initializes an optional upper bound on measured row height when AutoRowHeight is enabled.
+    public prop MaxRowHeight float64? {
+        get -> maxRowHeight;
+        init -> maxRowHeight = value
+    }
+
+    /// Gets or initializes an optional per-row height selector for materialized rows.
+    public prop RowHeightFor Func[TRow, float64]? {
+        get -> rowHeightFor;
+        init -> rowHeightFor = value
+    }
+
+    /// Gets or initializes an explicit header row height in layout units. Nil derives height from Density.
+    public prop HeaderHeight float64? {
+        get -> headerHeight;
+        init -> headerHeight = value
+    }
+
+    /// Gets or initializes an explicit filter row height in layout units. Nil derives height from Density.
+    public prop FilterHeight float64? {
+        get -> filterHeight;
+        init -> filterHeight = value
+    }
+
+    /// Gets or initializes an optional horizontal scrollbar configuration for the body viewport.
+    public prop ScrollbarX Scrollbar? {
+        get -> scrollbarX;
+        init -> scrollbarX = value
+    }
+
+    /// Gets or initializes an optional vertical scrollbar configuration for the body viewport.
+    public prop ScrollbarY Scrollbar? {
+        get -> scrollbarY;
+        init -> scrollbarY = value
+    }
+
+    /// Gets or initializes whether the entire grid rejects user interaction.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
+
+    /// Gets or initializes the accessible name override for the grid.
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+
+    /// Gets or initializes additional theme class names merged onto the grid root.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+
+    /// Gets or initializes an optional style override applied to the grid root.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+
+    /// Gets or initializes an optional style override applied to the header and filter rows.
+    public prop HeaderStyle Style? {
+        get -> headerStyle;
+        init -> headerStyle = value
+    }
+
+    /// Gets or initializes an optional style override applied to each data row.
+    public prop RowStyle Style? {
+        get -> rowStyle;
+        init -> rowStyle = value
+    }
+
+    /// Gets or initializes an optional style override applied to each body cell.
+    public prop CellStyle Style? {
+        get -> cellStyle;
+        init -> cellStyle = value
+    }
+
+    /// Mounts a stateful data grid cell for these props.
+    public func Build() Blob -> Cell.Mount[DataGrid[TRow], DataGridCell[TRow]](this, key)
+
+    /// Implicitly converts a data grid into a renderable Goo blob.
+    public func operator implicit(widget DataGrid[TRow]) Blob -> widget.Build()
 }
 
-internal class DataGridRowComparer : IEqualityComparer[DataGridRow] {
-    public func Equals(a DataGridRow, b DataGridRow) bool ->
-        Object.Equals(a.Id, b.Id) && Object.Equals(a.Label, b.Label) &&
-        Object.Equals(a.Tag, b.Tag) && a.SourceIndex == b.SourceIndex &&
-        a.Disabled == b.Disabled && a.IsGroup == b.IsGroup && a.Editable == b.Editable &&
-        Object.Equals(a.Values, b.Values) && a.HasDetail == b.HasDetail &&
-        Object.Equals(a.Detail, b.Detail)
-
-    public func GetHashCode(row DataGridRow) int32 -> row.GetHashCode()
-}
-
-/// Shared column sizing, captured resizing, controlled sorting/selection, and measured virtual detail rows.
-/// Positions use float32. Whole-pixel placement is exact up to 16,777,216 px of content and drifts beyond it.
-public open partial class DataGrid : Cell[DataGridInput], IDisposable {
-    private let rowEquality IEqualityComparer[DataGridRow] = DataGridRowComparer()
+internal partial class DataGridCell[TRow] : Cell[DataGrid[TRow]], IDisposable {
     private let defaultRootHandle ElementHandle = ElementHandle()
     private let defaultViewport ElementHandle = ElementHandle()
     private let horizontalViewport ElementHandle = ElementHandle()
     private var rootHandle ElementHandle
     private var viewport ElementHandle
-    private var virtualRows VirtualRowsSource[DataGridRow]?
+    private var hostWindow Window?
+    private var tokens WidgetTokens = WidgetStyles.Read()
+    private var virtualRows VirtualRowsSource[TRow]?
     private let rowHandles Dictionary[string, ElementHandle] = Dictionary[string, ElementHandle](StringComparer.Ordinal)
-    private let rowFocusHandles Dictionary[string, ElementHandle] = Dictionary[string, ElementHandle](StringComparer.Ordinal)
+    private let rowFocusHandles Dictionary[string, ElementHandle] = Dictionary[string, ElementHandle](
+        StringComparer.Ordinal
+    )
     private let resizeHandles Dictionary[string, ElementHandle] = Dictionary[string, ElementHandle](
         StringComparer.Ordinal
     )
-    private var input DataGridInput
-    private var theme Theme
-    private var columns[]DataGridColumn = []DataGridColumn{}
-    private var rows[]DataGridRow = []DataGridRow{}
+    private var columns[]DataGridColumn[TRow] = []DataGridColumn[TRow]{}
+    private var rows IReadOnlyList[TRow] = Array.Empty[TRow]()
+    private var lastRowAt Func[int32, TRow]?
+    private var lastRowCount int32
+    private var lastRowVersion int64
     private var indices Dictionary[string, int32] = Dictionary[string, int32](StringComparer.Ordinal)
-    private var hasDetails bool
+    private var selectionMode SelectionMode
+    private var hasSelectionHandler bool
     private var selected HashSet[string] = HashSet[string](StringComparer.Ordinal)
     private var expanded HashSet[string] = HashSet[string](StringComparer.Ordinal)
+    private var groupExpanded HashSet[string] = HashSet[string](StringComparer.Ordinal)
+    private var effectiveRowHeight float64 = 32.0
+    private var effectiveHeaderHeight float64 = 32.0
+    private var effectiveFilterHeight float64 = 32.0
+    private var selectionColWidth float64
+    private var expandColWidth float64
+    private var rowHeaderWidth float64
     private var widths[]float64 = []float64{}
     private var autoWidths Dictionary[string, float64]?
     private var autoWidthLayout DataGridAutoWidthLayout?
@@ -380,193 +788,222 @@ public open partial class DataGrid : Cell[DataGridInput], IDisposable {
     private var afterColumns float64
     private var activeId string?
     private var activeColumn int32
-    private var rowPresentation DataGridInput
-    private var rowPresentationTheme Theme
+
     private var rowPresentationVersion int64
+    private var rowPresentationTokens WidgetTokens?
+    private var rowPresentationColumns[]DataGridColumn[TRow] = []DataGridColumn[TRow]{}
     private var rowPresentationWidths[]float64 = []float64{}
+    private var rowPresentationPinned int32
     private var rowPresentationOffset float64
     private var rowPresentationFirst int32
     private var rowPresentationEnd int32
-    private let buildRow((DataGridRow) -> Blob)
-    private let rowKey((DataGridRow) -> string) = (row DataGridRow) -> row.Id!!
-    private let rowContext Func[DataGridRow, VirtualRowContext]
+    private var rowPresentationBefore float64
+    private var rowPresentationAfter float64
+    private var rowPresentationLeading float64
+    private var rowPresentationSelectionMode SelectionMode
+    private var rowPresentationShowSelection bool
+    private var rowPresentationDisabled bool
+    private var rowPresentationDensity Density
+    private var rowPresentationRowHeight float64
+    private var rowPresentationAutoRowHeight bool
+    private var rowPresentationMaxRowHeight float64?
+    private var rowPresentationRowHeightFor Func[TRow, float64]?
+    private var rowPresentationRowDetail Func[TRow, Blob?]?
+    private var rowPresentationRowHeader Func[TRow, Blob]?
+    private var rowPresentationFullWidthRow Func[TRow, Blob?]?
+    private var rowPresentationRowLabel Func[TRow, string]?
+    private var rowPresentationRowDisabled Func[TRow, bool]?
+    private var rowPresentationRowIsGroup Func[TRow, bool]?
+    private var rowPresentationCanEdit Func[TRow, DataGridColumn[TRow], bool]?
+    private var rowPresentationRowStyle Style?
+    private var rowPresentationCellStyle Style?
+    private var rowPresentationShowHover bool = true
+    private var rowPresentationRowVersion int64
+
+    private let buildRow((TRow) -> Blob)
+    private let rowKeySelector((TRow) -> string)
+    private let rowContext Func[TRow, VirtualRowContext]
     private var hoveredId string?
     private var pressedId string?
     private var anchorId string?
-    private var groupExpanded HashSet[string] = HashSet[string](StringComparer.Ordinal)
     private var hasFocus bool
     private var pointerFocus bool
     private var clickModifiers KeyModifiers
     private var clickFromInteractiveChild bool
     private var clickCount int32
+    private var clickedColumn int32 = -1
+    private var clickedWasActiveCell bool
     private var reorderColumn string?
     private var reorderTarget int32 = -1
     private var reorderPosition float64
     private var reorderScroll WindowTimer?
-    private var window Window?
     private var pinnedCount int32
     private var resizeId string?
     private var origin float64
     private var originWidth float64
     private var lastWidth float64
     private var resizeWidths[]float64 = []float64{}
-    private var lastFittedWidths Dictionary[string, float64]?
+    private var lastWidths Dictionary[string, float64]?
     private var disposed bool
-    private let stopGridKeys Action[KeyEvent]
+    private let stopGridKeys Func[KeyEvent, bool]
 
-    /// Creates retained input handlers and subscribes to grid geometry. Dispose the grid to release its subscriptions.
     public init() {
         rootHandle = defaultRootHandle
         viewport = defaultViewport
         stopGridKeys = StopGridKeys
-        buildRow = (row DataGridRow) -> BuildRow(input, row, hasDetails && input.ExpandColumnWidth > 0.0)
+        rowKeySelector = (row TRow) -> RowKeyOf(row)
+        buildRow = (row TRow) -> BuildRow(Props, row)
         rowContext = RowContext
         rootHandle.MetricsChanged += Metrics
         viewport.MetricsChanged += HorizontalMetrics
         horizontalViewport.MetricsChanged += HeaderMetrics
     }
 
-    /// Releases geometry subscriptions.
     public func Dispose() {
         if disposed {
             return
         }
-        if editSession != nil { CancelEdit(DataGridEditCancelReason.Unavailable, false, false) }
+        if editSession != nil {
+            CancelEdit(false, false)
+        }
         disposed = true
         reorderScroll?.Dispose()
+        reorderScroll = nil
         resizeId = nil
         rootHandle.MetricsChanged -= Metrics
         viewport.MetricsChanged -= HorizontalMetrics
         horizontalViewport.MetricsChanged -= HeaderMetrics
     }
 
-    protected override func Build(value DataGridInput) Blob {
-        theme = Theme.Read()
-        window = Theme.Key.Window
-        let sourceChanged = !Object.Equals(input.RowAt, value.RowAt) ||
-            input.RowVersion != value.RowVersion ||
-            input.RowCount != value.RowCount
-        let nextRootHandle = value.RootHandle ?? defaultRootHandle
+    protected override func Build() Blob {
+        let props = Props
+        tokens = WidgetStyles.Read()
+        hostWindow = Host
+
+        let sourceChanged = !Object.Equals(lastRowAt, props.RowAt) ||
+            lastRowVersion != props.RowVersion ||
+            lastRowCount != props.RowCount
+        lastRowAt = props.RowAt
+        lastRowCount = props.RowCount
+        lastRowVersion = props.RowVersion
+
+        let nextRootHandle = props.Handle ?? defaultRootHandle
         if nextRootHandle != rootHandle {
             rootHandle.MetricsChanged -= Metrics
             rootHandle = nextRootHandle
             rootHandle.MetricsChanged += Metrics
         }
-        let nextViewport = value.ViewportHandle ?? defaultViewport
+        let nextViewport = props.ViewportHandle ?? defaultViewport
         if nextViewport != viewport {
             viewport.MetricsChanged -= HorizontalMetrics
             viewport = nextViewport
             viewport.MetricsChanged += HorizontalMetrics
         }
-        let defaultHeight Length = 300
-        input = value with{
-            Width = value.Width ?? Percent(100),
-            Height = value.Height ?? defaultHeight,
-            RowHeight = value.RowHeight ?? (value.Density == Density.Touch ?
-                theme.WithDensity(Density.Touch).ControlHeight:
-                theme.ControlHeight * (value.Density == Density.Compact ? 0.8:
-                    value.Density == Density.Comfortable ? 1.25: 1.0)),
-            HeaderHeight = value.HeaderHeight ?? theme.ControlHeight,
-            FilterHeight = value.FilterHeight ?? theme.ControlHeight,
-            SelectionColumnWidth = value.SelectionColumnWidth ?? theme.ControlHeight,
-            ExpandColumnWidth = value.ExpandColumnWidth ?? theme.ControlHeight,
-            DetailPadding = value.DetailPadding ?? theme.ControlPadding,
-            RowHeaderWidth = value.RowHeaderWidth ?? theme.ControlHeight,
-            DetailBackground = value.DetailBackground ?? theme.SunkenColor,
-            AccessibilityName = value.AccessibilityName ?? theme.Text("Data grid"),
-            BackgroundColor = value.BackgroundColor ?? theme.PanelColor,
-            TextColor = value.TextColor ?? theme.TextColor,
-            SelectedColor = value.SelectedColor ?? theme.SelectedFill(theme.ActiveColor),
-            FocusColor = value.FocusColor ?? theme.FocusColor,
-            ScrollbarX = value.ScrollbarX ?? theme.Scrollbar,
-            ScrollbarY = value.ScrollbarY ?? theme.Scrollbar,
-        }
-        for height in[]float64{input.RowHeight!!, input.HeaderHeight!!, input.FilterHeight!!} {
+
+        let controlHeight = tokens.ControlHeightFor(props.Density)
+        effectiveRowHeight = props.RowHeight ?? controlHeight
+        effectiveHeaderHeight = props.HeaderHeight ?? controlHeight
+        effectiveFilterHeight = props.FilterHeight ?? controlHeight
+
+        for height in[]float64{effectiveRowHeight, effectiveHeaderHeight, effectiveFilterHeight} {
             if !Double.IsFinite(height) || height <= 0.0 || height > 1000000.0 {
                 throw ArgumentOutOfRangeException("Grid row/header/filter height")
             }
         }
-        if let estimate = input.EstimatedRowHeight {
-            if !input.AutoRowHeight || !Double.IsFinite(estimate) || estimate < input.RowHeight!! {
+        if let estimate = props.EstimatedRowHeight {
+            if !Double.IsFinite(estimate) || estimate <= 0.0 || estimate > 1000000.0
+            || (props.AutoRowHeight && estimate < effectiveRowHeight) {
                 throw ArgumentOutOfRangeException("EstimatedRowHeight")
             }
         }
-        if let maximum = input.MaximumRowHeight {
-            if !Double.IsFinite(maximum) || maximum < input.RowHeight!!|| maximum > 1000000.0 {
-                throw ArgumentOutOfRangeException("MaximumRowHeight")
+        if let maximum = props.MaxRowHeight {
+            if !Double.IsFinite(maximum) || maximum < effectiveRowHeight || maximum > 1000000.0 {
+                throw ArgumentOutOfRangeException("MaxRowHeight")
             }
         }
-        if input.AutoRowHeight && input.VirtualizeColumns {
+        if props.AutoRowHeight && props.VirtualizeColumns {
             throw ArgumentException("Column virtualization requires stable row heights")
         }
-        if input.AutoRowHeight && input.RowHeightProvider != nil {
-            throw ArgumentException("AutoRowHeight and RowHeightProvider are mutually exclusive")
+        if props.AutoRowHeight && props.RowHeightFor != nil {
+            throw ArgumentException("AutoRowHeight and RowHeightFor are mutually exclusive")
         }
-        ValidateWidth(input.SelectionColumnWidth!!)
-        ValidateWidth(input.ExpandColumnWidth!!)
-        ValidateWidth(input.DetailPadding!!)
-        ValidateWidth(input.RowHeaderWidth!!)
-        if input.Selection < DataGridSelection.None || input.Selection > DataGridSelection.Multiple
-        || input.SortDirection < DataGridSort.None || input.SortDirection > DataGridSort.Descending {
-            throw ArgumentOutOfRangeException("Grid selection/sort policy")
+        if props.RowAt != nil && props.RowCount < 0 {
+            throw ArgumentOutOfRangeException("RowCount")
         }
-        columns = input.Columns ?? []DataGridColumn{}
-        let nextRows = input.Rows ?? (input.RowAt != nil ? rows: []DataGridRow{})
-        let rowsChanged = !Object.ReferenceEquals(rows, nextRows)
-        if input.RowAt != nil && (input.RowIndex == nil || input.RowCount < 0) {
-            throw ArgumentException("Indexed rows require RowIndex and a nonnegative count")
+
+        selectionMode = ResolveSelectionMode(props)
+        hasSelectionHandler = !props.OnSelectionChange.IsEmpty || !props.OnSelect.IsEmpty
+
+        let inputColumns = props.Columns
+        let rawColumns = if let list = inputColumns {
+            let copy = [list.Count]DataGridColumn[TRow]
+            for i in 0 ... list.Count {
+                copy[i] = list[i]
+            }
+            copy
+        } else {
+            []DataGridColumn[TRow]{}
         }
-        if input.RowAt != nil && input.RowHeightProvider != nil {
-            throw ArgumentException("Indexed rows use RowHeight or AutoRowHeight")
-        }
+        columns = rawColumns
+
         let columnIds = HashSet[string](StringComparer.Ordinal)
         for column in columns {
-            if String.IsNullOrEmpty(column.Id) || !columnIds.Add(column.Id!!) {
+            if String.IsNullOrEmpty(column.Id) || !columnIds.Add(column.Id) {
                 throw ArgumentException("Grid column IDs must be nonempty and unique")
             }
-            let minimum = column.Minimum ?? 60.0
-            let maximum = column.Maximum ?? 1000000.0
+            let minimum = column.MinWidth ?? 60.0
+            let maximum = column.MaxWidth ?? 1000000.0
             let weight = column.Flex ?? 1.0
-            if !Double.IsFinite(minimum) || minimum < 0.0 || !Double.IsFinite(maximum) ||
-                maximum < minimum ||
-                maximum > 1000000.0
-            || !Double.IsFinite(weight) || weight <= 0.0 {
+            if !Double.IsFinite(minimum) || minimum < 0.0 || !Double.IsFinite(maximum) || maximum < minimum
+            || maximum > 1000000.0 || !Double.IsFinite(weight) || weight <= 0.0 {
                 throw ArgumentOutOfRangeException("Grid column bounds/flex")
             }
             if let width = column.Width {
                 ValidateWidth(width)
             }
+            if !Enum.IsDefined(column.EditPresentation) {
+                throw ArgumentOutOfRangeException("EditPresentation")
+            }
         }
-        if input.ColumnOrder != nil || input.PinnedColumns != nil {
-            let ordered = List[DataGridColumn](columns.Length)
+
+        if props.ColumnOrder != nil || props.PinnedColumns != nil {
+            let ordered = List[DataGridColumn[TRow]](columns.Length)
             let used = HashSet[string](StringComparer.Ordinal)
             let pinned = HashSet[string](StringComparer.Ordinal)
-            for id in input.PinnedColumns ?? []string{} {
-                if !columnIds.Contains(id) || !pinned.Add(id) {
-                    throw ArgumentException("Invalid pinned column ID")
+            if let pinnedList = props.PinnedColumns {
+                for id in pinnedList {
+                    if !columnIds.Contains(id) || !pinned.Add(id) {
+                        throw ArgumentException("Invalid pinned column ID")
+                    }
                 }
             }
-            for id in input.ColumnOrder ?? []string{} {
-                if pinned.Contains(id) && used.Add(id) {
-                    ordered.Add(columns[ColumnIndex(id)])
+            if let orderList = props.ColumnOrder {
+                for id in orderList {
+                    if pinned.Contains(id) && used.Add(id) {
+                        ordered.Add(columns[ColumnIndex(id)])
+                    }
                 }
             }
-            for id in input.PinnedColumns ?? []string{} {
-                if used.Add(id) {
-                    ordered.Add(columns[ColumnIndex(id)])
+            if let pinnedList = props.PinnedColumns {
+                for id in pinnedList {
+                    if used.Add(id) {
+                        ordered.Add(columns[ColumnIndex(id)])
+                    }
                 }
             }
             pinnedCount = ordered.Count
-            for id in input.ColumnOrder ?? []string{} {
-                if !columnIds.Contains(id) {
-                    throw ArgumentException("Invalid column order ID")
-                }
-                if used.Add(id) {
-                    ordered.Add(columns[ColumnIndex(id)])
+            if let orderList = props.ColumnOrder {
+                for id in orderList {
+                    if !columnIds.Contains(id) {
+                        throw ArgumentException("Invalid column order ID")
+                    }
+                    if used.Add(id) {
+                        ordered.Add(columns[ColumnIndex(id)])
+                    }
                 }
             }
             for column in columns {
-                if used.Add(column.Id!!) {
+                if used.Add(column.Id) {
                     ordered.Add(column)
                 }
             }
@@ -574,61 +1011,103 @@ public open partial class DataGrid : Cell[DataGridInput], IDisposable {
         } else {
             pinnedCount = 0
         }
-        if input.Disabled || pinnedCount == 0 { pressedId = nil }
-        if let overrides = input.ColumnWidths {
+
+        if props.Disabled || pinnedCount == 0 {
+            pressedId = nil
+        }
+        if let overrides = props.ColumnWidths {
             for pair in overrides {
                 ValidateWidth(pair.Value)
             }
         }
-        if input.RowAt != nil {
-            hasDetails = input.HasRowDetails
+
+        let nextRows = props.Rows ?? (props.RowAt != nil ? rows : Array.Empty[TRow]())
+        let rowsChanged = !Object.ReferenceEquals(rows, nextRows)
+        if props.RowAt != nil {
+            if props.RowCount > 0 && props.RowKey == nil {
+                throw ArgumentNullException("RowKey")
+            }
             if sourceChanged {
                 indices.Clear()
                 PruneRows()
             }
         } else if rowsChanged || sourceChanged {
-            let nextIndices = Dictionary[string, int32](nextRows.Length, StringComparer.Ordinal)
-            var nextHasDetails bool
-            for index in 0 ... nextRows.Length {
+            if nextRows.Count > 0 && props.RowKey == nil {
+                throw ArgumentNullException("RowKey")
+            }
+            let nextIndices = Dictionary[string, int32](nextRows.Count, StringComparer.Ordinal)
+            for index in 0 ... nextRows.Count {
                 let row = nextRows[index]
-                if String.IsNullOrEmpty(row.Id) || !nextIndices.TryAdd(row.Id!!, index) {
+                let id = RowKeyOf(row)
+                if !nextIndices.TryAdd(id, index) {
                     throw ArgumentException("Grid row IDs must be nonempty and unique")
                 }
-                nextHasDetails = nextHasDetails || row.HasDetail || row.Detail != nil
             }
             rows = nextRows
             indices = nextIndices
-            hasDetails = nextHasDetails
             PruneRows()
         }
-        let nextSelected = HashSet[string](input.SelectedIds ?? []string{}, StringComparer.Ordinal)
+
+        let nextSelected = HashSet[string](StringComparer.Ordinal)
+        if let ids = props.SelectedIds {
+            for id in ids {
+                if !String.IsNullOrEmpty(id) {
+                    nextSelected.Add(id)
+                }
+            }
+        } else if let sid = props.SelectedId {
+            if !String.IsNullOrEmpty(sid) {
+                nextSelected.Add(sid)
+            }
+        }
         let selectionChanged = !selected.SetEquals(nextSelected)
         selected = nextSelected
-        if input.Selection == DataGridSelection.Single && selected.Count > 1 {
+        if selectionMode == SelectionMode.Single && selected.Count > 1 {
             throw ArgumentException("Single selection accepts at most one selected ID")
         }
-        let controlledActiveChanged = input.ActiveRowId != nil &&
-            input.ActiveRowId != activeId &&
-            NavigationIndex(input.ActiveRowId) >= 0
-        if controlledActiveChanged {
-            activeId = input.ActiveRowId
+
+        expanded = HashSet[string](StringComparer.Ordinal)
+        if let expIds = props.ExpandedIds {
+            for id in expIds {
+                if !String.IsNullOrEmpty(id) {
+                    expanded.Add(id)
+                }
+            }
         }
-        expanded = HashSet[string](input.ExpandedIds ?? []string{}, StringComparer.Ordinal)
-        groupExpanded = HashSet[string](input.ExpandedGroupIds ?? []string{}, StringComparer.Ordinal)
-        if input.ActiveColumnId != nil && ColumnIndex(input.ActiveColumnId) >= 0 {
-            activeColumn = ColumnIndex(input.ActiveColumnId)
+        groupExpanded = HashSet[string](StringComparer.Ordinal)
+        if let grpIds = props.ExpandedGroupIds {
+            for id in grpIds {
+                if !String.IsNullOrEmpty(id) {
+                    groupExpanded.Add(id)
+                }
+            }
+        }
+
+        var controlledActiveChanged = false
+        if let controlled = props.ActiveCell {
+            if !String.IsNullOrEmpty(controlled.RowId)
+            && controlled.RowId != activeId
+            && NavigationIndex(controlled.RowId) >= 0 {
+                activeId = controlled.RowId
+                controlledActiveChanged = true
+            }
+            if !String.IsNullOrEmpty(controlled.ColumnId) {
+                let colIndex = ColumnIndex(controlled.ColumnId)
+                if colIndex >= 0 {
+                    activeColumn = colIndex
+                }
+            }
         }
         activeColumn = Math.Clamp(activeColumn, 0, Math.Max(0, columns.Length - 1))
+
         SynchronizeEdit(true)
         Prune(resizeHandles, columnIds)
-        if input.Disabled || !CanResize(ColumnIndex(resizeId))
-        || !(columns[ColumnIndex(resizeId)].Resizable ?? true) {
+        let activeResizeIndex = ColumnIndex(resizeId)
+        if props.Disabled || !CanResize(activeResizeIndex) || !(columns[activeResizeIndex].Resizable ?? true) {
             resizeId = nil
         }
-        if input.ActiveRowId == nil &&
-            selectionChanged &&
-            input.Selection == DataGridSelection.Single &&
-            selected.Count == 1 {
+
+        if props.ActiveCell == nil && selectionChanged && selectionMode == SelectionMode.Single && selected.Count == 1 {
             for id in selected {
                 if Index(id) >= 0 {
                     activeId = id
@@ -645,7 +1124,7 @@ public open partial class DataGrid : Cell[DataGridInput], IDisposable {
                     break
                 }
             }
-            activeId ??= First(false)
+            activeId ??= FirstRow(false)
         }
         if Index(anchorId) < 0 {
             anchorId = activeId
@@ -653,257 +1132,244 @@ public open partial class DataGrid : Cell[DataGridInput], IDisposable {
         if controlledActiveChanged && hasFocus && !pointerFocus {
             Reveal()
         }
-        let details = hasDetails && input.ExpandColumnWidth > 0.0
-        leading = (
-            input.ShowSelection && input.Selection != DataGridSelection.None ? input.SelectionColumnWidth!!: 0.0
-        ) +
-            (details ? input.ExpandColumnWidth!!: 0.0) +
-            (input.CreateRowHeader != nil ? input.RowHeaderWidth!!: 0.0)
+
+        selectionColWidth = props.ShowSelectionColumn && selectionMode != SelectionMode.None ? controlHeight : 0.0
+        expandColWidth = props.RowDetail != nil ? controlHeight : 0.0
+        rowHeaderWidth = props.RowHeader != nil ? controlHeight : 0.0
+        leading = rowHeaderWidth + selectionColWidth + expandColWidth
+
         available = rootHandle.ContentBox.Width
-        let verticalGutter = if let scrollbar = input.ScrollbarY {
-            if scrollbar.ReserveSpace && input.ScrollbarVisibilityY != ScrollbarVisibility.Hidden {
-                scrollbar.Thickness + scrollbar.Inset
-            } else {
-                0.0
+        var verticalGutter = 0.0
+        if let scrollbar = props.ScrollbarY {
+            if scrollbar.ReserveSpace && scrollbar.Visibility != ScrollbarVisibility.Hidden {
+                verticalGutter = scrollbar.Thickness + scrollbar.Inset
             }
-        } else {
-            0.0
         }
+
         ResolveWidths(verticalGutter)
         ResolveVisibleColumns()
-        UpdateRowPresentation()
-        let snapshot = input
+        UpdateRowPresentation(props)
+
         virtualRows = nil
-        var body Blob = if RowCount == 0 {
-            Container{
+        var body Element
+        if EffectiveRowCount == 0 {
+            let emptyView = props.EmptyContent ??
+                Text{Content: "No rows", DefaultStyle: tokens.MutedTextDefault, Class: "muted",}
+            body = Container{
                 OverflowY: Overflow.Scroll,
                 Container{
-                    Width: Math.Max(tableWidth, available - verticalGutter),
-                    FlexGrow: 1,
-                    MinHeight: 0,
+                    Width: Math.Max(tableWidth, Math.Max(0.0, available - verticalGutter)),
+                    FlexGrow: 1.0,
+                    MinHeight: 0.0,
                     Container{
-                        Width: Math.Max(0, available - verticalGutter),
-                        FlexGrow: 1,
-                        Transform: PanelTransform{TranslateX: horizontalOffset},
+                        Width: Math.Max(0.0, available - verticalGutter),
+                        FlexGrow: 1.0,
+                        Transform: Transform.Translation(Length.Px(horizontalOffset), Length.Px(0.0)),
                         AlignItems: AlignItems.Center,
                         JustifyContent: JustifyContent.Center,
-                        input.EmptyContent ?? Text{Content: theme.Text("No rows"), Color: theme.MutedTextColor, FontSize: theme.FontSize}
-                    }
-                }
+                        emptyView,
+                    },
+                },
             }
         } else {
-            let source = VirtualRowsSource[DataGridRow](
+            let source = VirtualRowsSource[TRow](
                 rows,
-                virtualItemExtent(input.EstimatedRowHeight ?? input.RowHeight!!, "EstimatedRowHeight"),
-                rowKey,
+                VirtualHelpers.PositiveExtent(props.EstimatedRowHeight ?? effectiveRowHeight, "EstimatedRowHeight"),
+                rowKeySelector,
                 buildRow,
-                snapshot.RowHeightProvider
-            ){
-                Equality = rowEquality,
-                Context = rowContext,
-                Get = input.RowAt == nil ? nil: Row,
-                Index = RawIndex,
-                RetainedKey = editSession?.Value.RowId,
-                Count = RowCount,
-                AutoHeight = input.AutoRowHeight,
-                Version = input.RowVersion,
-                StableItems = true,
-                Identity = input.RowAt,
-                ContentWidth = tableWidth
+                props.RowHeightFor
+            )
+            source.Context = rowContext
+            if props.RowAt != nil {
+                source.Get = (index int32) -> RowAt(index)
             }
+            source.Index = (id string) -> RawIndex(id)
+            if let session = editSession {
+                source.RetainedKey = session.Cell.RowId
+            }
+            source.Count = EffectiveRowCount
+            source.AutoHeight = props.AutoRowHeight
+            source.Version = props.RowVersion
+            source.StableItems = true
+            source.Identity = props.RowAt
+            source.ContentWidth = tableWidth
             virtualRows = source
-            Virtual{Source: source}
+            body = Virtual{
+                Source: source,
+                OverflowY: Overflow.Scroll,
+                Accessibility: Accessibility{Role: AccessibilityRole.None},
+            }
         }
         body.Key = "body"
         body.Handle = viewport
-        body.ScrollbarY = input.ScrollbarY
         body.OverflowX = Overflow.Scroll
-        body.ScrollbarX = input.ScrollbarX
-        if let visibility = input.ScrollbarVisibilityX {
-            body.ScrollbarVisibilityX = visibility
+        if let sx = props.ScrollbarX {
+            body.ScrollbarX = sx
         }
-        if let visibility = input.ScrollbarVisibilityY {
-            body.ScrollbarVisibilityY = visibility
+        if let sy = props.ScrollbarY {
+            body.ScrollbarY = sy
         }
-        body.Width = Percent(100)
-        body.FlexGrow = 1
-        body.FlexBasis = 0
-        body.MinWidth = 0
-        body.MinHeight = 0
-        let canvas = Container{Width: tableWidth + verticalGutter, FlexShrink: 0}
-        canvas.Children.Add(BuildHeader(snapshot, false))
-        var filters = input.CreateFilter != nil
+        body.Width = Length.Percent(100.0)
+        body.FlexGrow = 1.0
+        body.FlexBasis = 0.0
+        body.MinWidth = 0.0
+        body.MinHeight = 0.0
+
+        let canvas = Container{Width: tableWidth + verticalGutter, FlexShrink: 0.0}
+        canvas.Add(BuildHeader(props, false))
+        var hasFilters = false
         for column in columns {
-            filters = filters || column.Filter != nil
-        }
-        if filters {
-            canvas.Children.Add(BuildHeader(snapshot, true))
-        }
-        let headers = Container{
-            Handle: horizontalViewport,
-            Width: Percent(100),
-            FlexShrink: 0,
-            MinWidth: 0,
-            OverflowX: Overflow.Scroll,
-            OverflowY: Overflow.Hidden,
-            ScrollbarVisibilityX: ScrollbarVisibility.Hidden,
-            OnFocus: (e FocusEvent) -> e.StopPropagation(),
-            OnBlur: (e FocusEvent) -> e.StopPropagation(),
-            canvas
-        }
-        var root = Container{
-            LineHeight: theme.LineHeight,
-            Handle: rootHandle,
-            Width: input.Width!!,
-            Height: input.Height!!,
-            MinWidth: 0,
-            MinHeight: 0,
-            BackgroundColor: input.BackgroundColor!!,
-            BorderWidth: 1,
-            BorderColor: theme.BorderColor,
-            BorderRadius: theme.PanelRadius!!,
-            Padding: Edges{Right: theme.RowInset, Left: theme.RowInset},
-            Overflow: Overflow.Hidden
-        }
-        if value.Height == nil {
-            root.FlexGrow = 1
-            root.FlexShrink = 1
-        }
-        root.Children.Clear()
-        root.Children.Add(headers)
-        root.Children.Add(body)
-        if let session = editSession {
-            if session.Presentation == DataGridEditPresentation.Popover {
-                root.Children.Add(BuildEditPopover(session))
-            } else if session.Error != nil {
-                root.Children.Add(EditError(session))
+            if column.Filter != nil {
+                hasFilters = true
+                break
             }
         }
-        if let footer = input.Footer {
-            root.Children.Add(
+        if hasFilters {
+            canvas.Add(BuildHeader(props, true))
+        }
+
+        let headers = Container{
+            Handle: horizontalViewport,
+            Width: Length.Percent(100.0),
+            FlexShrink: 0.0,
+            MinWidth: 0.0,
+            OverflowX: Overflow.Scroll,
+            OverflowY: Overflow.Hidden,
+            ScrollbarX: Scrollbar.Hidden,
+            OnFocus: Callback[FocusEvent](
+                (e FocusEvent) -> {
+                    e.StopPropagation()
+                    SkipRebuild()
+                }
+            ),
+            OnBlur: Callback[FocusEvent](
+                (e FocusEvent) -> {
+                    e.StopPropagation()
+                    SkipRebuild()
+                }
+            ),
+            canvas,
+        }
+
+        let root = Container{
+            Handle: rootHandle,
+            DefaultStyle: tokens.DataGridRootDefault,
+            Class: WidgetStyles.MergeClass("panel", props.Class),
+            BasedOn: props.Style,
+            FlexDirection: FlexDirection.Column,
+            Disabled: props.Disabled,
+            Focusable: !props.Disabled,
+            TabStop: editSession == nil,
+        }
+        root.Add(headers)
+        root.Add(body)
+
+        if let session = editSession {
+            if session.Presentation == DataGridEditPresentation.Popover {
+                root.Add(BuildEditPopover(session))
+            } else if session.Error != nil {
+                root.Add(EditError(session))
+            }
+        }
+        if let footer = props.Footer {
+            root.Add(
                 Container{
                     Key: "footer",
-                    FlexShrink: 0,
-                    Padding: Edges{Left: theme.ControlPadding, Right: theme.ControlPadding, Top: theme.Spacing * 2, Bottom: theme.Spacing * 2},
-                    BorderWidth: Edges{Top: 1},
-                    BorderColor: theme.BorderColor,
-                    Accessibility: Accessibility{Role: AccessibilityRole.Group, Name: theme.Text("Grid summary")},
-                    footer
+                    FlexShrink: 0.0,
+                    Padding: Edges(tokens.Spacing * 2.0, tokens.ControlPadding),
+                    BorderWidth: Edges(tokens.BorderWidth, 0.0, 0.0, 0.0),
+                    BorderColor: tokens.Border,
+                    Accessibility: Accessibility{Role: AccessibilityRole.Group, Name: "Grid summary"},
+                    footer,
                 }
             )
         }
-        if let configure = input.ConfigureRoot {
-            let originalAccessibilityColumnCount = root.Accessibility?.ColumnCount
-            let originalAccessibilityDescription = (root.Accessibility?.Description ?? "")
-            let originalAccessibilityMultiSelectable = root.Accessibility?.MultiSelectable
-            let originalAccessibilityName = (root.Accessibility?.Name ?? "")
-            let originalAccessibilityRole = (root.Accessibility?.Role ?? AccessibilityRole(0))
-            let originalAccessibilityRowCount = root.Accessibility?.RowCount
-            let originalDisabled = root.Disabled
-            let originalFocusTarget = root.FocusTarget
-            let originalFocusable = root.Focusable
-            let originalHandle = root.Handle
-            let originalTabStop = root.TabStop
-            configure.Invoke(input, root)
-            if root.Accessibility?.ColumnCount != originalAccessibilityColumnCount {
-                throw InvalidOperationException("DataGrid owns Accessibility.ColumnCount; configure DataGridInput instead of changing it in ConfigureRoot")
-            }
-            if (root.Accessibility?.Description ?? "") != originalAccessibilityDescription {
-                throw InvalidOperationException("DataGrid owns Accessibility.Description; configure DataGridInput instead of changing it in ConfigureRoot")
-            }
-            if root.Accessibility?.MultiSelectable != originalAccessibilityMultiSelectable {
-                throw InvalidOperationException("DataGrid owns Accessibility.MultiSelectable; configure DataGridInput instead of changing it in ConfigureRoot")
-            }
-            if (root.Accessibility?.Name ?? "") != originalAccessibilityName {
-                throw InvalidOperationException("DataGrid owns Accessibility.Name; set DataGridInput.AccessibilityName instead of changing it in ConfigureRoot")
-            }
-            if (root.Accessibility?.Role ?? AccessibilityRole(0)) != originalAccessibilityRole {
-                throw InvalidOperationException("DataGrid owns Accessibility.Role; configure DataGridInput instead of changing it in ConfigureRoot")
-            }
-            if root.Accessibility?.RowCount != originalAccessibilityRowCount {
-                throw InvalidOperationException("DataGrid owns Accessibility.RowCount; set DataGridInput.RowCount instead of changing it in ConfigureRoot")
-            }
-            if root.Disabled != originalDisabled {
-                throw InvalidOperationException("DataGrid owns Disabled; set DataGridInput.Disabled instead of changing it in ConfigureRoot")
-            }
-            if root.FocusTarget != originalFocusTarget {
-                throw InvalidOperationException("DataGrid owns FocusTarget; configure DataGridInput instead of changing it in ConfigureRoot")
-            }
-            if root.Focusable != originalFocusable {
-                throw InvalidOperationException("DataGrid owns Focusable; configure DataGridInput instead of changing it in ConfigureRoot")
-            }
-            if input.RootHandle != nil && root.Handle != originalHandle {
-                throw InvalidOperationException("DataGrid owns Handle; configure DataGridInput instead of changing it in ConfigureRoot")
-            }
-            if root.TabStop != originalTabStop {
-                throw InvalidOperationException("DataGrid owns TabStop; configure DataGridInput instead of changing it in ConfigureRoot")
-            }
-        }
-        if value.RootHandle == nil && root.Handle != nil && root.Handle != rootHandle {
-            rootHandle.MetricsChanged -= Metrics
-            rootHandle = root.Handle!!
-            rootHandle.MetricsChanged += Metrics
-        }
-        let hostKeys = root.OnKeyDown
-        let hostText = root.OnTextInput
-        let hostFocus = root.OnFocus
-        let hostBlur = root.OnBlur
-        let hostPointer = root.OnPointerDown
-        root.Handle = rootHandle
-        root.FlexDirection = FlexDirection.Column
-        root.Disabled = input.Disabled
-        root.Focusable = !input.Disabled
-        root.TabStop = editSession == nil
+
         root.OnKeyDown = (e KeyEvent) -> {
             pointerFocus = false
-            if input.UseDefaultKeyboard ?? true {
-                KeyDown(e)
+            return KeyDown(e)
+        }
+        root.OnPointerDown = Callback[PointerEvent](
+            (_ PointerEvent) -> {
+                pointerFocus = true
+                SkipRebuild()
             }
-            hostKeys?.Invoke(e)
-            InvokeInputCallback(input.OnKeyDown, e)
-        }
-        root.OnPointerDown = (e PointerEvent) -> {
-            pointerFocus = true
-            hostPointer?.Invoke(e)
-        }
-        if input.SetCellValue != nil || hostText != nil || input.OnTextInput != nil {
-            root.OnTextInput = (text string) -> {
-                if editSession == nil && (input.UseDefaultKeyboard ?? true) && activeId != nil &&
-                    text.Length > 0 && !Char.IsControl(text[0]) {
-                    BeginEdit(activeId!!, activeColumn, text)
+        )
+        if !props.OnCellCommit.IsEmpty {
+            root.OnTextInput = Callback[string](
+                (text string) -> {
+                    if editSession == nil && activeId != nil && text.Length > 0 && !Char.IsControl(text[0]) {
+                        if !BeginEdit(activeId!!, activeColumn, text) {
+                            SkipRebuild()
+                        }
+                    } else {
+                        SkipRebuild()
+                    }
                 }
-                hostText?.Invoke(text)
-                InvokeInputCallback(input.OnTextInput, text)
+            )
+        }
+        root.OnFocus = Callback[FocusEvent](
+            (_ FocusEvent) -> {
+                hasFocus = true
+                if !pointerFocus {
+                    Reveal()
+                }
+                SkipRebuild()
+            }
+        )
+        root.OnBlur = Callback[FocusEvent](
+            (_ FocusEvent) -> {
+                hasFocus = false
+                pointerFocus = false
+                SkipRebuild()
+            }
+        )
+
+        var activeDescendant ElementHandle? = nil
+        if editSession == nil {
+            if let currentId = activeId {
+                let navIdx = NavigationIndex(currentId)
+                if columns.Length == 0 || navIdx < 0 || RowIsGroup(RowAt(navIdx)) {
+                    activeDescendant = HandleFor(rowHandles, currentId)
+                } else {
+                    activeDescendant = CellHandle(currentId, columns[activeColumn].Id)
+                }
             }
         }
-        root.OnFocus = (e FocusEvent) -> {
-            hasFocus = true
-            if !pointerFocus {
-                Reveal()
-            }
-            hostFocus?.Invoke(e)
+        root.FocusTarget = editSession == nil && activeId != nil ? HandleFor(rowFocusHandles, activeId!!) : nil
+        root.Accessibility = Accessibility{
+            Role: AccessibilityRole.Grid,
+            Name: props.AccessibilityName ?? "Data grid",
+            Description: "${EffectiveRowCount} rows, ${columns.Length} columns",
+            RowCount: EffectiveRowCount,
+            ColumnCount: columns.Length + (leading > 0.0 ? 1 : 0),
+            MultiSelectable: selectionMode == SelectionMode.Multiple,
+            Relationships: AccessibilityRelationships{ActiveDescendant: activeDescendant},
         }
-        root.OnBlur = (e FocusEvent) -> {
-            hasFocus = false
-            pointerFocus = false
-            hostBlur?.Invoke(e)
-        }
-        let active ElementHandle? = editSession != nil || activeId == nil ? nil:
-            columns.Length == 0 || NavigationIndex(activeId) < 0 || Row(NavigationIndex(activeId)).IsGroup ?
-                Handle(rowHandles, activeId!!): CellHandle(activeId!!, columns[activeColumn].Id!!)
-        root.FocusTarget = editSession == nil && activeId != nil ? Handle(rowFocusHandles, activeId!!): nil
-        let rootAccessibility = if let configured = root.Accessibility { Accessibility{...configured} } else { Accessibility{} }
-        rootAccessibility.Role = AccessibilityRole.Grid
-        rootAccessibility.Name = input.AccessibilityName!!
-        rootAccessibility.Description = theme.Text("{0} rows, {1} columns", RowCount, columns.Length)
-        rootAccessibility.RowCount = RowCount
-        rootAccessibility.ColumnCount = columns.Length + (leading > 0.0 ? 1: 0)
-        rootAccessibility.MultiSelectable = input.Selection == DataGridSelection.Multiple
-        let rootRelationships = if let configured = rootAccessibility.Relationships { AccessibilityRelationships{...configured} } else { AccessibilityRelationships{} }
-        rootRelationships.ActiveDescendant = active
-        rootAccessibility.Relationships = rootRelationships
-        root.Accessibility = rootAccessibility
         return root
     }
 
+    shared {
+        private func ValidateWidth(width float64) {
+            if !Double.IsFinite(width) || width < 0.0 || width > 1000000.0 {
+                throw ArgumentOutOfRangeException("Grid column width")
+            }
+        }
+
+        private func ResolveSelectionMode(props DataGrid[TRow]) SelectionMode {
+            if let mode = props.SelectionMode {
+                if !Enum.IsDefined(mode) {
+                    throw ArgumentOutOfRangeException("SelectionMode")
+                }
+                return mode
+            }
+            if props.SelectedIds != nil || !props.OnSelectionChange.IsEmpty || props.ShowSelectionColumn {
+                return SelectionMode.Multiple
+            }
+            if props.SelectedId != nil || !props.OnSelect.IsEmpty {
+                return SelectionMode.Single
+            }
+            return SelectionMode.None
+        }
+    }
 }

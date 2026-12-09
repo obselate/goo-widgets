@@ -1,167 +1,170 @@
-package Goo.Widgets.Inputs
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
-import System
 
-/// A controlled radio choice. RadioGroup owns selection and navigation for grouped choices.
-/// Configure callbacks edit only the supplied fresh element. Create callbacks return a fresh element or the supplied default.
-/// Changing a widget-owned scalar throws. Set its input value instead.
-/// Root configuration targets the returned outermost layout element.
+/// A controlled radio choice that requests selection on activation without clearing an active value.
 public data struct RadioButton {
-    /// Controlled checked value. False means unchecked.
-    var Value bool
-    /// Requests true when an unchecked choice is activated. Nil ignores the request.
-    var OnChange Action[bool]?
-    /// Visible label. Nil leaves the label empty.
-    var Label string?
-    /// Supporting text. Nil omits it.
-    var Description string?
-    /// Content before the label. Nil leaves this slot empty.
-    var Leading Blob?
-    /// Uses a bordered card presentation.
-    var Card bool
-    /// Rejects interaction and removes the choice from Tab traversal.
-    var Disabled bool
-    /// Accessible name. Nil uses Label or the localized default.
-    var AccessibilityName string?
-    /// Configures the fresh root before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Accessibility.Checked, Accessibility.Description, Accessibility.Name, Accessibility.Role, Disabled, Focusable, KeyBindings (required entries), OnClick, TabStop.
-    var ConfigureRoot Action[RadioButton, Button]?
+    private var key string?
+    private var handle ElementHandle?
+    private var value bool
+    private var onChange Callback[bool]
+    private var label string?
+    private var description string?
+    private var leading Blob?
+    private var card bool
+    private var density Density
+    private var disabled bool
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
+    private var indicatorStyle Style?
 
-    /// Builds one focusable radio choice. Activation never clears a checked value.
+    /// Initializes an empty radio button.
+    public init() { }
+
+    /// Initializes a radio button with a selected state, optional change callback, and optional label.
+    public init(value bool, onChange Callback[bool] = default(Callback[bool]), label string? = nil) {
+        this.value = value
+        this.onChange = onChange
+        this.label = label
+    }
+
+    /// Gets or initializes the reconciliation key.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets or initializes the mounted element handle.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets or initializes whether the radio button is selected.
+    public prop Value bool {
+        get -> value;
+        init -> this.value = value
+    }
+    /// Gets or initializes the callback invoked with true when an unselected radio button is activated.
+    public prop OnChange Callback[bool] {
+        get -> onChange;
+        init -> onChange = value
+    }
+    /// Gets or initializes the text label shown beside the indicator.
+    public prop Label string? {
+        get -> label;
+        init -> label = value
+    }
+    /// Gets or initializes supporting text shown below the label.
+    public prop Description string? {
+        get -> description;
+        init -> description = value
+    }
+    /// Gets or initializes optional content shown between the indicator and label.
+    public prop Leading Blob? {
+        get -> leading;
+        init -> leading = value
+    }
+    /// Gets or initializes whether a labeled radio button renders as a bordered card.
+    public prop Card bool {
+        get -> card;
+        init -> card = value
+    }
+    /// Gets or initializes the control density preset.
+    public prop Density Density {
+        get -> density;
+        init -> density = value
+    }
+    /// Gets or initializes whether the radio button rejects input.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
+    /// Gets or initializes the accessible name override.
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets or initializes additional theme class names.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets or initializes the style override applied to the root button.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+    /// Gets or initializes the style override applied to the radio indicator ring.
+    public prop IndicatorStyle Style? {
+        get -> indicatorStyle;
+        init -> indicatorStyle = value
+    }
+
+    /// Builds a fresh Goo element tree for this radio button.
     public func Build() Blob {
-        let theme = Theme.Read()
-        let selected = Value
-        let enabled = !Disabled
-        let onChange = OnChange
-        let fluentSelected = selected && theme.Controls == ControlStyle.Fluent
+        let tokens = WidgetStyles.Read()
+        let hasLabel = label != nil
+        let isCard = card && hasLabel
+
         let mark = Container{
-            Width: theme.Spacing * 4.5,
-            Height: theme.Spacing * 4.5,
-            FlexShrink: 0,
-            BorderRadius: theme.Spacing * 2.25,
-            BorderWidth: theme.BorderWidth,
-            BorderColor: enabled ? selected ? theme.AccentColor: theme.InputBorderColor: theme.DisabledTextColor,
-            BackgroundColor: enabled ? fluentSelected ? theme.AccentColor: theme.FieldColor: theme.SunkenColor,
-            BoxShadows: enabled ? theme.FieldShadows: []BoxShadow{},
-            AlignItems: AlignItems.Center,
-            JustifyContent: JustifyContent.Center,
+            DefaultStyle: tokens.RadioIndicatorDefault(value, disabled),
+            BasedOn: indicatorStyle,
+            HitTestSelf: false,
         }
-        if selected {
-            mark.Children.Add(
-                Container{
-                    Width: theme.Spacing * 2.5,
-                    Height: theme.Spacing * 2.5,
-                    BorderRadius: theme.Spacing * 1.25,
-                    BackgroundColor: enabled ? fluentSelected ? theme.OnAccentColor: theme.AccentColor: theme.DisabledTextColor
-                }
-            )
+        if value {
+            mark.Add(Container{DefaultStyle: tokens.RadioDotDefault(disabled), HitTestSelf: false,})
         }
-        let text = Container{
-            Gap: theme.Spacing,
-            Text{Content: Label ?? "", FontFamily: theme.FontFamily, FontSize: theme.FontSize}
+
+        let change = onChange
+        var onClick Callback = Callback.Empty
+        if !disabled && !value && !change.IsEmpty {
+            onClick = () -> change.Invoke(true)
         }
-        if let description = Description {
-            text.Children.Add(
-                Text{
-                    Content: description,
-                    Color: !enabled ? theme.DisabledTextColor: selected && Card ? theme.SelectedText(
-                        theme.MutedTextColor
-                    ): theme.MutedTextColor,
-                    FontSize: theme.CaptionFontSize
-                }
-            )
-        }
-        var button = Button{
-            Direction: theme.Direction,
-            MinHeight: theme.ControlHeight,
-            FlexDirection: FlexDirection.Row,
-            JustifyContent: JustifyContent.FlexStart,
-            Gap: theme.ControlGap,
-            Color: enabled ? selected && Card ? theme.SelectedText(
-                theme.TextColor
-            ): theme.TextColor: theme.DisabledTextColor,
-            BorderWidth: Card || theme.HighContrast ? theme.BorderWidth: 0,
-            BorderRadius: theme.ControlRadius!!,
-            BorderColor: selected && enabled ? theme.AccentColor: theme.InputBorderColor,
-            Padding: Card ? theme.ControlPadding: 0,
-            BackgroundColor: Card ? selected ? theme.SelectedFill(
-                theme.ActiveColor
-            ): theme.PanelColor: Color.Transparent,
-            TransitionMs: theme.TransitionMs,
-            TransitionEasing: Easing.EaseOut,
-            TransitionProperties: theme.InteractionTransitions,
-            DisabledStyle: Style{BackgroundColor: Card ? theme.PanelColor: Color.Transparent},
+
+        let root = Button{
+            Key: key,
+            Handle: handle,
+            DefaultStyle: isCard ? tokens.ChoiceCardDefault(value) : tokens.ChoiceRowDefault(hasLabel, density),
+            Class: isCard
+            ? WidgetStyles.MergeClasses("card", value ? "selected" : nil, className)
+            : WidgetStyles.MergeClass("ghost", className),
+            BasedOn: isCard ? tokens.ChoiceCardLayout(density) : tokens.ChoiceRowLayout(hasLabel, density),
+            Disabled: disabled,
+            TabStop: !disabled,
+            Cursor: disabled ? Cursor.Default : Cursor.Pointer,
+            OnClick: onClick,
+            Accessibility: Accessibility{
+                Role: AccessibilityRole.Radio,
+                Name: accessibilityName ?? label ?? "",
+                Description: description ?? "",
+                Checked: value ? AccessibilityChecked.True : AccessibilityChecked.False,
+            },
             mark,
         }
-        if let leading = Leading {
-            button.Children.Add(theme.DisabledSlot(leading, theme.TextColor, !enabled))
+        if let s = style {
+            root.BasedOn = s
         }
-        button.Children.Add(text)
-        if !Card {
-            button.AlignSelf = AlignSelf.FlexStart
-            button.PaddingStart = theme.Spacing * 2.0
-            button.PaddingEnd = theme.Spacing * 2.0
+        if let leadingContent = leading {
+            root.Add(leadingContent)
         }
-        if let configure = ConfigureRoot {
-            let originalAccessibilityChecked = (button.Accessibility?.Checked ?? AccessibilityChecked(0))
-            let originalAccessibilityDescription = (button.Accessibility?.Description ?? "")
-            let originalAccessibilityName = (button.Accessibility?.Name ?? "")
-            let originalAccessibilityRole = (button.Accessibility?.Role ?? AccessibilityRole(0))
-            let originalDisabled = button.Disabled
-            let originalFocusable = button.Focusable
-            let originalOnClick = button.OnClick
-            let originalTabStop = button.TabStop
-            configure.Invoke(this, button)
-            if (button.Accessibility?.Checked ?? AccessibilityChecked(0)) != originalAccessibilityChecked {
-                throw InvalidOperationException("RadioButton owns Accessibility.Checked; configure RadioButton instead of changing it in ConfigureRoot")
-            }
-            if (button.Accessibility?.Description ?? "") != originalAccessibilityDescription {
-                throw InvalidOperationException("RadioButton owns Accessibility.Description; set RadioButton.Description instead of changing it in ConfigureRoot")
-            }
-            if (button.Accessibility?.Name ?? "") != originalAccessibilityName {
-                throw InvalidOperationException("RadioButton owns Accessibility.Name; set RadioButton.AccessibilityName instead of changing it in ConfigureRoot")
-            }
-            if (button.Accessibility?.Role ?? AccessibilityRole(0)) != originalAccessibilityRole {
-                throw InvalidOperationException("RadioButton owns Accessibility.Role; configure RadioButton instead of changing it in ConfigureRoot")
-            }
-            if button.Disabled != originalDisabled {
-                throw InvalidOperationException("RadioButton owns Disabled; set RadioButton.Disabled instead of changing it in ConfigureRoot")
-            }
-            if button.Focusable != originalFocusable {
-                throw InvalidOperationException("RadioButton owns Focusable; configure RadioButton instead of changing it in ConfigureRoot")
-            }
-            if button.OnClick != originalOnClick {
-                throw InvalidOperationException("RadioButton owns OnClick; configure RadioButton instead of changing it in ConfigureRoot")
-            }
-            if button.TabStop != originalTabStop {
-                throw InvalidOperationException("RadioButton owns TabStop; configure RadioButton instead of changing it in ConfigureRoot")
+        if let labelText = label {
+            if let descText = description {
+                root.Add(
+                    Column{
+                        Gap: tokens.Spacing * 0.5,
+                        FlexShrink: 1.0,
+                        MinWidth: 0.0,
+                        Text{Content: labelText},
+                        Text{Content: descText, DefaultStyle: tokens.MutedTextDefault, Class: "muted"},
+                    }
+                )
+            } else {
+                root.Add(Text{Content: labelText})
             }
         }
-        theme.ApplyInteraction(button, InteractionFamily.Toggle, selected && Card)
-        if !Card && ConfigureRoot == nil {
-            button.FocusStyle = Style{BasedOn: button.FocusStyle, OutlineOffset: -theme.FocusRingWidth}
-        }
-        button.Disabled = !enabled
-        button.Focusable = enabled
-        button.TabStop = enabled
-        button.OnClick = () -> {
-            if enabled && !selected {
-                onChange?.Invoke(true)
-            }
-        }
-        let buttonAccessibility = if let configured = button.Accessibility { Accessibility{...configured} } else { Accessibility{} }
-        buttonAccessibility.Role = AccessibilityRole.Radio
-        buttonAccessibility.Name = AccessibilityName ?? Label ?? theme.Text("Choices")
-        buttonAccessibility.Description = Description ?? ""
-        buttonAccessibility.Checked = selected ? AccessibilityChecked.True: AccessibilityChecked.False
-        button.Accessibility = buttonAccessibility
-        WidgetKeyBindings.BindActivation(button)
-        return button
+        return root
     }
-}
 
-/// Builds a fresh Goo tree for a Blob slot.
-public func operator implicit (w RadioButton) Blob -> w.Build()
+    /// Converts a radio button into a Goo element tree.
+    public func operator implicit(widget RadioButton) Blob -> widget.Build()
+}

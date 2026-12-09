@@ -1,13 +1,12 @@
-package Goo.Widgets.Inputs
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
 import System
 import System.Collections.Generic
 
-/// Segmented, toolbar or chip presentation for a toggle group.
+/// Selects segmented, toolbar, or chip presentation for a toggle group.
 public enum ToggleGroupVariant {
-    /// Joins choices inside one segmented frame.
+    /// Joins choices inside one segmented surface.
     Segmented;
     /// Shows choices as separate toolbar buttons.
     Toolbar;
@@ -15,316 +14,409 @@ public enum ToggleGroupVariant {
     Chips
 }
 
-/// An identified toggle choice.
-/// Configure callbacks edit only the supplied fresh element. Create callbacks return a fresh element or the supplied default.
-/// Changing a widget-owned scalar throws. Set its input value instead.
-/// Root configuration targets the returned outermost layout element.
+/// Identifies one toggle choice with an optional label and leading content.
 public data struct ToggleOption {
-    /// Stable, nonempty identity. Keep it unique within the collection.
-    var Id string
-    /// Visible and accessible label. Nil uses the item ID.
-    var Label string?
-    /// Content before the label. Nil leaves this slot empty.
-    var Leading Blob?
-    /// Rejects user interaction and applies disabled presentation. False permits interaction.
-    var Disabled bool
+    private var id string = ""
+    private var label string?
+    private var leading Blob?
+    private var disabled bool
+
+    /// Creates an empty toggle option.
+    public init() { }
+
+    /// Creates a toggle option with a stable ID and optional label, leading content, and disabled state.
+    public init(id string, label string? = nil, leading Blob? = nil, disabled bool = false) {
+        this.id = id
+        this.label = label
+        this.leading = leading
+        this.disabled = disabled
+    }
+
+    /// Gets the stable, nonempty identity unique within the group.
+    public prop Id string {
+        get -> id;
+        init -> id = value
+    }
+    /// Gets the visible and accessible label. Nil uses Id.
+    public prop Label string? {
+        get -> label;
+        init -> label = value
+    }
+    /// Gets optional content shown before the label.
+    public prop Leading Blob? {
+        get -> leading;
+        init -> leading = value
+    }
+    /// Gets whether this option rejects user interaction.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
 }
 
-/// Controlled single or multiple selection and appearance.
-public data struct ToggleGroupInput {
-    /// Toggle choices in display order. Nil supplies no choices. IDs must be nonempty and unique.
-    var Items[]?ToggleOption
-    /// Controlled selected item IDs. Nil means an empty selection.
-    var SelectedIds[]?string
-    /// Enables set selection instead of single selection. False limits selection to one item.
-    var Multiple bool
-    /// Receives a new selected-ID array after activation. Single mode still emits an array. Nil ignores the request.
-    var OnSelectionChange Action[[]string]?
-    /// Selects the visual presentation without changing selection.
-    var Variant ToggleGroupVariant
-    /// Lets each option grow to share the available row space.
-    var Stretch bool
-    /// Rejects user interaction and applies disabled presentation. False permits interaction.
-    var Disabled bool
-    /// Direction of layout and arrow-key navigation. Nil uses horizontal layout.
-    var Orientation AccessibilityOrientation?
-    /// Accessible name override. Nil uses the widget label or localized default.
-    var AccessibilityName string?
-    /// Configures the fresh item before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Accessibility.Checked, Accessibility.Name, Accessibility.Role, Disabled, Focusable, Handle, Key, KeyBindings (required entries), OnBlur, OnClick, OnFocus, OnKeyDown, TabStop.
-    var ConfigureItem Action[ToggleGroupInput, ToggleOption, Button]?
-    /// Configures the fresh root before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Accessibility.Name, Accessibility.Orientation, Accessibility.Role.
-    var ConfigureRoot Action[ToggleGroupInput, Container]?
+/// Displays a roving-focus group of single- or multi-select toggle buttons.
+public data struct ToggleGroup {
+    private var key string?
+    private var handle ElementHandle?
+    private var items IReadOnlyList[ToggleOption]?
+    private var selectedId string?
+    private var selectedIds IReadOnlyList[string]?
+    private var multiple bool
+    private var onSelect Callback[string]
+    private var onSelectionChange Callback[IReadOnlyList[string]]
+    private var variant ToggleGroupVariant
+    private var orientation AccessibilityOrientation?
+    private var stretch bool
+    private var density Density
+    private var disabled bool
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
+    private var itemStyle Style?
+
+    /// Creates an empty toggle group.
+    public init() { }
+
+    /// Creates a single-selection toggle group with choices, a selected ID, and a selection callback.
+    public init(items IReadOnlyList[ToggleOption], selectedId string?, onSelect Callback[string]) {
+        this.items = items
+        this.selectedId = selectedId
+        this.onSelect = onSelect
+    }
+
+    /// Creates a multi-selection toggle group with choices, selected IDs, and an optional selection callback.
+    public init(
+        items IReadOnlyList[ToggleOption],
+        selectedIds IReadOnlyList[string]?,
+        onSelectionChange Callback[IReadOnlyList[string]] = default(Callback[IReadOnlyList[string]])
+    ) {
+        this.items = items
+        this.selectedIds = selectedIds
+        this.multiple = true
+        this.onSelectionChange = onSelectionChange
+    }
+
+    /// Gets the reconciliation key for the mounted toggle group cell.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets the element handle bound to the root container.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets the ordered toggle choices. IDs must be nonempty and unique.
+    public prop Items IReadOnlyList[ToggleOption]? {
+        get -> items;
+        init -> items = value
+    }
+    /// Gets the controlled single selected ID when SelectedIds is nil.
+    public prop SelectedId string? {
+        get -> selectedId;
+        init -> selectedId = value
+    }
+    /// Gets the controlled selected IDs. When non-nil, overrides SelectedId.
+    public prop SelectedIds IReadOnlyList[string]? {
+        get -> selectedIds;
+        init -> selectedIds = value
+    }
+    /// Gets whether multiple items can be selected at once.
+    public prop Multiple bool {
+        get -> multiple;
+        init -> multiple = value
+    }
+    /// Gets the callback invoked with the chosen ID in single-selection mode.
+    public prop OnSelect Callback[string] {
+        get -> onSelect;
+        init -> onSelect = value
+    }
+    /// Gets the callback invoked with the updated selected IDs in display order.
+    public prop OnSelectionChange Callback[IReadOnlyList[string]] {
+        get -> onSelectionChange;
+        init -> onSelectionChange = value
+    }
+    /// Gets the visual presentation variant.
+    public prop Variant ToggleGroupVariant {
+        get -> variant;
+        init -> variant = value
+    }
+    /// Gets the layout and arrow-key navigation direction. Nil uses Horizontal.
+    public prop Orientation AccessibilityOrientation? {
+        get -> orientation;
+        init -> orientation = value
+    }
+    /// Gets whether items grow equally to fill available group space.
+    public prop Stretch bool {
+        get -> stretch;
+        init -> stretch = value
+    }
+    /// Gets the spacing and target-size density for items.
+    public prop Density Density {
+        get -> density;
+        init -> density = value
+    }
+    /// Gets whether all items reject user interaction.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
+    /// Gets the accessible group name. Nil uses "Options".
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets additional style classes merged onto the root container.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets an optional style override applied through BasedOn on the root container.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+    /// Gets an optional style override applied through BasedOn on each item button.
+    public prop ItemStyle Style? {
+        get -> itemStyle;
+        init -> itemStyle = value
+    }
+
+    /// Mounts a stateful toggle group cell for these props.
+    public func Build() Blob -> Cell.Mount[ToggleGroup, ToggleGroupCell](this, Key)
+
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget ToggleGroup) Blob -> widget.Build()
 }
 
-/// A roving group that selects one choice or toggles several choices.
-public open class ToggleGroup : Cell[ToggleGroupInput] {
-    private var input ToggleGroupInput
-    private var rightToLeft bool
+internal class ToggleGroupCell : Cell[ToggleGroup] {
+    private let handles Dictionary[string, ElementHandle] = Dictionary[string, ElementHandle](StringComparer.Ordinal)
     private var focusedId string?
     private var hasFocus bool
-    private let handles Dictionary[string, ElementHandle] = Dictionary[string, ElementHandle](StringComparer.Ordinal)
+    private var rightToLeft bool
 
-    protected override func Build(value ToggleGroupInput) Blob {
-        let theme = Theme.Read()
-        rightToLeft = theme.RightToLeft
-        input = value with{
-            Items = value.Items ?? []ToggleOption{},
-            SelectedIds = value.SelectedIds ?? []string{},
-            Orientation = value.Orientation ?? AccessibilityOrientation.Horizontal,
-        }
-        let items = input.Items!!
-        let selected = input.SelectedIds!!
-        let activeId string? = hasFocus ? focusedId: selected.Length > 0 ? selected[0]: nil
-        var tabStop string?
+    public init() { }
+
+    protected override func Build() Blob {
+        let tokens = WidgetStyles.Read()
+        let props = Props
+        rightToLeft = tokens.RightToLeft
+
+        let items = props.Items ?? []ToggleOption{}
+        let orientation = props.Orientation ?? AccessibilityOrientation.Horizontal
         let seen = HashSet[string](StringComparer.Ordinal)
-        for item in items {
+        var firstEnabled string?
+        var firstSelected string?
+        var focusedEnabled string?
+        for index in 0 ... items.Count {
+            let item = items[index]
             if String.IsNullOrEmpty(item.Id) || !seen.Add(item.Id) {
                 throw ArgumentException("Toggle IDs must be nonempty and unique")
             }
-            if !input.Disabled && !item.Disabled && (tabStop == nil || item.Id == activeId) {
-                tabStop = item.Id
+            if !props.Disabled && !item.Disabled {
+                if firstEnabled == nil {
+                    firstEnabled = item.Id
+                }
+                if firstSelected == nil && isSelected(item.Id) {
+                    firstSelected = item.Id
+                }
+                if hasFocus && item.Id == focusedId {
+                    focusedEnabled = item.Id
+                }
             }
         }
-        let removed = List[string]()
-        for entry in handles {
-            if !seen.Contains(entry.Key) {
-                removed.Add(entry.Key)
+        let tabStop = focusedEnabled ?? firstSelected ?? firstEnabled
+
+        if handles.Count > 0 {
+            var removed List[string]?
+            for entry in handles {
+                if !seen.Contains(entry.Key) {
+                    if removed == nil {
+                        removed = List[string]()
+                    }
+                    removed.Add(entry.Key)
+                }
+            }
+            if let stale = removed {
+                for id in stale {
+                    handles.Remove(id)
+                }
             }
         }
-        for id in removed {
-            handles.Remove(id)
+
+        let segmented = props.Variant == ToggleGroupVariant.Segmented
+        let root = Container{
+            Handle: props.Handle,
+            DefaultStyle: segmented ? tokens.SegmentedGroupDefault(orientation) : tokens.GroupDefault(orientation),
+            Class: WidgetStyles.MergeClass(segmented ? "well" : nil, props.Class),
+            BasedOn: props.Style,
+            Accessibility: Accessibility{
+                Role: AccessibilityRole.Group,
+                Name: props.AccessibilityName ?? "Options",
+                Orientation: orientation,
+            },
         }
-        var root = Container{
-            Gap: input.Variant == ToggleGroupVariant.Segmented ? 0: theme.ControlGap,
-            Padding: input.Variant == ToggleGroupVariant.Segmented ? theme.Spacing: 0,
-            BorderRadius: theme.ControlRadius!!,
-            BackgroundColor: input.Variant == ToggleGroupVariant.Segmented ? theme.SunkenColor: Color.Transparent,
-        }
-        root.Children.Clear()
-        for item in items {
+
+        let variantIndex = int32(props.Variant)
+        let isChips = props.Variant == ToggleGroupVariant.Chips
+        for index in 0 ... items.Count {
+            let item = items[index]
             let id = item.Id
             if !handles.ContainsKey(id) {
                 handles.Add(id, ElementHandle())
             }
-            let active = Selected(id)
-            let enabled = !input.Disabled && !item.Disabled
-            let selectedFill = input.Variant == ToggleGroupVariant.Segmented && !theme.HighContrast ? theme.RaisedColor: theme.SelectedFill(theme.ActiveColor)
-            var button = Button{
-                MinHeight: theme.ControlHeight,
-                Padding: Edges{Left: theme.ControlPadding, Right: theme.ControlPadding},
-                FlexGrow: input.Stretch ? 1: 0,
-                FlexShrink: 1,
-                MinWidth: 0,
-                FlexDirection: FlexDirection.Row,
-                Gap: theme.ControlGap,
-                BorderWidth: input.Variant == ToggleGroupVariant.Segmented ? Math.Max(2.0, theme.BorderWidth):
-                input.Variant == ToggleGroupVariant.Chips || theme.HighContrast ? theme.BorderWidth: 0,
-                BorderColor: input.Variant == ToggleGroupVariant.Segmented
-                ? active ? theme.StrongBorderColor: Color.Transparent
-                : active ? theme.AccentColor: theme.InputBorderColor,
-                BorderRadius: input.Variant == ToggleGroupVariant.Chips ? theme.ControlHeight / 2: theme.ControlRadius!!,
-                BackgroundColor: active ? selectedFill: Color.Transparent,
-                BoxShadow: active && input.Variant == ToggleGroupVariant.Segmented ? theme.ElevationSm: BoxShadow{},
-                Color: active ? theme.SelectedText(theme.TextColor, selectedFill): theme.MutedTextColor,
-                HoverStyle: active ? Style{BackgroundColor: selectedFill}: nil,
-                ActiveStyle: active ? Style{BackgroundColor: selectedFill}: nil,
-                TransitionMs: theme.TransitionMs,
-                TransitionEasing: Easing.EaseOut,
-                TransitionProperties: theme.InteractionTransitions,
-                DisabledStyle: active ? Style{
-                    BackgroundColor: selectedFill,
-                    Color: theme.SelectedText(theme.TextColor, selectedFill),
-                    Opacity: theme.DisabledOpacity,
-                }: Style{BackgroundColor: theme.PanelColor},
+            let active = isSelected(id)
+            let enabled = !props.Disabled && !item.Disabled
+            let button = Button{
+                Key: id,
+                Handle: handles[id],
+                DefaultStyle: tokens.ToggleItemDefault(variantIndex, active),
+                Class: WidgetStyles.MergeClass(isChips ? nil : "ghost", active ? "selected" : nil),
+                BasedOn: tokens.ToggleItemLayout(variantIndex, props.Stretch, props.Density),
+                Disabled: !enabled,
+                TabStop: id == tabStop,
+                Cursor: enabled ? Cursor.Pointer : Cursor.Default,
+                OnClick: enabled ? Callback(() -> selectItem(id)) : Callback.Empty,
+                OnFocus: (e FocusEvent) -> onItemFocus(id),
+                OnBlur: (e FocusEvent) -> onItemBlur(id),
+                OnKeyDown: (e KeyEvent) -> move(id, e),
+                Accessibility: Accessibility{
+                    Role: AccessibilityRole.Button,
+                    Name: item.Label ?? id,
+                    Checked: active ? AccessibilityChecked.True : AccessibilityChecked.False,
+                },
+            }
+            if let itemStyle = props.ItemStyle {
+                button.BasedOn = itemStyle
             }
             if let leading = item.Leading {
-                button.Children.Add(theme.DisabledSlot(leading, theme.TextColor, !enabled && !active))
+                button.Add(leading)
             }
-            button.Children.Add(
+            button.Add(
                 Text{
                     Content: item.Label ?? id,
-                    FontFamily: theme.FontFamily,
-                    FontSize: theme.FontSize,
                     TextWrap: TextWrap.NoWrap,
                     TextTrimming: TextTrimming.Ellipsis,
-                    MinWidth: 0,
-                    FlexShrink: 1,
+                    MinWidth: 0.0,
+                    FlexShrink: 1.0,
                 }
             )
-            if let configure = input.ConfigureItem {
-                let originalAccessibilityChecked = (button.Accessibility?.Checked ?? AccessibilityChecked(0))
-                let originalAccessibilityName = (button.Accessibility?.Name ?? "")
-                let originalAccessibilityRole = (button.Accessibility?.Role ?? AccessibilityRole(0))
-                let originalDisabled = button.Disabled
-                let originalFocusable = button.Focusable
-                let originalHandle = button.Handle
-                let originalKey = button.Key
-                let originalOnBlur = button.OnBlur
-                let originalOnClick = button.OnClick
-                let originalOnFocus = button.OnFocus
-                let originalOnKeyDown = button.OnKeyDown
-                let originalTabStop = button.TabStop
-                configure.Invoke(input, item, button)
-                if (button.Accessibility?.Checked ?? AccessibilityChecked(0)) != originalAccessibilityChecked {
-                    throw InvalidOperationException("ToggleGroup owns Accessibility.Checked; configure ToggleGroupInput instead of changing it in ConfigureItem")
-                }
-                if (button.Accessibility?.Name ?? "") != originalAccessibilityName {
-                    throw InvalidOperationException("ToggleGroup owns Accessibility.Name; set ToggleGroupInput.AccessibilityName instead of changing it in ConfigureItem")
-                }
-                if (button.Accessibility?.Role ?? AccessibilityRole(0)) != originalAccessibilityRole {
-                    throw InvalidOperationException("ToggleGroup owns Accessibility.Role; configure ToggleGroupInput instead of changing it in ConfigureItem")
-                }
-                if button.Disabled != originalDisabled {
-                    throw InvalidOperationException("ToggleGroup owns Disabled; set ToggleGroupInput.Disabled instead of changing it in ConfigureItem")
-                }
-                if button.Focusable != originalFocusable {
-                    throw InvalidOperationException("ToggleGroup owns Focusable; configure ToggleGroupInput instead of changing it in ConfigureItem")
-                }
-                if button.Handle != originalHandle {
-                    throw InvalidOperationException("ToggleGroup owns Handle; configure ToggleGroupInput instead of changing it in ConfigureItem")
-                }
-                if button.Key != originalKey {
-                    throw InvalidOperationException("ToggleGroup owns Key; configure ToggleGroupInput instead of changing it in ConfigureItem")
-                }
-                if button.OnBlur != originalOnBlur {
-                    throw InvalidOperationException("ToggleGroup owns OnBlur; configure ToggleGroupInput instead of changing it in ConfigureItem")
-                }
-                if button.OnClick != originalOnClick {
-                    throw InvalidOperationException("ToggleGroup owns OnClick; configure ToggleGroupInput instead of changing it in ConfigureItem")
-                }
-                if button.OnFocus != originalOnFocus {
-                    throw InvalidOperationException("ToggleGroup owns OnFocus; configure ToggleGroupInput instead of changing it in ConfigureItem")
-                }
-                if button.OnKeyDown != originalOnKeyDown {
-                    throw InvalidOperationException("ToggleGroup owns OnKeyDown; configure ToggleGroupInput instead of changing it in ConfigureItem")
-                }
-                if button.TabStop != originalTabStop {
-                    throw InvalidOperationException("ToggleGroup owns TabStop; configure ToggleGroupInput instead of changing it in ConfigureItem")
-                }
-            }
-            theme.ApplyInteraction(button, InteractionFamily.Toggle, active)
-            button.Key = id
-            button.Handle = handles[id]
-            button.Disabled = !enabled
-            button.Focusable = enabled
-            button.TabStop = id == tabStop
-            button.OnClick = () -> Select(id)
-            button.OnFocus = (e FocusEvent) -> {
-                focusedId = id
-                hasFocus = true
-                Rebuild()
-            }
-            button.OnBlur = (e FocusEvent) -> {
-                hasFocus = false
-                Rebuild()
-            }
-            button.OnKeyDown = (e KeyEvent) -> Move(id, e)
-            let buttonAccessibility = if let configured = button.Accessibility { Accessibility{...configured} } else { Accessibility{} }
-            buttonAccessibility.Role = AccessibilityRole.Button
-            buttonAccessibility.Name = item.Label ?? id
-            buttonAccessibility.Checked = active ? AccessibilityChecked.True: AccessibilityChecked.False
-            button.Accessibility = buttonAccessibility
-            WidgetKeyBindings.BindActivation(button)
-            root.Children.Add(button)
+            root.Add(button)
         }
-        if let configure = input.ConfigureRoot {
-            let originalAccessibilityName = (root.Accessibility?.Name ?? "")
-            let originalAccessibilityOrientation = (root.Accessibility?.Orientation ?? AccessibilityOrientation(0))
-            let originalAccessibilityRole = (root.Accessibility?.Role ?? AccessibilityRole(0))
-            configure.Invoke(input, root)
-            if (root.Accessibility?.Name ?? "") != originalAccessibilityName {
-                throw InvalidOperationException("ToggleGroup owns Accessibility.Name; set ToggleGroupInput.AccessibilityName instead of changing it in ConfigureRoot")
-            }
-            if (root.Accessibility?.Orientation ?? AccessibilityOrientation(0)) != originalAccessibilityOrientation {
-                throw InvalidOperationException("ToggleGroup owns Accessibility.Orientation; set ToggleGroupInput.Orientation instead of changing it in ConfigureRoot")
-            }
-            if (root.Accessibility?.Role ?? AccessibilityRole(0)) != originalAccessibilityRole {
-                throw InvalidOperationException("ToggleGroup owns Accessibility.Role; configure ToggleGroupInput instead of changing it in ConfigureRoot")
-            }
-        }
-        root.Direction = theme.Direction
-        root.FlexDirection = input.Orientation == AccessibilityOrientation.Vertical ? FlexDirection.Column: FlexDirection.Row
-        let rootAccessibility = if let configured = root.Accessibility { Accessibility{...configured} } else { Accessibility{} }
-        rootAccessibility.Role = AccessibilityRole.Group
-        rootAccessibility.Name = input.AccessibilityName ?? theme.Text("Options")
-        rootAccessibility.Orientation = input.Orientation!!
-        root.Accessibility = rootAccessibility
+
         return root
     }
 
-    private func Enabled(id string) bool {
-        for item in input.Items!! {
+    private func isEnabled(id string) bool {
+        if Props.Disabled {
+            return false
+        }
+        guard let items = Props.Items else {
+            return false
+        }
+        for index in 0 ... items.Count {
+            let item = items[index]
             if item.Id == id {
-                return !input.Disabled && !item.Disabled
+                return !item.Disabled
             }
         }
         return false
     }
 
-    private func Selected(id string) bool {
-        for selected in input.SelectedIds!! {
-            if selected == id {
-                return true
+    private func isSelected(id string) bool {
+        if let selectedIds = Props.SelectedIds {
+            for index in 0 ... selectedIds.Count {
+                if selectedIds[index] == id {
+                    return true
+                }
             }
+            return false
+        }
+        if let selectedId = Props.SelectedId {
+            return selectedId == id
         }
         return false
     }
 
-    private func Select(id string) {
-        if !Enabled(id) {
+    private func selectItem(id string) {
+        if !isEnabled(id) {
             return
         }
-        if !input.Multiple {
-            if let callback = input.OnSelectionChange {
-                InvokeInputCallback(callback, []string{id})
+        if !Props.Multiple {
+            Props.OnSelect.Invoke(id)
+            if !Props.OnSelectionChange.IsEmpty {
+                Props.OnSelectionChange.Invoke([]string{id})
             }
             return
         }
         let result = List[string]()
-        for item in input.Items!! {
-            if item.Id == id ? !Selected(id): Selected(item.Id) {
-                result.Add(item.Id)
+        if let items = Props.Items {
+            for index in 0 ... items.Count {
+                let itemId = items[index].Id
+                if itemId == id ? !isSelected(id) : isSelected(itemId) {
+                    result.Add(itemId)
+                }
             }
         }
-        if let callback = input.OnSelectionChange {
-            InvokeInputCallback(callback, result.ToArray())
-        }
+        Props.OnSelectionChange.Invoke(result.ToArray())
     }
 
-    private func Move(id string, e KeyEvent) {
-        if !Enabled(id) {
-            return
+    private func move(id string, e KeyEvent) bool {
+        if !isEnabled(id) {
+            return false
         }
-        let items = input.Items!!
+        guard let items = Props.Items else {
+            return false
+        }
         var current = -1
-        for i in 0 ... items.Length {
-            if items[i].Id == id {
-                current = i
+        for index in 0 ... items.Count {
+            if items[index].Id == id {
+                current = index
                 break
             }
         }
+        if current < 0 {
+            return false
+        }
+        let orientation = Props.Orientation ?? AccessibilityOrientation.Horizontal
         let next = RovingFocus.Next[ToggleOption](
             items,
             current,
             e.Key,
-            input.Orientation!!,
+            orientation,
             true,
             (item ToggleOption) -> item.Disabled,
             rightToLeft
         )
         if next < 0 {
-            return
+            return false
         }
         e.PreventDefault()
         e.StopPropagation()
-        let handle = handles[items[next].Id]
-        handle.Focus()
-        if !input.Multiple {
-            Select(items[next].Id)
+        let nextId = items[next].Id
+        if handles.TryGetValue(nextId, out var handle) {
+            handle.Focus()
         }
+        if !Props.Multiple {
+            selectItem(nextId)
+        }
+        return true
+    }
+
+    private func onItemFocus(id string) {
+        if hasFocus && focusedId == id {
+            SkipRebuild()
+            return
+        }
+        focusedId = id
+        hasFocus = true
+    }
+
+    private func onItemBlur(id string) {
+        if !hasFocus || focusedId != id {
+            SkipRebuild()
+            return
+        }
+        hasFocus = false
     }
 }

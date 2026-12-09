@@ -1,233 +1,485 @@
-package Goo.Widgets.Layout
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
-import Goo.Widgets.Actions
-import Goo.Widgets.Feedback
-import Goo.Widgets.Navigation
 import System
 import System.Collections.Generic
 
-/// A status item. Higher priority remains visible longer.
+/// Describes one status bar entry anchored to the start or end region.
 public data struct StatusBarItem {
-    /// Stable, nonempty identity. Keep it unique within the collection.
-    var Id string
-    /// Leading visual indicator. Nil leaves this slot empty.
-    var Icon Blob?
-    /// Visible status text. Nil omits the text.
-    var Text string?
-    /// Runs when the enabled status item is activated. Nil renders no primary action.
-    var OnClick Action?
-    /// Hover hint. Nil supplies no tooltip.
-    var Tooltip string?
-    /// Shows ongoing work without changing the host-owned action.
-    var Busy bool
-    /// Relative item importance used when space is limited. Larger values have higher priority.
-    var Priority int32
-    /// Rejects user interaction and applies disabled presentation. False permits interaction.
-    var Disabled bool
-    /// Actions for this status item. Nil supplies no menu.
-    var MenuItems[]?MenuItem
-    /// Receives the selected menu item ID after activation. Nil ignores the request.
-    var OnMenuClick Action[string]?
+    private var id string = ""
+    private var icon Blob?
+    private var text string?
+    private var tooltip string?
+    private var busy bool
+    private var priority int32
+    private var disabled bool
+    private var onClick Callback
+    private var menuItems IReadOnlyList[MenuItem]?
+    private var onMenuSelect Callback[string]
+
+    /// Initializes an empty status bar item.
+    public init() { }
+
+    /// Initializes a status bar item with an identifier, text, optional click callback, and overflow priority.
+    public init(id string, text string, onClick Callback = default(Callback), priority int32 = 0) {
+        this.id = id
+        this.text = text
+        this.onClick = onClick
+        this.priority = priority
+    }
+
+    /// Gets or initializes the nonempty item identifier, unique across Start and End regions.
+    public prop Id string {
+        get -> id;
+        init -> id = value
+    }
+    /// Gets or initializes optional leading icon content.
+    public prop Icon Blob? {
+        get -> icon;
+        init -> icon = value
+    }
+    /// Gets or initializes visible status text.
+    public prop Text string? {
+        get -> text;
+        init -> text = value
+    }
+    /// Gets or initializes optional hover tooltip text for this item.
+    public prop Tooltip string? {
+        get -> tooltip;
+        init -> tooltip = value
+    }
+    /// Gets or initializes whether a compact spinner is shown before the icon and text.
+    public prop Busy bool {
+        get -> busy;
+        init -> busy = value
+    }
+    /// Gets or initializes relative visibility priority when space is limited. Higher values remain visible longer.
+    public prop Priority int32 {
+        get -> priority;
+        init -> priority = value
+    }
+    /// Gets or initializes whether interactive actions on this item reject input.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
+    /// Gets or initializes the callback invoked when a clickable status item is activated.
+    public prop OnClick Callback {
+        get -> onClick;
+        init -> onClick = value
+    }
+    /// Gets or initializes menu items shown when this item opens a popup menu.
+    public prop MenuItems IReadOnlyList[MenuItem]? {
+        get -> menuItems;
+        init -> menuItems = value
+    }
+    /// Gets or initializes the callback invoked with the activated menu item identifier.
+    public prop OnMenuSelect Callback[string] {
+        get -> onMenuSelect;
+        init -> onMenuSelect = value
+    }
 }
 
-/// Items anchored to the two ends of a status bar.
-public data struct StatusBarInput {
-    /// Status items placed at the leading edge. Nil supplies no leading items.
-    var Start[]?StatusBarItem
-    /// Caller-owned window for status menus. Nil uses the mounted window.
-    var Window Window?
-    /// Status items placed at the trailing edge. Nil supplies no trailing items.
-    var End[]?StatusBarItem
+/// A horizontal status bar with start and end regions that hides lowest-priority items when width overflows.
+public data struct StatusBar {
+    private var key string?
+    private var handle ElementHandle?
+    private var start IReadOnlyList[StatusBarItem]?
+    private var end IReadOnlyList[StatusBarItem]?
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
+    private var itemStyle Style?
+
+    /// Initializes an empty status bar.
+    public init() { }
+
+    /// Initializes a status bar with start items and optional end items.
+    public init(start IReadOnlyList[StatusBarItem]?, end IReadOnlyList[StatusBarItem]? = nil) {
+        this.start = start
+        this.end = end
+    }
+
+    /// Gets or initializes the reconciliation key.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets or initializes the mounted element handle for the root bar.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets or initializes items placed at the leading edge of the status bar.
+    public prop Start IReadOnlyList[StatusBarItem]? {
+        get -> start;
+        init -> start = value
+    }
+    /// Gets or initializes items placed at the trailing edge of the status bar.
+    public prop End IReadOnlyList[StatusBarItem]? {
+        get -> end;
+        init -> end = value
+    }
+    /// Gets or initializes the accessible name override for the status bar.
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets or initializes additional theme class names for the root bar.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets or initializes the style override applied to the root bar.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+    /// Gets or initializes the style override applied to status items.
+    public prop ItemStyle Style? {
+        get -> itemStyle;
+        init -> itemStyle = value
+    }
+
+    /// Mounts a stateful status bar cell for these props.
+    public func Build() Blob -> Cell.Mount[StatusBar, StatusBarCell](this, Key)
+
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget StatusBar) Blob -> widget.Build()
 }
 
-/// Hides low-priority items when the measured contents do not fit.
-public open class StatusBar : Cell[StatusBarInput], IDisposable {
-    private let handle ElementHandle = ElementHandle()
-    private let handles Dictionary[string, ElementHandle] = Dictionary[string, ElementHandle]()
-    private let widths Dictionary[string, float64] = Dictionary[string, float64]()
-    private let previous Dictionary[string, StatusBarItem] = Dictionary[string, StatusBarItem]()
-    private var width float64
-    private var openId string?
+internal class StatusBarCell : Cell[StatusBar], IDisposable {
+    private let internalHandle ElementHandle = ElementHandle()
+    private var subscribedRoot ElementHandle?
+    private let itemHandles Dictionary[string, ElementHandle] = Dictionary[string, ElementHandle](
+        StringComparer.Ordinal
+    )
+    private let itemHandlers Dictionary[string, Action[ElementMetrics]] = Dictionary[string, Action[ElementMetrics]](
+        StringComparer.Ordinal
+    )
+    private let widths Dictionary[string, float64] = Dictionary[string, float64](StringComparer.Ordinal)
+    private let previous Dictionary[string, StatusBarItem] = Dictionary[string, StatusBarItem](StringComparer.Ordinal)
+    private var rootWidth float64
+    private var openMenuId string?
     private var disposed bool
 
-    /// Subscribes to root geometry to fit status items. Dispose the bar to release the subscription.
-    public init() {
-        handle.MetricsChanged += Metrics
+    public init() { }
+
+    protected override func Unmounting() {
+        Dispose()
     }
 
-    /// Releases the bar geometry subscription.
     public func Dispose() {
+        if disposed {
+            return
+        }
         disposed = true
-        handle.MetricsChanged -= Metrics
+        if let root = subscribedRoot {
+            root.MetricsChanged -= onRootMetrics
+            subscribedRoot = nil
+        }
+        for entry in itemHandlers {
+            if itemHandles.TryGetValue(entry.Key, out var h) {
+                h.MetricsChanged -= entry.Value
+            }
+        }
+        itemHandlers.Clear()
+        itemHandles.Clear()
     }
 
-    protected override func Build(input StatusBarInput) Blob {
-        let theme = Theme.Read()
-        let startItems = input.Start ?? []StatusBarItem{}
-        let items = List[StatusBarItem](startItems)
-        items.AddRange(input.End ?? []StatusBarItem{})
+    protected override func Build() Blob {
+        let tokens = WidgetStyles.Read()
+        let props = Props
+        let effectiveHandle = props.Handle ?? internalHandle
+        bindRootHandle(effectiveHandle)
+
+        let startItems IReadOnlyList[StatusBarItem] = props.Start ?? []StatusBarItem{}
+        let endItems IReadOnlyList[StatusBarItem] = props.End ?? []StatusBarItem{}
+        let allItems = List[StatusBarItem](startItems.Count + endItems.Count)
+        for index in 0 ... startItems.Count {
+            allItems.Add(startItems[index])
+        }
+        for index in 0 ... endItems.Count {
+            allItems.Add(endItems[index])
+        }
+
         let ids = HashSet[string](StringComparer.Ordinal)
-        for item in items {
+        for index in 0 ... allItems.Count {
+            let item = allItems[index]
             if String.IsNullOrEmpty(item.Id) || !ids.Add(item.Id) {
-                throw ArgumentException("Status items require unique, nonempty IDs.")
+                throw ArgumentException("StatusBar item IDs must be nonempty and unique.")
             }
-            if previous.TryGetValue(item.Id, out let old) &&
-                (
-                old.Text != item.Text ||
-                    old.Busy != item.Busy ||
-                    old.Icon != item.Icon ||
-                    (old.MenuItems == nil) != (item.MenuItems == nil)
-            ) {
-                widths.Remove(item.Id)
+            let hasMenu = (item.MenuItems?.Count ?? 0) > 0
+            if previous.TryGetValue(item.Id, out var old) {
+                let oldHasMenu = (old.MenuItems?.Count ?? 0) > 0
+                if old.Text != item.Text
+                || old.Busy != item.Busy
+                || !Object.ReferenceEquals(old.Icon, item.Icon)
+                || oldHasMenu != hasMenu {
+                    widths.Remove(item.Id)
+                }
             }
             previous[item.Id] = item
         }
-        let removed = List[string]()
-        for id in handles.Keys {
-            if !ids.Contains(id) {
-                removed.Add(id)
-            }
+
+        pruneRemovedItems(ids)
+
+        let hidden = computeHiddenItems(allItems, startItems.Count, tokens)
+        if let openId = openMenuId && (!ids.Contains(openId) || hidden.Contains(openId)) {
+            openMenuId = nil
         }
-        for id in removed {
-            handles.Remove(id)
-            widths.Remove(id)
-            previous.Remove(id)
-        }
-        let hidden = HashSet[string](StringComparer.Ordinal)
-        var total float64
-        for item in items {
-            if widths.TryGetValue(item.Id, out let measured) {
-                total += measured
-            }
-        }
-        if width > 0 {
-            let priority = List[StatusBarItem](items)
-            priority.Sort((a, b) -> a.Priority.CompareTo(b.Priority))
-            for item in priority {
-                if total <= width - 2 * theme.BorderWidth {
-                    break
-                }
-                if widths.TryGetValue(item.Id, out let measured) {
-                    total -= measured
-                    hidden.Add(item.Id)
-                }
-            }
-        }
-        if openId != nil && hidden.Contains(openId!!) {
-            openId = nil
-        }
-        let start = Container{FlexDirection: FlexDirection.Row, FlexShrink: 0, AlignItems: AlignItems.Center}
-        let end = Container{FlexDirection: FlexDirection.Row, FlexShrink: 0, AlignItems: AlignItems.Center}
-        for index in 0 ... items.Count {
-            let item = items[index]
+
+        let startRow = Row{Key: "start", AlignItems: AlignItems.Center, Gap: tokens.Spacing, FlexShrink: 0.0}
+        let endRow = Row{Key: "end", AlignItems: AlignItems.Center, Gap: tokens.Spacing, FlexShrink: 0.0}
+
+        for index in 0 ... allItems.Count {
+            let item = allItems[index]
             if hidden.Contains(item.Id) {
                 continue
             }
-            let target = index < startItems.Length ? start: end
-            target.Children.Add(BuildItem(item, input.Window))
+            let built = buildItem(item, tokens)
+            if index < startItems.Count {
+                startRow.Add(built)
+            } else {
+                endRow.Add(built)
+            }
         }
-        return Container{
-            Handle: handle,
-            Width: Percent(100),
-            MinWidth: 0,
-            Height: theme.ControlHeight,
-            FlexDirection: FlexDirection.Row,
-            AlignItems: AlignItems.Center,
-            Overflow: Overflow.Hidden,
-            BackgroundColor: theme.PanelColor,
-            BorderWidth: theme.BorderWidth,
-            BorderColor: theme.BorderColor,
-            BorderRadius: theme.ControlRadius!!,
-            Color: theme.TextColor,
-            Accessibility: Accessibility{Role: AccessibilityRole.Group, Name: theme.Text("Status bar")},
-            start,
-            Container{FlexGrow: 1, MinWidth: 0},
-            end
+
+        return Row{
+            Handle: effectiveHandle,
+            DefaultStyle: tokens.StatusBarDefault,
+            Class: WidgetStyles.MergeClass("panel", props.Class),
+            BasedOn: props.Style,
+            Accessibility: Accessibility{
+                Role: AccessibilityRole.Status,
+                Name: props.AccessibilityName ?? "Status bar",
+            },
+            startRow,
+            Container{Key: "spacer", FlexGrow: 1.0, MinWidth: 0.0},
+            endRow,
         }
     }
 
-    private func BuildItem(item StatusBarItem, window Window?) Blob {
-        let theme = Theme.Read()
-        let leading = Container{FlexDirection: FlexDirection.Row, AlignItems: AlignItems.Center, Gap: theme.Spacing}
-        if item.Busy {
-            leading.Children.Add(
-                Cell.Mount[SpinnerInput, Spinner]("busy", SpinnerInput{Size: theme.CaptionFontSize, Label: item.Text})
-            )
+    private func bindRootHandle(handle ElementHandle) {
+        if disposed || Object.ReferenceEquals(subscribedRoot, handle) {
+            return
         }
-        if let icon = item.Icon {
-            leading.Children.Add(icon)
+        if let prev = subscribedRoot {
+            prev.MetricsChanged -= onRootMetrics
         }
-        var content Blob
-        if item.MenuItems != nil || item.OnClick != nil {
-            let button = ActionButton{
+        subscribedRoot = handle
+        handle.MetricsChanged += onRootMetrics
+    }
+
+    private func pruneRemovedItems(ids HashSet[string]) {
+        var removed List[string]?
+        for entry in itemHandles {
+            if !ids.Contains(entry.Key) {
+                if removed == nil {
+                    removed = List[string]()
+                }
+                removed.Add(entry.Key)
+            }
+        }
+        if let stale = removed {
+            for id in stale {
+                if itemHandles.TryGetValue(id, out var h) && itemHandlers.TryGetValue(id, out var handler) {
+                    h.MetricsChanged -= handler
+                }
+                itemHandles.Remove(id)
+                itemHandlers.Remove(id)
+                widths.Remove(id)
+                previous.Remove(id)
+            }
+        }
+    }
+
+    private func computeHiddenItems(allItems List[StatusBarItem], startCount int32, tokens WidgetTokens) HashSet[
+        string
+    ] {
+        let hidden = HashSet[string](StringComparer.Ordinal)
+        if rootWidth <= 0.0 || allItems.Count == 0 {
+            return hidden
+        }
+
+        var total = 0.0
+        var measuredStart = 0
+        var measuredEnd = 0
+        for index in 0 ... allItems.Count {
+            if widths.TryGetValue(allItems[index].Id, out var measured) {
+                total += measured
+                if index < startCount {
+                    measuredStart++
+                } else {
+                    measuredEnd++
+                }
+            }
+        }
+        if measuredStart > 1 {
+            total += float64(measuredStart - 1) * tokens.Spacing
+        }
+        if measuredEnd > 1 {
+            total += float64(measuredEnd - 1) * tokens.Spacing
+        }
+        if measuredStart > 0 && measuredEnd > 0 {
+            total += tokens.ControlGap * 2.0
+        }
+
+        let available = rootWidth - tokens.ControlGap * 2.0
+        if total <= available {
+            return hidden
+        }
+
+        let order = List[int32](allItems.Count)
+        for index in 0 ... allItems.Count {
+            order.Add(index)
+        }
+        order.Sort(
+            (a int32, b int32) -> {
+                let cmp = allItems[a].Priority.CompareTo(allItems[b].Priority)
+                return cmp != 0 ? cmp : a.CompareTo(b)
+            }
+        )
+
+        for pos in 0 ... order.Count {
+            if total <= available {
+                break
+            }
+            let idx = order[pos]
+            let item = allItems[idx]
+            if widths.TryGetValue(item.Id, out var measured) {
+                total -= measured
+                if idx < startCount {
+                    if measuredStart > 1 {
+                        total -= tokens.Spacing
+                    }
+                    measuredStart--
+                } else {
+                    if measuredEnd > 1 {
+                        total -= tokens.Spacing
+                    }
+                    measuredEnd--
+                }
+                hidden.Add(item.Id)
+            }
+        }
+
+        return hidden
+    }
+
+    private func buildItem(item StatusBarItem, tokens WidgetTokens) Blob {
+        let itemId = item.Id
+        var built Blob
+        if let menuItems = item.MenuItems && menuItems.Count > 0 {
+            var leading Blob?
+            if item.Busy {
+                if let icon = item.Icon {
+                    leading = Row{
+                        Gap: tokens.Spacing,
+                        AlignItems: AlignItems.Center,
+                        Spinner{Key: "busy", Size: 12.0, Label: item.Text}.Build(),
+                        icon,
+                    }
+                } else {
+                    leading = Spinner{Key: "busy", Size: 12.0, Label: item.Text}.Build()
+                }
+            } else {
+                leading = item.Icon
+            }
+            built = MenuButton{
+                Key: "menu:" + itemId,
                 Content: item.Text,
                 Leading: leading,
+                Trailing: ControlGlyphs.Icon(ControlGlyphs.ChevronDown, 12.0),
+                Variant: ButtonVariant.Ghost,
+                Density: Density.Compact,
                 Disabled: item.Disabled,
-                AccessibilityName: item.Text,
-                OnClick: () -> InvokeInputCallback(item.OnClick),
-                MinWidth: 0,
-                PaddingHorizontal: theme.ControlPadding,
-                BorderWidth: 0,
-                BorderRadius: 0,
-                BackgroundColor: Color.Transparent,
-                DisabledBackgroundColor: Color.Transparent,
-                FontSize: theme.CaptionFontSize
+                Placement: PortalPlacement.TopStart,
+                Items: menuItems,
+                Open: openMenuId == itemId,
+                OnOpenChange: Callback[bool]((next bool) -> onMenuOpenChange(itemId, next)),
+                OnSelect: item.OnMenuSelect,
+                AccessibilityName: item.Text ?? itemId,
+                Style: Props.ItemStyle ?? tokens.StatusBarItemDefault,
+            }.Build()
+        } else if !item.OnClick.IsEmpty {
+            let button = Button{
+                Key: "btn:" + itemId,
+                DefaultStyle: tokens.StatusBarItemDefault,
+                Class: "ghost",
+                BasedOn: tokens.StatusBarItemLayout,
+                Disabled: item.Disabled,
+                Cursor: item.Disabled ? Cursor.Default : Cursor.Pointer,
+                OnClick: item.Disabled ? Callback.Empty : item.OnClick,
+                Accessibility: Accessibility{
+                    Role: AccessibilityRole.Button,
+                    Name: item.Text ?? itemId,
+                    Busy: item.Busy,
+                },
             }
-            if item.MenuItems != nil {
-                let id = item.Id
-                content = Cell.Mount[MenuButtonInput, MenuButton](
-                    id,
-                    MenuButtonInput{
-                        Button: button,
-                        Items: forwardMenuCallbacks(item.MenuItems, callback -> InvokeInputCallback(callback)),
-                        Open: openId == id,
-                        OnOpenChange: isOpen -> {
-                            openId = isOpen ? id: nil
-                            Rebuild()
-                        },
-                        OnClick: id -> InvokeInputCallback(item.OnMenuClick, id)
-                    }
-                )
-            } else {
-                content = button.Build()
+            if let itemStyle = Props.ItemStyle {
+                button.BasedOn = itemStyle
             }
+            addItemContent(button.Children, item)
+            built = button
         } else {
-            leading.Children.Add(Text{Content: item.Text ?? "", FontSize: theme.CaptionFontSize})
-            content = Container{
-                Padding: Edges{Left: theme.ControlPadding, Right: theme.ControlPadding},
-                leading,
-                Accessibility: Accessibility{Role: AccessibilityRole.Text, Name: item.Text ?? "", Busy: item.Busy}
+            let row = Row{
+                Key: "static:" + itemId,
+                DefaultStyle: tokens.StatusBarItemDefault,
+                BasedOn: Props.ItemStyle,
+                Accessibility: Accessibility{Role: AccessibilityRole.Text, Name: item.Text ?? itemId, Busy: item.Busy,},
             }
+            addItemContent(row.Children, item)
+            built = row
         }
-        if item.Tooltip != nil && window != nil {
-            content = Cell.Mount[TooltipInput, Tooltip](
-                "tooltip:" + item.Id,
-                TooltipInput{Window: window, Target: content, Text: item.Tooltip}
-            )
+
+        if let tip = item.Tooltip && !String.IsNullOrWhiteSpace(tip) {
+            built = Tooltip{Key: "tip:" + itemId, Text: tip, Target: built}.Build()
         }
-        if !handles.TryGetValue(item.Id, out var itemHandle) {
-            let id = item.Id
+
+        if !itemHandles.TryGetValue(itemId, out var itemHandle) {
             itemHandle = ElementHandle()
-            itemHandle.MetricsChanged += metrics -> {
+            let handler Action[ElementMetrics] = (metrics ElementMetrics) -> {
                 if disposed || !metrics.IsMounted {
                     return
                 }
                 let measured = metrics.BorderBox.Width
-                if !widths.TryGetValue(id, out let previous) || Math.Abs(measured - previous) > 0.5 {
-                    widths[id] = measured
+                if !widths.TryGetValue(itemId, out var prev) || Math.Abs(measured - prev) > 0.5 {
+                    widths[itemId] = measured
                     Rebuild()
                 }
             }
-            handles[item.Id] = itemHandle
+            itemHandle.MetricsChanged += handler
+            itemHandles[itemId] = itemHandle
+            itemHandlers[itemId] = handler
         }
-        return Container{Key: item.Id, Handle: itemHandle, FlexShrink: 0, content}
+
+        return Container{Key: itemId, Handle: itemHandle, FlexShrink: 0.0, AlignItems: AlignItems.Center, built}
     }
 
-    private func Metrics(metrics ElementMetrics) {
-        if !disposed && metrics.IsMounted && Math.Abs(metrics.BorderBox.Width - width) > 0.5 {
-            width = metrics.BorderBox.Width
+    private func addItemContent(target IList[Blob], item StatusBarItem) {
+        if item.Busy {
+            target.Add(Spinner{Key: "busy", Size: 12.0, Label: item.Text}.Build())
+        }
+        if let icon = item.Icon {
+            target.Add(icon)
+        }
+        if let text = item.Text && !String.IsNullOrEmpty(text) {
+            target.Add(Text{Content: text, TextWrap: TextWrap.NoWrap})
+        }
+    }
+
+    private func onMenuOpenChange(id string, next bool) {
+        let updated string? = next ? id : (openMenuId == id ? nil : openMenuId)
+        if openMenuId != updated {
+            openMenuId = updated
+            Rebuild()
+        }
+    }
+
+    private func onRootMetrics(metrics ElementMetrics) {
+        if !disposed && metrics.IsMounted && Math.Abs(metrics.BorderBox.Width - rootWidth) > 0.5 {
+            rootWidth = metrics.BorderBox.Width
             Rebuild()
         }
     }

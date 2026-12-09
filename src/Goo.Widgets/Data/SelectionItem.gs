@@ -1,15 +1,49 @@
-package Goo.Widgets.Data
+package Goo.Widgets
 
-import System
+import Goo
 
-/// One item in a searchable selection list. Id must be unique within the list.
+/// Represents one selectable item in a searchable or virtualized list.
 public data struct SelectionItem {
-    /// Stable application identifier. Nil resolves to an empty identifier.
-    var Id string?
-    /// Primary display text.
-    var Label string?
-    /// Optional secondary text, also included in search.
-    var Detail string?
-    /// Prevents selection while keeping the item visible.
-    var Disabled bool
+    private var id string = ""
+    private var label string?
+    private var detail string?
+    private var leading Blob?
+    private var disabled bool
+
+    /// Initializes an empty selection item.
+    public init() { }
+
+    /// Initializes a selection item with an identifier, optional label, detail text, and disabled state.
+    public init(id string, label string? = nil, detail string? = nil, disabled bool = false) {
+        this.id = id ?? ""
+        this.label = label
+        this.detail = detail
+        this.disabled = disabled
+    }
+
+    /// Gets or initializes the stable item identifier.
+    public prop Id string {
+        get -> id;
+        init -> id = value ?? ""
+    }
+    /// Gets or initializes the primary display text.
+    public prop Label string? {
+        get -> label;
+        init -> label = value
+    }
+    /// Gets or initializes optional secondary text included in search filtering.
+    public prop Detail string? {
+        get -> detail;
+        init -> detail = value
+    }
+    /// Gets or initializes optional leading content rendered before the label.
+    public prop Leading Blob? {
+        get -> leading;
+        init -> leading = value
+    }
+    /// Gets or initializes whether this item rejects selection while staying visible.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
 }

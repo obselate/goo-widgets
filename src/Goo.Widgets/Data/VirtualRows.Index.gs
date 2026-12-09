@@ -1,4 +1,4 @@
-package Goo.Widgets.Data
+package Goo.Widgets
 
 import Goo
 import System
@@ -19,11 +19,11 @@ internal class VirtualRowIndex {
     internal init(extents[]float64) {
         capacity = extents.Length
         var same = true
-        let first = extents.Length == 0 ? 0.0: extents[0]
+        let first = extents.Length == 0 ? 0.0 : extents[0]
         for extent in extents {
             same = same && extent == first
         }
-        uniform = same ? first: 0.0
+        uniform = same ? first : 0.0
         if !same {
             sums = [capacity + 1]float64
             for i in 1 ... sums.Length {
@@ -50,7 +50,7 @@ internal class VirtualRowIndex {
             result += if sums.Length > 0 {
                 sums[index]
             } else {
-                deltas.TryGetValue(index, out var delta) ? delta: 0.0
+                deltas.TryGetValue(index, out var delta) ? delta : 0.0
             }
             index -= index & -index
         }
@@ -64,7 +64,7 @@ internal class VirtualRowIndex {
         if sums.Length == 0 {
             var next = slot + 1
             while next <= capacity {
-                let previous = deltas.TryGetValue(next, out var value) ? value: 0.0
+                let previous = deltas.TryGetValue(next, out var value) ? value : 0.0
                 deltas[next] = previous + delta
                 if next > capacity - (next & -next) {
                     break
@@ -87,7 +87,7 @@ internal class VirtualRowIndex {
         if sums.Length == 0 && deltas.Count == 0 {
             return uniform > 0.0 ? int32(
                 Math.Min(float64(Capacity), Math.Floor(Math.Max(0.0, offset) / uniform))
-            ): Capacity
+            ) : Capacity
         }
         var index = 0
         var bit = 1
@@ -101,7 +101,7 @@ internal class VirtualRowIndex {
                 let delta = if sums.Length > 0 {
                     sums[next]
                 } else {
-                    deltas.TryGetValue(next, out var value) ? value: 0.0
+                    deltas.TryGetValue(next, out var value) ? value : 0.0
                 }
                 let extent = delta + float64(next & -next) * uniform
                 if extent <= remaining {
@@ -170,13 +170,13 @@ internal class VirtualRowMetadata[T] {
     }
 
     internal func Height(position int32) float32 -> get != nil ?
-        (measured.TryGetValue(position, out var height) ? height: Estimate): rows[head + position].Height
+    (measured.TryGetValue(position, out var height) ? height : Estimate) : rows[head + position].Height
 
     internal func Row(position int32) VirtualRow[T] {
         if let itemAt = get {
             let item = itemAt(position)
             let known = measured.TryGetValue(position, out var height)
-            return VirtualRow[T]{Item: item, Key: key!!(item), Height: known ? height: Estimate, Measured: known}
+            return VirtualRow[T]{Item: item, Key: key!!(item), Height: known ? height : Estimate, Measured: known}
         }
         return rows[head + position]
     }
@@ -221,7 +221,7 @@ internal class VirtualRowMetadata[T] {
 
     internal func Measure(position int32, height float32) {
         if get != nil {
-            let previous = measured.TryGetValue(position, out var known) ? known: Estimate
+            let previous = measured.TryGetValue(position, out var known) ? known : Estimate
             index.Add(position, float64(height) - float64(previous))
             if height == Estimate {
                 measured.Remove(position)

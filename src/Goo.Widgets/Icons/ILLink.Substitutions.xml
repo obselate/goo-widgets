@@ -1,5 +1,0 @@
-<linker>
-  <assembly fullname="Goo.Widgets" feature="Goo.Widgets.MaterialSymbols.Subset" featurevalue="true">
-    <resource name="Goo.Widgets.MaterialSymbols.bundle" action="remove" />
-  </assembly>
-</linker>

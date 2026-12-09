@@ -1,141 +1,207 @@
-package Goo.Widgets.Layout
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
 import System
+import System.Collections.Generic
 
-/// Selects the paint for one card composition.
+/// Selects the surface styling for a card.
 public enum CardVariant {
-    /// Uses a rounded panel-colored surface.
+    /// Uses a rounded panel surface.
     Card;
     /// Uses a square-cornered panel surface.
     Panel;
     /// Uses a transparent bordered surface.
     Frame;
-    /// Uses a recessed background surface.
+    /// Uses a recessed surface.
     Well
 }
 
-/// A titled surface. Pressable cards must contain display-only content.
+/// A titled surface that renders as a static group or a clickable button.
 public data struct Card {
-    /// Selects rounded, square, framed, or recessed surface styling.
-    var Variant CardVariant
-    /// Heading shown above the content. Nil omits the heading.
-    var Title string?
-    /// Secondary text below the heading. Nil omits it.
-    var Subtitle string?
-    /// Content aligned beside the heading. Nil omits it.
-    var HeaderAction Blob?
-    /// Main display content. Nil leaves this slot empty.
-    var Content Blob?
-    /// Content below the main body. Nil omits the footer.
-    var Footer Blob?
-    /// Content inset in logical pixels. Nil uses the theme panel padding.
-    var Padding float64?
-    /// Runs on enabled card activation. Nil renders a noninteractive group. Pressable content must be display-only.
-    var OnClick Action?
-    /// Rejects user interaction and applies disabled presentation. False permits interaction.
-    var Disabled bool
-    /// Accessible name override. Nil uses Title, then an empty string.
-    var AccessibilityName string?
-    /// Receives the widget input and the prepared container, and returns the replacement content. Nil uses the default composition.
-    /// Return a fresh element or the supplied default.
-    var CreateRoot Func[Card, Container, Blob]?
+    private var key string?
+    private var handle ElementHandle?
+    private var variant CardVariant
+    private var title string?
+    private var subtitle string?
+    private var headerAction Blob?
+    private var content Blob?
+    private var children IReadOnlyList[Blob]?
+    private var footer Blob?
+    private var onClick Callback
+    private var disabled bool
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
 
-    /// Builds a group or a single pressable surface.
+    /// Initializes an empty card.
+    public init() { }
+
+    /// Initializes a card with body content.
+    public init(content Blob) {
+        this.content = content
+    }
+
+    /// Initializes a card with a title and body content.
+    public init(title string, content Blob) {
+        this.title = title
+        this.content = content
+    }
+
+    /// Gets or initializes the reconciliation key.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets or initializes the mounted element handle.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets or initializes the surface variant.
+    public prop Variant CardVariant {
+        get -> variant;
+        init -> variant = value
+    }
+    /// Gets or initializes the header title.
+    public prop Title string? {
+        get -> title;
+        init -> title = value
+    }
+    /// Gets or initializes the header subtitle.
+    public prop Subtitle string? {
+        get -> subtitle;
+        init -> subtitle = value
+    }
+    /// Gets or initializes trailing header content.
+    public prop HeaderAction Blob? {
+        get -> headerAction;
+        init -> headerAction = value
+    }
+    /// Gets or initializes the primary body content.
+    public prop Content Blob? {
+        get -> content;
+        init -> content = value
+    }
+    /// Gets or initializes additional body children rendered after Content.
+    public prop Children IReadOnlyList[Blob]? {
+        get -> children;
+        init -> children = value
+    }
+    /// Gets or initializes trailing footer content.
+    public prop Footer Blob? {
+        get -> footer;
+        init -> footer = value
+    }
+    /// Gets or initializes the click callback. When set, the card renders as a Button.
+    public prop OnClick Callback {
+        get -> onClick;
+        init -> onClick = value
+    }
+    /// Gets or initializes whether a clickable card rejects activation.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
+    /// Gets or initializes the accessible name override.
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets or initializes additional theme class names.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets or initializes the style override layered over the default style and theme classes.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+
+    /// Builds a fresh Goo element tree for this card.
     public func Build() Blob {
-        let theme = Theme.Read()
-        let resolved = this with{Padding = Padding ?? theme.PanelPadding}
-        let dimmed = Disabled && OnClick != nil && CreateRoot == nil
-        let body = Container{
-            Width: Percent(100),
-            MinWidth: 0,
-            Padding: resolved.Padding!!,
-            Gap: theme.ControlGap,
-            Color: dimmed ? theme.DisabledTextColor: theme.TextColor,
-            FontFamily: theme.FontFamily,
-            FontSize: theme.FontSize,
-            LineHeight: theme.LineHeight
+        let tokens = WidgetStyles.Read()
+        let variantClass string? = switch variant {
+            case CardVariant.Card: "card"
+            case CardVariant.Panel: "panel"
+            case CardVariant.Well: "well"
+            default: nil
         }
-        if Title != nil || Subtitle != nil || HeaderAction != nil {
-            let titles = Container{FlexGrow: 1, MinWidth: 0, Gap: theme.Spacing}
-            if let title = Title {
-                titles.Children.Add(Text{Content: title, FontWeight: theme.HeadingFontWeight})
+        let mergedClass = WidgetStyles.MergeClass(variantClass, className)
+        let accessibleName = accessibilityName ?? title ?? ""
+
+        if onClick.IsEmpty {
+            let defaultStyle = switch variant {
+                case CardVariant.Panel: tokens.PanelDefault
+                case CardVariant.Frame: tokens.FrameDefault
+                case CardVariant.Well: tokens.WellDefault
+                default: tokens.CardDefault
             }
-            if let subtitle = Subtitle {
-                titles.Children.Add(
-                    Text{Content: subtitle, Color: dimmed ? theme.DisabledTextColor: theme.MutedTextColor, FontSize: theme.CaptionFontSize}
-                )
+            let root = Column{
+                Key: key,
+                Handle: handle,
+                DefaultStyle: defaultStyle,
+                Class: mergedClass,
+                BasedOn: style,
+                Accessibility: Accessibility{Role: AccessibilityRole.Group, Name: accessibleName},
             }
-            let header = Container{
-                FlexDirection: FlexDirection.Row,
-                AlignItems: AlignItems.Center,
-                Gap: theme.ControlGap,
-                titles
-            }
-            if let action = HeaderAction {
-                header.Children.Add(theme.DisabledSlot(action, theme.TextColor, dimmed))
-            }
-            body.Children.Add(header)
+            addSections(root.Children, tokens)
+            return root
         }
-        if let content = Content {
-            body.Children.Add(theme.DisabledSlot(content, theme.TextColor, dimmed))
+
+        let buttonStyle = switch variant {
+            case CardVariant.Panel: tokens.PanelButtonDefault
+            case CardVariant.Frame: tokens.FrameButtonDefault
+            case CardVariant.Well: tokens.WellButtonDefault
+            default: tokens.CardButtonDefault
         }
-        if let footer = Footer {
-            body.Children.Add(theme.DisabledSlot(footer, theme.TextColor, dimmed))
-        }
-        let background = Variant == CardVariant.Well ? theme.SunkenColor: Variant == CardVariant.Frame ? Color.Transparent: theme.PanelColor
-        let shadows = Variant == CardVariant.Card || Variant == CardVariant.Panel ? theme.PanelShadows: []BoxShadow{}
-        let radius = Variant == CardVariant.Panel ? 0: theme.PanelRadius!!
-        body.BackgroundColor = background
-        body.BorderColor = theme.BorderColor
-        body.BorderWidth = theme.BorderWidth
-        body.BorderRadius = radius
-        body.BoxShadows = shadows
-        body.Accessibility = Accessibility{Role: AccessibilityRole.Group, Name: AccessibilityName ?? Title ?? ""}
-        if let create = CreateRoot {
-            return create(resolved, body)
-        }
-        if OnClick == nil {
-            return body
-        }
-        RequireDisplayContent(body)
         let root = Button{
-            Width: Percent(100),
-            MinWidth: 0,
-            BackgroundColor: background,
-            BorderColor: theme.BorderColor,
-            BorderWidth: theme.BorderWidth,
-            BorderRadius: radius,
-            BoxShadows: shadows,
-            Disabled: Disabled,
-            OnClick: Disabled ? nil: OnClick,
-            TransitionMs: theme.TransitionMs,
-            TransitionEasing: Easing.EaseOut,
-            TransitionProperties: theme.InteractionTransitions,
-            Cursor: Disabled ? Cursor.Default: Cursor.Pointer,
-            Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: AccessibilityName ?? Title ?? ""},
-            body
+            Key: key,
+            Handle: handle,
+            DefaultStyle: buttonStyle,
+            Class: mergedClass,
+            BasedOn: style,
+            FlexDirection: FlexDirection.Column,
+            AlignItems: AlignItems.Stretch,
+            JustifyContent: JustifyContent.Start,
+            Disabled: disabled,
+            OnClick: disabled ? Callback.Empty : onClick,
+            Cursor: disabled ? Cursor.Default : Cursor.Pointer,
+            Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: accessibleName},
         }
-        theme.ApplyInteraction(root, InteractionFamily.Button)
-        body.BackgroundColor = Color.Transparent
-        body.BorderWidth = 0
-        body.BoxShadows = []BoxShadow{}
-        WidgetKeyBindings.BindActivation(root)
+        addSections(root.Children, tokens)
         return root
     }
 
-    private func RequireDisplayContent(content Blob) {
-        if content is Button || content.Focusable == true || content.OnClick != nil {
-            throw ArgumentException("Pressable cards require display-only content.")
-        }
-        if content is Container {
-            for child in content.Children {
-                RequireDisplayContent(child)
+    /// Converts a card into a Goo element tree.
+    public func operator implicit(widget Card) Blob -> widget.Build()
+
+    private func addSections(target IList[Blob], tokens WidgetTokens) {
+        if title != nil || subtitle != nil || headerAction != nil {
+            let header = Row{AlignItems: AlignItems.Center, Gap: tokens.ControlGap}
+            let titles = Column{FlexGrow: 1.0, MinWidth: 0.0, Gap: tokens.Spacing}
+            if let heading = title {
+                titles.Add(Text{Content: heading, DefaultStyle: Style{FontWeight: tokens.HeadingFontWeight},})
             }
+            if let sub = subtitle {
+                titles.Add(Text{Content: sub, DefaultStyle: tokens.MutedTextDefault, Class: "muted",})
+            }
+            header.Add(titles)
+            if let action = headerAction {
+                header.Add(action)
+            }
+            target.Add(header)
+        }
+        if let body = content {
+            target.Add(body)
+        }
+        if let items = children {
+            for child in items {
+                target.Add(child)
+            }
+        }
+        if let bottom = footer {
+            target.Add(bottom)
         }
     }
 }
-
-/// Builds a fresh Goo tree for a Blob slot.
-public func operator implicit (w Card) Blob -> w.Build()

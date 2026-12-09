@@ -1,562 +1,722 @@
-package Goo.Widgets.Navigation
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
-import Goo.Widgets.Layout
 import System
 import System.Collections.Generic
 
-/// IDs are unique across all levels, including separators and closed submenus.
-/// Configure callbacks edit only the supplied fresh element. Create callbacks return a fresh element or the supplied default.
-/// Changing a widget-owned scalar throws. Set its input value instead.
-/// Root configuration targets the returned outermost layout element.
+/// Describes one entry or divider inside a menu or submenu.
 public data struct MenuItem {
-    /// Stable, nonempty identity, unique across all menu levels, including separators.
-    var Id string?
-    /// Visible and accessible label. Nil uses the item ID.
-    var Label string?
-    /// Custom item content. Nil uses Label.
-    var Content Blob?
-    /// Rejects user interaction and applies disabled presentation. False permits interaction.
-    var Disabled bool
-    /// Renders a noninteractive divider instead of a command.
-    var Separator bool
-    /// Submenu items in display order. Nil makes this a leaf command.
-    var Children[]?MenuItem
-    /// Display-only keyboard chord. Nil omits the shortcut label.
-    var Shortcut KeyBinding?
-    /// Overrides the menu's shared activation callback for this item.
-    var OnClick Action?
-}
+    private var id string = ""
+    private var label string?
+    private var leading Blob?
+    private var shortcut string?
+    private var isChecked bool?
+    private var separator bool
+    private var disabled bool
+    private var children IReadOnlyList[MenuItem]?
+    private var onClick Callback
 
-internal func forwardMenuCallbacks(source[]?MenuItem, invoke Action[Action?]) []?MenuItem {
-    guard let source = source else { return nil }
-    var result[]?MenuItem
-    for index in 0 ... source.Length {
-        let item = source[index]
-        let children = forwardMenuCallbacks(item.Children, invoke)
-        if item.OnClick != nil || !Object.ReferenceEquals(children, item.Children) {
-            if result == nil {
-                result = [source.Length]MenuItem
-                Array.Copy(source, result, source.Length)
-            }
-            result[index] = item with{
-                OnClick = item.OnClick == nil ? nil: () -> invoke(item.OnClick),
-                Children = children,
-            }
-        }
+    /// Initializes an empty menu item.
+    public init() { }
+
+    /// Initializes a menu item with an identifier, visible label, optional activation callback, and optional shortcut hint.
+    public init(id string, label string, onClick Callback = default(Callback), shortcut string? = nil) {
+        this.id = id
+        this.label = label
+        this.onClick = onClick
+        this.shortcut = shortcut
     }
-    return result ?? source
+
+    /// Gets or initializes the nonempty item identifier, unique across all menu levels.
+    public prop Id string {
+        get -> id;
+        init -> id = value
+    }
+    /// Gets or initializes the visible and accessible item label. Nil falls back to Id.
+    public prop Label string? {
+        get -> label;
+        init -> label = value
+    }
+    /// Gets or initializes optional leading content placed before the label.
+    public prop Leading Blob? {
+        get -> leading;
+        init -> leading = value
+    }
+    /// Gets or initializes a display-only keyboard shortcut hint shown after the label.
+    public prop Shortcut string? {
+        get -> shortcut;
+        init -> shortcut = value
+    }
+    /// Gets or initializes the optional checked state for checkable menu items.
+    public prop Checked bool? {
+        get -> isChecked;
+        init -> isChecked = value
+    }
+    /// Gets or initializes whether this entry renders as a noninteractive separator line.
+    public prop Separator bool {
+        get -> separator;
+        init -> separator = value
+    }
+    /// Gets or initializes whether this item rejects input and renders disabled styling.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
+    /// Gets or initializes nested submenu items in display order.
+    public prop Children IReadOnlyList[MenuItem]? {
+        get -> children;
+        init -> children = value
+    }
+    /// Gets or initializes the item-specific callback invoked on activation.
+    public prop OnClick Callback {
+        get -> onClick;
+        init -> onClick = value
+    }
+
+    shared {
+        /// Creates a noninteractive menu separator with the specified unique identifier.
+        public func Divider(id string = "---") MenuItem -> MenuItem{Id: id, Separator: true}
+    }
 }
 
-/// Use Anchor for a trigger menu or WindowPoint for a context menu; Open remains host-owned.
-public data struct MenuInput {
-    /// Controlled visibility. False hides the popup.
-    var Open bool
-    /// Caller-owned mounted trigger handle. Nil requires WindowPoint when open.
-    var Anchor ElementHandle?
-    /// Context-menu origin in window logical pixels. Nil uses Anchor.
-    var WindowPoint Point?
-    /// Root menu entries in display order. Nil supplies no entries. IDs must be unique across all levels.
-    var Items[]?MenuItem
-    /// Receives the activated leaf item ID unless its own callback overrides it. Runs before optional dismissal. Nil ignores the request.
-    var OnClick Action[string]?
-    /// Requests visibility changes after user dismissal. Nil ignores the request.
-    var OnOpenChange Action[bool]?
-    /// Enabled root item focused when the menu opens. Nil selects the first item.
-    var InitialFocusId string?
-    /// Nil resolves to true; false keeps the menu open after leaf activation.
-    var DismissOnActivate bool?
-    /// Collision bounds in window logical pixels. Nil uses the window viewport.
-    var Viewport ElementRect?
-    /// Preferred root placement; defaults to BottomStart. The viewport may flip or clamp it.
-    var Placement PopoverPlacement
-    /// Preferred submenu side; LeftStart or RightStart. Nil opens toward the end edge of the theme direction.
-    var SubmenuPlacement PopoverPlacement?
-    /// Menu width. Nil fits the widest item, limited by the viewport.
-    var Width Length?
-    /// Height limit. Nil fits the items, limited by the viewport.
-    var MaxHeight Length?
-    /// Overlay stacking order. Zero selects the widget default layer.
-    var ZIndex int32
-    /// Accessible name override. Nil uses the widget label or localized default.
-    var AccessibilityName string?
-    /// Optional base style for the submenu direction indicator.
-    var SubmenuArrowStyle Style?
-    /// Configures the fresh item before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Accessibility.Expanded, Accessibility.Name, Accessibility.Role, Disabled, Focusable, Handle, Key, KeyBindings (required entries), OnClick, OnFocus, OnKeyDown, OnPointerEnter, TabStop.
-    var ConfigureItem Action[MenuInput, MenuItem, Button]?
-    /// Configures the fresh separator before required behavior is applied.
-    /// Replace its children for custom content. Edit only the supplied element.
-    /// Widget-owned fields: Accessibility.Role, Focusable, Key.
-    var ConfigureSeparator Action[MenuInput, MenuItem, Blob]?
-    /// Configures the fresh panel before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Handle, Key.
-    var ConfigurePanel Action[MenuInput, Container]?
-    /// Configures the fresh root before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// The widget does not replace configured metadata or children.
-    var ConfigureRoot Action[MenuInput, Container]?
+/// A controlled anchored or context menu with roving focus, type-ahead search, and nested submenus.
+public data struct Menu {
+    private var key string?
+    private var isOpen bool
+    private var anchor ElementHandle?
+    private var windowPoint Point?
+    private var placement PortalPlacement?
+    private var submenuPlacement PortalPlacement?
+    private var initialFocusId string?
+    private var dismissOnActivate bool?
+    private var items IReadOnlyList[MenuItem]?
+    private var onSelect Callback[string]
+    private var onOpenChange Callback[bool]
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
+    private var itemStyle Style?
+
+    /// Initializes an empty menu.
+    public init() { }
+
+    /// Initializes a menu with controlled open state, anchor handle, items, and optional callbacks.
+    public init(
+        isOpen bool,
+        anchor ElementHandle?,
+        items IReadOnlyList[MenuItem],
+        onSelect Callback[string] = default(Callback[string]),
+        onOpenChange Callback[bool] = default(Callback[bool])
+    ) {
+        this.isOpen = isOpen
+        this.anchor = anchor
+        this.items = items
+        this.onSelect = onSelect
+        this.onOpenChange = onOpenChange
+    }
+
+    /// Gets or initializes the reconciliation key.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets or initializes whether the menu popup is open.
+    public prop Open bool {
+        get -> isOpen;
+        init -> isOpen = value
+    }
+    /// Gets or initializes the anchor element handle for anchored menus.
+    public prop Anchor ElementHandle? {
+        get -> anchor;
+        init -> anchor = value
+    }
+    /// Gets or initializes the window-space anchor point for context menus.
+    public prop WindowPoint Point? {
+        get -> windowPoint;
+        init -> windowPoint = value
+    }
+    /// Gets or initializes the preferred placement for the root menu panel.
+    public prop Placement PortalPlacement? {
+        get -> placement;
+        init -> placement = value
+    }
+    /// Gets or initializes the preferred placement for submenu panels.
+    public prop SubmenuPlacement PortalPlacement? {
+        get -> submenuPlacement;
+        init -> submenuPlacement = value
+    }
+    /// Gets or initializes the enabled root item identifier focused when the menu opens.
+    public prop InitialFocusId string? {
+        get -> initialFocusId;
+        init -> initialFocusId = value
+    }
+    /// Gets or initializes whether activating a leaf item requests closing the menu. Nil defaults to true.
+    public prop DismissOnActivate bool? {
+        get -> dismissOnActivate;
+        init -> dismissOnActivate = value
+    }
+    /// Gets or initializes root menu items in display order.
+    public prop Items IReadOnlyList[MenuItem]? {
+        get -> items;
+        init -> items = value
+    }
+    /// Gets or initializes the callback invoked with the activated leaf item identifier.
+    public prop OnSelect Callback[string] {
+        get -> onSelect;
+        init -> onSelect = value
+    }
+    /// Gets or initializes the callback invoked when the menu requests an open-state change.
+    public prop OnOpenChange Callback[bool] {
+        get -> onOpenChange;
+        init -> onOpenChange = value
+    }
+    /// Gets or initializes the accessible name for the root menu.
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets or initializes additional theme class names for menu panels.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets or initializes the style override applied to menu panels.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+    /// Gets or initializes the style override applied to menu item buttons.
+    public prop ItemStyle Style? {
+        get -> itemStyle;
+        init -> itemStyle = value
+    }
+
+    /// Mounts a stateful menu cell for these props.
+    public func Build() Blob -> Cell.Mount[Menu, MenuCell](this, Key)
+
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget Menu) Blob -> widget.Build()
 }
 
-/// A controlled anchored/context menu with roving focus and pointer/keyboard submenus.
-public open class Menu : Cell[MenuInput] {
-    private var current MenuInput
-    private var theme Theme
-    private let items Dictionary[string, MenuItem] = Dictionary[string, MenuItem](StringComparer.Ordinal)
+internal class MenuCell : Cell[Menu] {
+    private let itemsById Dictionary[string, MenuItem] = Dictionary[string, MenuItem](StringComparer.Ordinal)
+    private let openPath List[string] = List[string]()
+    private let activeIds Dictionary[int32, string] = Dictionary[int32, string]()
     private let handles Dictionary[string, ElementHandle] = Dictionary[string, ElementHandle](StringComparer.Ordinal)
-    private let active Dictionary[int32, string] = Dictionary[int32, string]()
-    private let path List[string] = List[string]()
-    private let typeAhead Dictionary[int32, TypeAhead] = Dictionary[int32, TypeAhead]()
+    private let typeAheads Dictionary[int32, TypeAhead] = Dictionary[int32, TypeAhead]()
     private var wasOpen bool
+    private var rightToLeft bool
+    private var submenuFocusDepth int32 = -1
 
-    protected override func Build(input MenuInput) Blob {
-        theme = Theme.Read()
-        current = input
-        if input.SubmenuPlacement != nil && input.SubmenuPlacement != PopoverPlacement.LeftStart
-        && input.SubmenuPlacement != PopoverPlacement.RightStart {
-            throw ArgumentOutOfRangeException("Menu submenu placement")
-        }
-        Validate(input.Items ?? []MenuItem{})
-        if !input.Open {
-            path.Clear()
-            active.Clear()
-            typeAhead.Clear()
+    public init() { }
+
+    protected override func Build() Blob {
+        let tokens = WidgetStyles.Read()
+        let props = Props
+        rightToLeft = tokens.RightToLeft
+
+        let rootItems IReadOnlyList[MenuItem] = props.Items ?? []MenuItem{}
+        validate(rootItems)
+
+        if !props.Open {
+            openPath.Clear()
+            activeIds.Clear()
+            typeAheads.Clear()
+            submenuFocusDepth = -1
             wasOpen = false
-        } else if !wasOpen {
-            path.Clear()
-            active.Clear()
+            return Container{Display: Display.None, Accessibility: Accessibility{Hidden: true}}
+        }
+        if !wasOpen {
+            openPath.Clear()
+            activeIds.Clear()
+            typeAheads.Clear()
+            submenuFocusDepth = -1
             wasOpen = true
         }
-        return Level(input.Items ?? []MenuItem{}, 0, input.Anchor, input.WindowPoint, input.AccessibilityName ?? theme.Text("Menu"))
+
+        let rootName = props.AccessibilityName ?? "Menu"
+        let rootSelected = resolveActiveId(rootItems, 0)
+        let rootPanel = buildPanel(rootItems, 0, rootSelected, rootName, tokens)
+
+        let overlays = List[Blob]()
+        var levelItems = rootItems
+        var depth = 0
+        while depth < openPath.Count {
+            let parentId = openPath[depth]
+            if !isEligible(levelItems, parentId) || !itemsById.TryGetValue(parentId, out var parentItem) {
+                truncateOpenPath(depth)
+                break
+            }
+            guard let children = parentItem.Children && children.Count > 0 else {
+                truncateOpenPath(depth)
+                break
+            }
+            let nextDepth = depth + 1
+            let subSelected = resolveActiveId(children, nextDepth)
+            let subName = parentItem.Label ?? parentItem.Id
+            let subPanel = buildPanel(children, nextDepth, subSelected, subName, tokens)
+            let subInitialFocus ElementHandle? = subSelected != "" && handles.TryGetValue(
+                subSelected,
+                out var subHandle
+            )
+            ? subHandle
+            : nil
+            let capturedDepth = nextDepth
+            let takeFocus = submenuFocusDepth == nextDepth
+            overlays.Add(
+                Popover{
+                    Key: "submenu-" + nextDepth.ToString(),
+                    Open: true,
+                    Anchor: handles[parentId],
+                    Placement: resolveSubmenuPlacement(),
+                    DismissOnOutsideClick: false,
+                    TakeFocus: takeFocus,
+                    InitialFocus: subInitialFocus,
+                    Role: AccessibilityRole.Menu,
+                    AccessibilityName: subName,
+                    Content: subPanel,
+                    Style: transparentPopoverStyle(),
+                    OnOpenChange: Callback[bool](
+                        (next bool) -> {
+                            if !next {
+                                closeLevel(capturedDepth)
+                            }
+                        }
+                    ),
+                }.Build()
+            )
+            levelItems = children
+            depth = nextDepth
+        }
+
+        let rootInitialFocus ElementHandle? = rootSelected != "" && handles.TryGetValue(
+            rootSelected,
+            out var rootHandle
+        )
+        ? rootHandle
+        : nil
+
+        let menuOverlays IReadOnlyList[Blob]? = overlays.Count > 0 ? overlays : nil
+
+        return Popover{
+            Key: "menu-root",
+            Open: true,
+            Anchor: props.Anchor,
+            WindowPoint: props.WindowPoint,
+            Placement: props.Placement ?? PortalPlacement.BottomStart,
+            DismissOnOutsideClick: true,
+            TakeFocus: true,
+            InitialFocus: rootInitialFocus,
+            Role: AccessibilityRole.Menu,
+            AccessibilityName: rootName,
+            Content: rootPanel,
+            Overlays: menuOverlays,
+            Style: transparentPopoverStyle(),
+            OnOpenChange: Callback[bool](
+                (next bool) -> {
+                    if !next {
+                        closeLevel(0)
+                    }
+                }
+            ),
+        }.Build()
     }
 
-    private func Validate(source[]MenuItem) {
-        items.Clear()
-        let pending = Stack[MenuItem]()
-        for item in source {
-            pending.Push(item)
-        }
-        while pending.Count > 0 {
-            let item = pending.Pop()
-            let id = item.Id ?? ""
-            if String.IsNullOrEmpty(id) || !items.TryAdd(id, item) {
-                throw ArgumentException("Menu IDs must be nonempty and unique across all levels")
+    private func validate(rootItems IReadOnlyList[MenuItem]) {
+        itemsById.Clear()
+        validateLevel(rootItems, 0)
+
+        if handles.Count > 0 {
+            var removed List[string]?
+            for entry in handles {
+                if !itemsById.ContainsKey(entry.Key) {
+                    if removed == nil {
+                        removed = List[string]()
+                    }
+                    removed.Add(entry.Key)
+                }
             }
-            let children = item.Children ?? []MenuItem{}
-            if item.Separator && children.Length > 0 {
-                throw ArgumentException("Menu separators cannot own submenus")
+            if let stale = removed {
+                for id in stale {
+                    handles.Remove(id)
+                }
             }
-            for child in children {
-                pending.Push(child)
-            }
-            if !handles.ContainsKey(id) {
-                handles.Add(id, ElementHandle())
-            }
-        }
-        let removed = List[string]()
-        for id in handles.Keys {
-            if !items.ContainsKey(id) {
-                removed.Add(id)
-            }
-        }
-        for id in removed {
-            handles.Remove(id)
         }
     }
 
-    private func Level(source[]MenuItem, depth int32, anchor ElementHandle?, point Point?, name string) Blob {
+    private func validateLevel(levelItems IReadOnlyList[MenuItem], depth int32) {
         if depth > 64 {
-            throw ArgumentException("Menus support at most 64 submenu levels")
+            throw ArgumentException("Menus support at most 64 submenu levels.")
         }
-        var selected = active.TryGetValue(depth, out var prior) ? prior: ""
-        if !Eligible(source, selected) {
-            selected = depth == 0 &&
-                Eligible(source, current.InitialFocusId ?? "") ? current.InitialFocusId!!: First(source)
+        for index in 0 ... levelItems.Count {
+            let item = levelItems[index]
+            if String.IsNullOrEmpty(item.Id) || !itemsById.TryAdd(item.Id, item) {
+                throw ArgumentException("Menu item IDs must be nonempty and unique across all levels.")
+            }
+            if let children = item.Children && children.Count > 0 {
+                if item.Separator {
+                    throw ArgumentException("Menu separators cannot have children.")
+                }
+                validateLevel(children, depth + 1)
+            }
+            if !handles.ContainsKey(item.Id) {
+                handles.Add(item.Id, ElementHandle())
+            }
         }
-        active[depth] = selected
-        if !typeAhead.ContainsKey(depth) {
-            typeAhead.Add(depth, TypeAhead())
+    }
+
+    private func resolveActiveId(levelItems IReadOnlyList[MenuItem], depth int32) string {
+        var selected = activeIds.TryGetValue(depth, out var prior) ? prior : ""
+        if !isEligible(levelItems, selected) {
+            if depth == 0 {
+                if let initId = Props.InitialFocusId && isEligible(levelItems, initId) {
+                    selected = initId
+                } else {
+                    selected = firstEnabledId(levelItems)
+                }
+            } else {
+                selected = firstEnabledId(levelItems)
+            }
         }
-        let search = typeAhead[depth]
+        activeIds[depth] = selected
+        return selected
+    }
+
+    private func buildPanel(
+        levelItems IReadOnlyList[MenuItem],
+        depth int32,
+        selected string,
+        name string,
+        tokens WidgetTokens
+    ) Blob {
+        configureTypeAhead(levelItems, depth)
+
+        let panel = Column{
+            Key: "panel-" + depth.ToString(),
+            DefaultStyle: tokens.MenuPanelDefault,
+            Class: Props.Class,
+            BasedOn: Props.Style,
+            Accessibility: Accessibility{Role: AccessibilityRole.Menu, Name: name},
+        }
+
+        let opensToLeft = opensLeft()
+        for index in 0 ... levelItems.Count {
+            let item = levelItems[index]
+            if item.Separator {
+                panel.Add(
+                    Container{
+                        Key: item.Id,
+                        DefaultStyle: tokens.MenuSeparatorDefault,
+                        Focusable: false,
+                        TabStop: false,
+                        Accessibility: Accessibility{Role: AccessibilityRole.Separator},
+                    }
+                )
+                continue
+            }
+
+            let hasChildren = (item.Children?.Count ?? 0) > 0
+            let isSubOpen = hasChildren && openPath.Count > depth && openPath[depth] == item.Id
+            let isActive = selected == item.Id
+            let itemId = item.Id
+
+            let btn = Button{
+                Key: itemId,
+                Handle: handles[itemId],
+                DefaultStyle: tokens.MenuItemDefault(isActive),
+                Class: WidgetStyles.MergeClass("row", isActive ? "selected" : nil),
+                BasedOn: tokens.MenuItemLayout(Density.Standard),
+                Disabled: item.Disabled,
+                Focusable: !item.Disabled,
+                TabStop: false,
+                Cursor: item.Disabled ? Cursor.Default : Cursor.Pointer,
+                OnClick: item.Disabled ? Callback.Empty : Callback(() -> activate(item, depth)),
+                OnFocus: item.Disabled
+                ? Callback[FocusEvent].Empty
+                : Callback[FocusEvent]((e FocusEvent) -> onItemFocus(itemId, depth, e)),
+                OnPointerEnter: (_ PointerEvent) -> onHover(item, depth),
+                OnKeyDown: (e KeyEvent) -> handleKey(levelItems, item, depth, e),
+                Accessibility: Accessibility{
+                    Role: AccessibilityRole.MenuItem,
+                    Name: item.Label ?? itemId,
+                    HasPopup: hasChildren ? true : nil,
+                    Expanded: hasChildren ? isSubOpen : nil,
+                    Checked: item.Checked == nil
+                    ? AccessibilityChecked.Unspecified
+                    : (item.Checked == true ? AccessibilityChecked.True : AccessibilityChecked.False),
+                },
+            }
+            if let isStyle = Props.ItemStyle {
+                btn.BasedOn = isStyle
+            }
+
+            if item.Checked == true {
+                btn.Add(ControlGlyphs.Icon(ControlGlyphs.Check, 14.0))
+            } else if item.Checked == false {
+                btn.Add(
+                    Container{Width: 14.0, Height: 14.0, FlexShrink: 0.0, Accessibility: Accessibility{Hidden: true},}
+                )
+            }
+
+            if let leading = item.Leading {
+                btn.Add(leading)
+            }
+
+            btn.Add(
+                Text{
+                    Content: item.Label ?? itemId,
+                    FlexGrow: 1.0,
+                    FlexShrink: 1.0,
+                    MinWidth: 0.0,
+                    TextWrap: TextWrap.NoWrap,
+                    TextTrimming: TextTrimming.Ellipsis,
+                }
+            )
+
+            if let shortcut = item.Shortcut && !String.IsNullOrEmpty(shortcut) {
+                btn.Add(Kbd{Shortcut: shortcut}.Build())
+            }
+
+            if hasChildren {
+                let chevron = opensToLeft ? ControlGlyphs.ChevronLeft : ControlGlyphs.ChevronRight
+                btn.Add(ControlGlyphs.Icon(chevron, 14.0, item.Disabled ? tokens.DisabledText : tokens.MutedText))
+            }
+
+            panel.Add(btn)
+        }
+
+        return panel
+    }
+
+    private func configureTypeAhead(levelItems IReadOnlyList[MenuItem], depth int32) {
+        if !typeAheads.TryGetValue(depth, out var search) {
+            search = TypeAhead()
+            typeAheads.Add(depth, search)
+        }
         let searchable = List[string]()
-        for item in source {
-            if !item.Disabled && !item.Separator {
-                searchable.Add(item.Id!!)
+        for index in 0 ... levelItems.Count {
+            let item = levelItems[index]
+            if !item.Separator && !item.Disabled {
+                searchable.Add(item.Id)
             }
         }
         search.Items = searchable
-        search.TextForId = (id string) -> items[id].Label ?? id
-        search.OnMatch = (id string) -> Focus(depth, id)
-        let highlight Color? = theme.HoverTextColor == Color{} ? nil: theme.HoverTextColor
-        let rows = Container{
-            Direction: theme.Direction,
-            Gap: theme.Spacing / 2.0,
-            Accessibility: Accessibility{Role: AccessibilityRole.None}
-        }
-        for item in source {
-            let id = item.Id!!
-            if item.Separator {
-                let separator = Container{
-                        Height: theme.BorderWidth,
-                        Margin: Edges{Top: theme.Spacing, Bottom: theme.Spacing},
-                        BackgroundColor: theme.BorderColor,
-                    }
-                if let configure = current.ConfigureSeparator {
-                    let originalAccessibilityRole = (separator.Accessibility?.Role ?? AccessibilityRole(0))
-                    let originalFocusable = separator.Focusable
-                    let originalKey = separator.Key
-                    configure.Invoke(current, item, separator)
-                    if (separator.Accessibility?.Role ?? AccessibilityRole(0)) != originalAccessibilityRole {
-                        throw InvalidOperationException("Menu owns Accessibility.Role; configure MenuInput instead of changing it in ConfigureSeparator")
-                    }
-                    if separator.Focusable != originalFocusable {
-                        throw InvalidOperationException("Menu owns Focusable; configure MenuInput instead of changing it in ConfigureSeparator")
-                    }
-                    if separator.Key != originalKey {
-                        throw InvalidOperationException("Menu owns Key; configure MenuInput instead of changing it in ConfigureSeparator")
-                    }
-                }
-                separator.Key = id
-                separator.Focusable = false
-                let separatorAccessibility = if let configured = separator.Accessibility { Accessibility{...configured} } else { Accessibility{} }
-                separatorAccessibility.Role = AccessibilityRole.None
-                separator.Accessibility = separatorAccessibility
-                rows.Children.Add(separator)
-                continue
-            }
-            let hasChildren = (item.Children ?? []MenuItem{}).Length > 0
-            let label = item.Label ?? id
-            let content = item.Content ??
-            Text{
-                Content: label,
-                FontFamily: theme.FontFamily,
-                FontSize: theme.FontSize,
-                FontWeight: theme.FontWeight,
-                TextWrap: TextWrap.NoWrap,
-                TextTrimming: TextTrimming.Ellipsis,
-            }
-            let highlightText = selected == id ? highlight: nil
-            let prepared = Button{
-                MinHeight: theme.ControlHeight,
-                Padding: Edges(theme.Spacing, theme.ControlPadding),
-                FlexDirection: FlexDirection.Row,
-                AlignItems: AlignItems.Center,
-                Gap: theme.ControlGap,
-                BackgroundColor: selected == id ? theme.HoverColor: Color.Transparent,
-                Color: highlightText ?? theme.TextColor,
-                HoverStyle: Style{Color: highlight ?? theme.TextColor},
-                ActiveStyle: Style{Color: highlight ?? theme.TextColor},
-                BorderRadius: theme.ControlRadius!!,
-                TransitionMs: theme.TransitionMs,
-                TransitionEasing: Easing.EaseOut,
-                TransitionProperties: theme.InteractionTransitions,
-                Cursor: item.Disabled ? Cursor.Default: Cursor.Pointer,
-            }
-            let row = prepared
-            row.Children.Clear()
-            row.Children.Add(Container{
-                Key: "content",
-                FlexGrow: 1.0,
-                FlexShrink: 1.0,
-                MinWidth: 0.0,
-                item.Content != nil ? theme.DisabledSlot(content, theme.TextColor, item.Disabled, true): content
-            })
-            if let shortcut = item.Shortcut {
-                row.Children.Add(Kbd{Keys: []KeyBinding{shortcut}, Keycaps: false, Color: item.Disabled ? theme.DisabledTextColor: highlightText}.Build())
-            }
-            if hasChildren {
-                row.Children.Add(
-                    Text{
-                        Key: "arrow",
-                        Content: OpensLeft() == theme.RightToLeft ? "›": "‹",
-                        FontFamily: theme.FontFamily,
-                        FontSize: theme.HeadingFontSize,
-                        Color: item.Disabled ? theme.DisabledTextColor: highlightText ?? theme.MutedTextColor,
-                        BasedOn: current.SubmenuArrowStyle
-                    }
-                )
-            }
-            if let configure = current.ConfigureItem {
-                let originalAccessibilityExpanded = row.Accessibility?.Expanded
-                let originalAccessibilityName = (row.Accessibility?.Name ?? "")
-                let originalAccessibilityRole = (row.Accessibility?.Role ?? AccessibilityRole(0))
-                let originalDisabled = row.Disabled
-                let originalFocusable = row.Focusable
-                let originalHandle = row.Handle
-                let originalKey = row.Key
-                let originalOnClick = row.OnClick
-                let originalOnFocus = row.OnFocus
-                let originalOnKeyDown = row.OnKeyDown
-                let originalOnPointerEnter = row.OnPointerEnter
-                let originalTabStop = row.TabStop
-                configure.Invoke(current, item, row)
-                if row.Accessibility?.Expanded != originalAccessibilityExpanded {
-                    throw InvalidOperationException("Menu owns Accessibility.Expanded; configure MenuInput instead of changing it in ConfigureItem")
-                }
-                if (row.Accessibility?.Name ?? "") != originalAccessibilityName {
-                    throw InvalidOperationException("Menu owns Accessibility.Name; set MenuInput.AccessibilityName instead of changing it in ConfigureItem")
-                }
-                if (row.Accessibility?.Role ?? AccessibilityRole(0)) != originalAccessibilityRole {
-                    throw InvalidOperationException("Menu owns Accessibility.Role; configure MenuInput instead of changing it in ConfigureItem")
-                }
-                if row.Disabled != originalDisabled {
-                    throw InvalidOperationException("Menu owns Disabled; configure MenuInput instead of changing it in ConfigureItem")
-                }
-                if row.Focusable != originalFocusable {
-                    throw InvalidOperationException("Menu owns Focusable; configure MenuInput instead of changing it in ConfigureItem")
-                }
-                if row.Handle != originalHandle {
-                    throw InvalidOperationException("Menu owns Handle; configure MenuInput instead of changing it in ConfigureItem")
-                }
-                if row.Key != originalKey {
-                    throw InvalidOperationException("Menu owns Key; configure MenuInput instead of changing it in ConfigureItem")
-                }
-                if row.OnClick != originalOnClick {
-                    throw InvalidOperationException("Menu owns OnClick; set MenuInput.OnClick instead of changing it in ConfigureItem")
-                }
-                if row.OnFocus != originalOnFocus {
-                    throw InvalidOperationException("Menu owns OnFocus; configure MenuInput instead of changing it in ConfigureItem")
-                }
-                if row.OnKeyDown != originalOnKeyDown {
-                    throw InvalidOperationException("Menu owns OnKeyDown; configure MenuInput instead of changing it in ConfigureItem")
-                }
-                if row.OnPointerEnter != originalOnPointerEnter {
-                    throw InvalidOperationException("Menu owns OnPointerEnter; configure MenuInput instead of changing it in ConfigureItem")
-                }
-                if row.TabStop != originalTabStop {
-                    throw InvalidOperationException("Menu owns TabStop; configure MenuInput instead of changing it in ConfigureItem")
-                }
-            }
-            theme.ApplyInteraction(row, InteractionFamily.Row)
-            row.Key = id
-            row.Handle = handles[id]
-            row.Focusable = !item.Disabled
-            row.TabStop = selected == id && !item.Disabled
-            row.Disabled = item.Disabled
-            let rowAccessibility = if let configured = row.Accessibility { Accessibility{...configured} } else { Accessibility{} }
-            rowAccessibility.Role = AccessibilityRole.MenuItem
-            rowAccessibility.Name = label
-            rowAccessibility.Expanded = hasChildren ? path.Count > depth && path[depth] == id: nil
-            row.Accessibility = rowAccessibility
-            row.OnClick = () -> Activate(depth, id)
-            WidgetKeyBindings.BindActivation(row)
-            row.OnFocus = (event FocusEvent) -> {
-                event.StopPropagation()
-                active[depth] = id
-                Rebuild()
-            }
-            row.OnPointerEnter = (event PointerEvent) -> Hover(depth, id)
-            row.OnKeyDown = (event KeyEvent) -> KeyDown(source, depth, id, event)
-            rows.Children.Add(row)
-        }
-        var overlays[]Blob = []Blob{}
-        if current.Open && path.Count > depth {
-            let parentId = path[depth]
-            if Eligible(source, parentId) {
-                let parent = items[parentId]
-                let children = parent.Children ?? []MenuItem{}
-                if children.Length > 0 {
-                    overlays = []Blob{Level(children, depth + 1, handles[parentId], nil, parent.Label ?? parentId)}
-                } else {
-                    Truncate(depth)
-                }
-            } else {
-                Truncate(depth)
-            }
-        }
-        var popup = PopoverInput{
-            Open: current.Open,
-            Content: rows,
-            Overlays: overlays,
-            Role: AccessibilityRole.Menu,
-            AccessibilityName: name,
-            MaxHeight: current.MaxHeight,
-            ZIndex: current.ZIndex,
-            Placement: depth == 0 ? current.Placement: SubmenuPlacement(),
-            Padding: theme.Spacing,
-            DismissOnOutsideClick: depth == 0,
-            OnDismiss: (reason PopoverDismissReason) -> CloseLevel(depth),
-            ConfigurePanel: Panel,
-            ConfigureRoot: Root,
-        }
-        if let anchor = anchor {
-            popup.Anchor = anchor
-        }
-        if let point = point {
-            popup.WindowPoint = point
-        }
-        if let viewport = current.Viewport {
-            popup.Viewport = viewport
-        }
-        if current.Width != nil {
-            popup.Width = current.Width
-        }
-        if selected != "" {
-            popup.InitialFocus = handles[selected]
-        }
-        return Cell.Mount[PopoverInput, Popover]("menu-level-" + depth.ToString(), popup)
+        search.TextForId = (id string) -> itemsById.TryGetValue(id, out var found) ? (found.Label ?? id) : id
+        search.OnMatch = (id string) -> focusItem(depth, id)
     }
 
-    private func Panel(input PopoverInput, bounds ElementRect, content Blob, prepared Container) {
-        prepared.LineHeight = theme.LineHeight
-        prepared.Padding = theme.Spacing
-        prepared.BasedOn = theme.OverlayStyle
-        prepared.BackgroundColor = theme.OverlayColor
-        prepared.BorderColor = theme.BorderColor
-        prepared.BorderWidth = theme.BorderWidth
-        prepared.BorderRadius = theme.PanelRadius!!
-        prepared.ScrollbarY = nil
-        if let configure = current.ConfigurePanel {
-            let originalHandle = prepared.Handle
-            let originalKey = prepared.Key
-            configure.Invoke(current, prepared)
-            if prepared.Handle != originalHandle {
-                throw InvalidOperationException("Menu owns Handle; configure MenuInput instead of changing it in ConfigurePanel")
-            }
-            if prepared.Key != originalKey {
-                throw InvalidOperationException("Menu owns Key; configure MenuInput instead of changing it in ConfigurePanel")
-            }
+    private func isEligible(levelItems IReadOnlyList[MenuItem], id string) bool {
+        if String.IsNullOrEmpty(id) {
+            return false
         }
-    }
-
-    private func Root(input PopoverInput, backdrop Container, panel Container, prepared Container) {
-        prepared.Position = PositionType.Absolute
-        prepared.Left = 0.0
-        prepared.Right = 0.0
-        prepared.Top = 0.0
-        prepared.Bottom = 0.0
-        current.ConfigureRoot?.Invoke(current, prepared)
-    }
-
-    private func Eligible(source[]MenuItem, id string) bool {
-        for item in source {
+        for index in 0 ... levelItems.Count {
+            let item = levelItems[index]
             if item.Id == id {
-                return !item.Disabled && !item.Separator
+                return !item.Separator && !item.Disabled
             }
         }
         return false
     }
 
-    private func First(source[]MenuItem) string {
-        let next = RovingFocus.Next[MenuItem](
-            source, -1, Key.Home, AccessibilityOrientation.Vertical, true,
-            (item MenuItem) -> item.Disabled || item.Separator)
-        return next < 0 ? "": source[next].Id!!
-    }
-
-    private func Move(source[]MenuItem, depth int32, id string, key Key) {
-        var index = 0
-        for i in 0 ... source.Length {
-            if source[i].Id == id {
-                index = i
+    private func firstEnabledId(levelItems IReadOnlyList[MenuItem]) string {
+        for index in 0 ... levelItems.Count {
+            let item = levelItems[index]
+            if !item.Separator && !item.Disabled {
+                return item.Id
             }
         }
-        let next = RovingFocus.Next[MenuItem](
-            source, index, key, AccessibilityOrientation.Vertical, true,
-            (item MenuItem) -> item.Disabled || item.Separator)
-        if next >= 0 {
-            Focus(depth, source[next].Id!!)
-        }
+        return ""
     }
 
-    private func Focus(depth int32, id string) {
-        if id == "" || !handles.TryGetValue(id, out var handle) {
+    private func resolveSubmenuPlacement() PortalPlacement ->
+    Props.SubmenuPlacement ?? (rightToLeft ? PortalPlacement.LeftStart : PortalPlacement.RightStart)
+
+    private func opensLeft() bool {
+        let p = resolveSubmenuPlacement()
+        return p == PortalPlacement.LeftStart || p == PortalPlacement.Left || p == PortalPlacement.LeftEnd
+    }
+
+    private func focusItem(depth int32, id string) {
+        if String.IsNullOrEmpty(id) || !handles.TryGetValue(id, out var handle) {
             return
         }
-        active[depth] = id
-        handle.Focus()
-        handle.ScrollIntoView()
+        activeIds[depth] = id
+        let _ = handle.Focus()
+        let _ = handle.ScrollIntoView()
         Rebuild()
     }
 
-    private func Truncate(depth int32) {
-        if path.Count > depth {
-            path.RemoveRange(depth, path.Count - depth)
+    private func onItemFocus(id string, depth int32, e FocusEvent) {
+        e.StopPropagation()
+        if activeIds.TryGetValue(depth, out var prior) && prior == id {
+            SkipRebuild()
+            return
+        }
+        activeIds[depth] = id
+    }
+
+    private func truncateOpenPath(depth int32) {
+        if openPath.Count > depth {
+            openPath.RemoveRange(depth, openPath.Count - depth)
+        }
+        if submenuFocusDepth > depth {
+            submenuFocusDepth = -1
+        }
+        var stale List[int32]?
+        for entry in activeIds {
+            if entry.Key > depth {
+                if stale == nil {
+                    stale = List[int32]()
+                }
+                stale.Add(entry.Key)
+            }
+        }
+        if let keys = stale {
+            for key in keys {
+                activeIds.Remove(key)
+            }
         }
     }
 
-    private func OpenChild(depth int32, id string) {
-        let children = items[id].Children ?? []MenuItem{}
-        if children.Length == 0 {
+    private func openSubmenu(depth int32, id string, focusFirst bool) {
+        if !itemsById.TryGetValue(id, out var item) || item.Disabled || item.Separator {
             return
         }
-        if path.Count > depth && path[depth] == id {
+        guard let children = item.Children && children.Count > 0 else {
             return
         }
-        Truncate(depth)
-        path.Add(id)
-        active[depth + 1] = First(children)
+        let firstChild = firstEnabledId(children)
+        if openPath.Count > depth && openPath[depth] == id {
+            if focusFirst && firstChild != "" {
+                submenuFocusDepth = depth + 1
+                focusItem(depth + 1, firstChild)
+            }
+            return
+        }
+        truncateOpenPath(depth)
+        openPath.Add(id)
+        if firstChild != "" {
+            activeIds[depth + 1] = firstChild
+        }
+        submenuFocusDepth = focusFirst ? depth + 1 : -1
         Rebuild()
     }
 
-    private func Hover(depth int32, id string) {
-        if !items.TryGetValue(id, out var item) || item.Disabled || item.Separator {
+    private func onHover(item MenuItem, depth int32) {
+        if item.Disabled || item.Separator {
             return
         }
-        Focus(depth, id)
-        if (item.Children ?? []MenuItem{}).Length > 0 {
-            OpenChild(depth, id)
-        } else {
-            Truncate(depth)
-        }
-        Rebuild()
-    }
+        let hasChildren = (item.Children?.Count ?? 0) > 0
+        let alreadyActive = activeIds.TryGetValue(depth, out var prior) && prior == item.Id
+        let alreadySubOpen = hasChildren && openPath.Count > depth && openPath[depth] == item.Id
+        let needsClose = !hasChildren && openPath.Count > depth
 
-    private func Activate(depth int32, id string) {
-        if !items.TryGetValue(id, out var item) || item.Disabled || item.Separator {
-            return
+        activeIds[depth] = item.Id
+        if handles.TryGetValue(item.Id, out var handle) {
+            let _ = handle.Focus()
+            let _ = handle.ScrollIntoView()
         }
-        if (item.Children ?? []MenuItem{}).Length > 0 {
-            OpenChild(depth, id)
-            return
-        }
-        if let callback = item.OnClick {
-            InvokeInputCallback(callback)
-        } else {
-            InvokeInputCallback(current.OnClick, id)
-        }
-        if current.DismissOnActivate ?? true {
-            InvokeInputCallback(current.OnOpenChange, false)
+        if hasChildren {
+            if !alreadySubOpen {
+                openSubmenu(depth, item.Id, false)
+            } else if !alreadyActive {
+                Rebuild()
+            }
+        } else if needsClose {
+            truncateOpenPath(depth)
+            Rebuild()
+        } else if !alreadyActive {
+            Rebuild()
         }
     }
 
-    private func CloseLevel(depth int32) {
+    private func activate(item MenuItem, depth int32) {
+        if item.Disabled || item.Separator {
+            return
+        }
+        if let children = item.Children && children.Count > 0 {
+            openSubmenu(depth, item.Id, true)
+            return
+        }
+        item.OnClick.Invoke()
+        Props.OnSelect.Invoke(item.Id)
+        if Props.DismissOnActivate ?? true {
+            Props.OnOpenChange.Invoke(false)
+        }
+    }
+
+    private func closeLevel(depth int32) {
         if depth == 0 {
-            InvokeInputCallback(current.OnOpenChange, false)
+            Props.OnOpenChange.Invoke(false)
             return
         }
-        let parentId = path.Count >= depth ? path[depth - 1]: ""
-        Truncate(depth - 1)
-        Focus(depth - 1, parentId)
-        Rebuild()
+        let parentId = openPath.Count >= depth ? openPath[depth - 1] : ""
+        truncateOpenPath(depth - 1)
+        if parentId != "" {
+            focusItem(depth - 1, parentId)
+        } else {
+            Rebuild()
+        }
     }
 
-    private func SubmenuPlacement() PopoverPlacement -> current.SubmenuPlacement ??
-        (theme.RightToLeft ? PopoverPlacement.LeftStart: PopoverPlacement.RightStart)
-
-    private func OpensLeft() bool -> SubmenuPlacement() == PopoverPlacement.LeftStart
-
-    private func KeyDown(source[]MenuItem, depth int32, id string, event KeyEvent) {
-        let search = typeAhead[depth]
-        search.ActiveId = id
-        if search.HandleKey(event) {
-            return
+    private func handleKey(levelItems IReadOnlyList[MenuItem], item MenuItem, depth int32, e KeyEvent) bool {
+        if item.Disabled || item.Separator {
+            return false
         }
-        if event.Key == Key.Up || event.Key == Key.Down || event.Key == Key.Home || event.Key == Key.End {
-            event.PreventDefault()
-            event.StopPropagation()
-            Move(source, depth, id, event.Key)
-        } else if event.Key == (OpensLeft() ? Key.Left: Key.Right) {
-            event.PreventDefault()
-            event.StopPropagation()
-            OpenChild(depth, id)
-        } else if event.Key == (OpensLeft() ? Key.Right: Key.Left) && depth > 0 {
-            event.PreventDefault()
-            event.StopPropagation()
-            CloseLevel(depth)
+        if typeAheads.TryGetValue(depth, out var search) {
+            search.ActiveId = item.Id
+            if search.HandleKey(e) {
+                return true
+            }
         }
+        if e.Key == Key.Up || e.Key == Key.Down || e.Key == Key.Home || e.Key == Key.End {
+            var current = -1
+            for index in 0 ... levelItems.Count {
+                if levelItems[index].Id == item.Id {
+                    current = index
+                    break
+                }
+            }
+            let next = RovingFocus.Next[MenuItem](
+                levelItems,
+                current,
+                e.Key,
+                AccessibilityOrientation.Vertical,
+                true,
+                (x MenuItem) -> x.Separator || x.Disabled,
+                rightToLeft
+            )
+            if next >= 0 {
+                e.PreventDefault()
+                e.StopPropagation()
+                focusItem(depth, levelItems[next].Id)
+                return true
+            }
+            return false
+        }
+        let openKey = opensLeft() ? Key.Left : Key.Right
+        let closeKey = opensLeft() ? Key.Right : Key.Left
+        if e.Key == openKey {
+            if let children = item.Children && children.Count > 0 {
+                e.PreventDefault()
+                e.StopPropagation()
+                openSubmenu(depth, item.Id, true)
+                return true
+            }
+            return false
+        }
+        if depth > 0 && (e.Key == closeKey || e.Key == Key.Escape) {
+            e.PreventDefault()
+            e.StopPropagation()
+            closeLevel(depth)
+            return true
+        }
+        return false
+    }
+
+    shared {
+        private let transparentStyle Style = Style{Padding: 0.0, BackgroundColor: Color.Transparent, BorderWidth: 0.0,}
+
+        private func transparentPopoverStyle() Style -> transparentStyle
     }
 }

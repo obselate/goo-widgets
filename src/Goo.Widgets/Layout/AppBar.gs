@@ -1,190 +1,126 @@
-package Goo.Widgets.Layout
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
 
-/// An application header bar with slots, title/subtitle typography, bottom border, shadow, and custom factories.
+/// Displays an application header bar with leading, title, subtitle, and trailing slots.
 public data struct AppBar {
-    /// Optional leading slot element (e.g. navigation icon or drawer toggle).
-    var Leading Blob?
-    /// Primary title text. Nil resolves to an empty string.
-    var Title string?
-    /// Optional subtitle text displayed beneath the title.
-    var Subtitle string?
-    /// Optional trailing slot element (e.g. actions or profile menu).
-    var Trailing Blob?
-    /// Accessible group name. Nil resolves to the resolved Title.
-    var AccessibilityName string?
-    /// Accessible heading level for the title Text. Zero or default resolves to 1.
-    var HeadingLevel int32
-    /// Bar width. Nil resolves to Percent(100.0).
-    var Width Length?
-    /// Bar height. Nil uses the nearest theme spacing.
-    var Height Length?
-    /// Bar background color. Nil uses the nearest theme.
-    var BackgroundColor Color?
-    /// Inherited title and content text color. Nil uses the nearest theme.
-    var TextColor Color?
-    /// Subtitle text color. Nil uses the nearest theme.
-    var SubtitleColor Color?
-    /// Bottom border color. Nil uses the nearest theme.
-    var BorderColor Color?
-    /// Horizontal padding on left and right edges. Nil uses the nearest theme padding; explicit zero is preserved.
-    var PaddingHorizontal float64?
-    /// Spacing between slots and the title content stack. Nil uses the nearest theme gap; explicit zero is preserved.
-    var Gap float64?
-    /// Spacing between title and subtitle inside the content stack. Nil uses the nearest theme spacing; explicit zero is preserved.
-    var TitleGap float64?
-    /// Title text font size. Nil uses the nearest theme heading font size.
-    var TitleFontSize float64?
-    /// Title text font weight. Nil uses the nearest theme heading font weight.
-    var TitleFontWeight int32?
-    /// Subtitle text font size. Nil uses the nearest theme caption font size.
-    var SubtitleFontSize float64?
-    /// Subtitle text font weight. Nil uses the nearest theme caption font weight.
-    var SubtitleFontWeight int32?
-    /// Bottom border width. Nil uses the nearest theme border width; explicit zero is preserved.
-    var BorderWidth float64?
-    /// Optional authored shadow. Nil leaves the bar unshadowed.
-    var BoxShadow BoxShadow?
-    /// Bar opacity. Nil resolves to 1.0; explicit zero is preserved.
-    var Opacity float64?
-    /// Optional font family applied to default title and subtitle Text elements.
-    var FontFamily string?
-    /// Transform applied to the root container. Nil resolves to identity.
-    var Transform PanelTransform?
-    /// Custom factory for the title Text element. Receives resolved props.
-    /// Return a fresh element or the supplied default.
-    var CreateTitle Func[AppBar, Text]?
-    /// Custom factory for the subtitle Text element. Receives resolved props.
-    /// Return a fresh element or the supplied default.
-    var CreateSubtitle Func[AppBar, Text]?
-    /// Custom factory for the root Container. Receives resolved props and slot/text primitives directly.
-    /// Return a fresh element or the supplied default.
-    var CreateRoot Func[AppBar, Blob?, Text, Text?, Blob?, Container]?
+    private var key string?
+    private var handle ElementHandle?
+    private var leading Blob?
+    private var title string?
+    private var subtitle string?
+    private var trailing Blob?
+    private var headingLevel int32?
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
 
-    /// Builds a fresh Goo element tree after resolving props and factories.
+    /// Creates an empty application bar.
+    public init() { }
+
+    /// Creates an application bar with a title and optional leading and trailing slots.
+    public init(title string, leading Blob? = nil, trailing Blob? = nil) {
+        this.title = title
+        this.leading = leading
+        this.trailing = trailing
+    }
+
+    /// Gets or initializes the reconciliation key.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets or initializes the element handle bound to the bar root.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets or initializes optional leading content rendered before the title stack.
+    public prop Leading Blob? {
+        get -> leading;
+        init -> leading = value
+    }
+    /// Gets or initializes the primary heading text.
+    public prop Title string? {
+        get -> title;
+        init -> title = value
+    }
+    /// Gets or initializes optional secondary subtitle text rendered below the title.
+    public prop Subtitle string? {
+        get -> subtitle;
+        init -> subtitle = value
+    }
+    /// Gets or initializes optional trailing content rendered at the end of the bar.
+    public prop Trailing Blob? {
+        get -> trailing;
+        init -> trailing = value
+    }
+    /// Gets or initializes the accessible heading level for Title. Nil uses 1.
+    public prop HeadingLevel int32? {
+        get -> headingLevel;
+        init -> headingLevel = value
+    }
+    /// Gets or initializes the accessible group name override. Nil falls back to Title.
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets or initializes additional theme class names applied to the bar root.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets or initializes the style override applied through BasedOn on the bar root.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+
+    /// Builds a fresh Goo element tree for this application bar.
     public func Build() Blob {
-        let theme = Theme.Read()
-        let createTitle = CreateTitle
-        let createSubtitle = CreateSubtitle
-        let createRoot = CreateRoot
-        let titleText = Title ?? ""
-        let defaultHeight Length = theme.Spacing * 14.0
-        let resolved = this with{
-            Title = titleText,
-            AccessibilityName = AccessibilityName ?? titleText,
-            HeadingLevel = if HeadingLevel == 0 {
-                1
-            } else {
-                HeadingLevel
-            },
-            Width = Width ?? Percent(100.0),
-            Height = Height ?? defaultHeight,
-            BackgroundColor = BackgroundColor ?? theme.CanvasColor,
-            TextColor = TextColor ?? theme.TextColor,
-            SubtitleColor = SubtitleColor ?? theme.MutedTextColor,
-            BorderColor = BorderColor ?? theme.BorderColor,
-            PaddingHorizontal = PaddingHorizontal ?? theme.PanelPadding,
-            Gap = Gap ?? theme.ControlGap,
-            TitleGap = TitleGap ?? theme.Spacing / 2.0,
-            FontFamily = FontFamily ?? theme.FontFamily,
-            TitleFontSize = TitleFontSize ?? theme.HeadingFontSize,
-            TitleFontWeight = TitleFontWeight ?? theme.HeadingFontWeight,
-            SubtitleFontSize = SubtitleFontSize ?? theme.CaptionFontSize,
-            SubtitleFontWeight = SubtitleFontWeight ?? theme.CaptionFontWeight,
-            BorderWidth = BorderWidth ?? theme.BorderWidth,
-            BoxShadow = BoxShadow ?? Goo.BoxShadow{},
-            Opacity = Opacity ?? 1.0,
-            Transform = Transform ?? PanelTransform{},
-            CreateTitle = nil,
-            CreateSubtitle = nil,
-            CreateRoot = nil,
+        let tokens = WidgetStyles.Read()
+        let level = headingLevel ?? 1
+        let root = Row{
+            Key: key,
+            Handle: handle,
+            DefaultStyle: tokens.AppBarDefault,
+            Class: WidgetStyles.MergeClass("panel", className),
+            BasedOn: style,
+            Accessibility: Accessibility{Role: AccessibilityRole.Group, Name: accessibilityName ?? title ?? ""},
         }
-
-        let title = if let createTitle = createTitle {
-            createTitle(resolved)
-        } else {
-            let titleAccessibility = Accessibility{
-                Role: AccessibilityRole.Heading,
-                Name: resolved.Title!!,
-                Level: resolved.HeadingLevel
-            }
-            let value = Text{
-                Content: resolved.Title!!,
-                FontSize: resolved.TitleFontSize!!,
-                FontWeight: resolved.TitleFontWeight!!,
-                Accessibility: titleAccessibility
-            }
-            if let fontFamily = resolved.FontFamily {
-                value.FontFamily = fontFamily
-            }
-            value
+        if let leadingSlot = leading {
+            root.Add(leadingSlot)
         }
-
-        let subtitle Text? = if let subtitleText = resolved.Subtitle {
-            if let createSubtitle = createSubtitle {
-                createSubtitle(resolved)
-            } else {
-                let value = Text{
-                    Content: subtitleText,
-                    Color: resolved.SubtitleColor!!,
-                    FontSize: resolved.SubtitleFontSize!!,
-                    FontWeight: resolved.SubtitleFontWeight!!
+        let middle = Column{FlexGrow: 1.0, FlexShrink: 1.0, MinWidth: 0.0}
+        if let titleText = title {
+            middle.Add(
+                Text{
+                    Content: titleText,
+                    DefaultStyle: tokens.HeadingTextDefault,
+                    TextWrap: TextWrap.NoWrap,
+                    TextTrimming: TextTrimming.Ellipsis,
+                    Accessibility: Accessibility{Role: AccessibilityRole.Heading, Name: titleText, Level: level},
                 }
-                if let fontFamily = resolved.FontFamily {
-                    value.FontFamily = fontFamily
+            )
+        }
+        if let sub = subtitle {
+            middle.Add(
+                Text{
+                    Content: sub,
+                    DefaultStyle: tokens.MutedTextDefault,
+                    Class: "muted",
+                    TextWrap: TextWrap.NoWrap,
+                    TextTrimming: TextTrimming.Ellipsis,
                 }
-                value
-            }
-        } else {
-            nil
+            )
         }
-
-        if let createRoot = createRoot {
-            return createRoot(resolved, Leading, title, subtitle, Trailing)
-        }
-
-        let content = Container{
-            FlexDirection: FlexDirection.Column,
-            JustifyContent: JustifyContent.Center,
-            Gap: resolved.TitleGap!!,
-            FlexGrow: 1.0
-        }
-        content.Children.Add(Container(){title})
-        if let subtitle = subtitle {
-            content.Children.Add(Container(){subtitle})
-        }
-
-        let root = Container{
-            LineHeight: theme.LineHeight,
-            Width: resolved.Width!!,
-            Height: resolved.Height!!,
-            Padding: Edges{Right: resolved.PaddingHorizontal!!, Left: resolved.PaddingHorizontal!!},
-            BackgroundColor: resolved.BackgroundColor!!,
-            Color: resolved.TextColor!!,
-            BorderColor: Edges[Color]{Bottom: resolved.BorderColor!!},
-            BorderWidth: Edges{Bottom: resolved.BorderWidth!!},
-            BoxShadow: resolved.BoxShadow!!,
-            Opacity: resolved.Opacity!!,
-            Transform: resolved.Transform!!,
-            Overflow: Overflow.Hidden,
-            FlexDirection: FlexDirection.Row,
-            AlignItems: AlignItems.Center,
-            Gap: resolved.Gap!!,
-            Accessibility: Accessibility{Role: AccessibilityRole.Group, Name: resolved.AccessibilityName!!},
-        }
-
-        if let leading = Leading {
-            root.Children.Add(Container(){leading})
-        }
-        root.Children.Add(content)
-        if let trailing = Trailing {
-            root.Children.Add(Container(){trailing})
+        root.Add(middle)
+        if let trailingSlot = trailing {
+            root.Add(trailingSlot)
         }
         return root
     }
-}
 
-/// Builds a fresh Goo tree for a Blob slot.
-public func operator implicit (w AppBar) Blob -> w.Build()
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget AppBar) Blob -> widget.Build()
+}

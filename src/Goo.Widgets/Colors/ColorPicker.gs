@@ -1,260 +1,382 @@
-package Goo.Widgets.Colors
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
-import Goo.Widgets.Inputs
 import System
 import System.Globalization
 
-/// Immutable input for a mounted ColorPicker.
-public data struct ColorPickerInput {
-    /// Current packed 24-bit sRGB value.
-    var Value int32
-    /// Initial color model and any later external mode change. Nil initially resolves to OKLCH.
-    var Mode ColorMode?
-    /// Accessible name. Nil resolves to Color picker.
-    var AccessibilityName string?
-    /// Receives preview colors during pointer and keyboard input.
-    var OnChange Action[int32]?
-    /// Receives the final color after pointer, keyboard, or accessibility input.
-    var OnCommit Action[int32]?
-    /// Receives color-model changes made by the built-in mode buttons.
-    var OnModeChange Action[ColorMode]?
-    /// Whether the picker rejects input.
-    var Disabled bool
-    /// Whether to show only the wheel and tone slider.
-    var Compact bool
-    /// Wheel width and height. Nil resolves to 240.0.
-    var WheelSize float64?
-    /// Tone slider height. Nil uses the theme control height.
-    var ToneSliderHeight float64?
-    /// Gap between the wheel and slider. Nil uses the theme's gap.
-    var Gap float64?
-    /// Marker diameter. Nil resolves to 22.0.
-    var MarkerSize float64?
-    /// Marker border color. Nil uses the theme's text color.
-    var MarkerBorderColor Color?
-    /// Focus outline color. Nil uses the nearest theme.
-    var FocusOutlineColor Color?
-    /// Optional base style for the picker root.
-    var RootStyle Style?
-    /// Optional base style for the interactive wheel.
-    var WheelStyle Style?
-    /// Optional base style for the wheel marker.
-    var MarkerStyle Style?
-    /// Creates the marker from resolved props and current color coordinates.
-    /// Hosts must not change state in this callback.
-    /// Return a fresh element or the supplied default.
-    var CreateMarker Func[ColorPickerInput, int32, float64, float64, Blob]?
-    /// Replaces the default full or compact composition from resolved props, wheel, and tone slider.
-    /// Hosts must not change state in this callback.
-    /// Return a fresh element or the supplied default.
-    var CreateRoot Func[ColorPickerInput, Blob, Blob, Container]?
+/// Displays a single-color HSL, HSV, or OKLCH picker with a dynamic color wheel, tone slider, optional alpha slider, and hex input.
+public data struct ColorPicker {
+    private var key string?
+    private var handle ElementHandle?
+    private var value Color
+    private var mode ColorMode?
+    private var showAlpha bool
+    private var showHexInput bool?
+    private var compact bool
+    private var wheelSize float64?
+    private var markerSize float64?
+    private var density Density
+    private var readOnly bool
+    private var disabled bool
+    private var onChange Callback[Color]
+    private var onCommit Callback[Color]
+    private var onModeChange Callback[ColorMode]
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
+    private var wheelStyle Style?
+    private var sliderStyle Style?
+    private var swatchStyle Style?
+
+    /// Creates a color picker initialized with opaque black in OKLCH mode.
+    public init() { }
+
+    /// Creates a color picker with an initial color, optional change callback, and optional color model.
+    public init(value Color, onChange Callback[Color] = default(Callback[Color]), mode ColorMode? = nil) {
+        this.value = value
+        this.onChange = onChange
+        this.mode = mode
+    }
+
+    /// Gets the reconciliation key for the mounted color picker cell.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets the element handle bound to the root container.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets the controlled color value.
+    public prop Value Color {
+        get -> value;
+        init -> this.value = value
+    }
+    /// Gets the initial or controlled color model. Nil defaults to OKLCH.
+    public prop Mode ColorMode? {
+        get -> mode;
+        init -> mode = value
+    }
+    /// Gets whether an alpha slider and alpha channel editing are shown.
+    public prop ShowAlpha bool {
+        get -> showAlpha;
+        init -> showAlpha = value
+    }
+    /// Gets whether the swatch and editable hex input row are shown. Nil defaults to true when not compact.
+    public prop ShowHexInput bool? {
+        get -> showHexInput;
+        init -> showHexInput = value
+    }
+    /// Gets whether to hide the mode selector and default hex input row.
+    public prop Compact bool {
+        get -> compact;
+        init -> compact = value
+    }
+    /// Gets the diameter of the color wheel in pixels. Nil uses 240.0.
+    public prop WheelSize float64? {
+        get -> wheelSize;
+        init -> wheelSize = value
+    }
+    /// Gets the diameter of the wheel selection marker in pixels. Nil uses 22.0.
+    public prop MarkerSize float64? {
+        get -> markerSize;
+        init -> markerSize = value
+    }
+    /// Gets the control density applied to mode toggles, sliders, and hex input.
+    public prop Density Density {
+        get -> density;
+        init -> density = value
+    }
+    /// Gets whether edits are prevented while keeping controls inspectable.
+    public prop ReadOnly bool {
+        get -> readOnly;
+        init -> readOnly = value
+    }
+    /// Gets whether user interaction is rejected and disabled styling is applied.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
+    /// Gets the callback invoked with preview colors during pointer, keyboard, or text input.
+    public prop OnChange Callback[Color] {
+        get -> onChange;
+        init -> onChange = value
+    }
+    /// Gets the callback invoked when a color selection is committed.
+    public prop OnCommit Callback[Color] {
+        get -> onCommit;
+        init -> onCommit = value
+    }
+    /// Gets the callback invoked when the user switches the color model.
+    public prop OnModeChange Callback[ColorMode] {
+        get -> onModeChange;
+        init -> onModeChange = value
+    }
+    /// Gets the accessible name prefix. Nil uses "Color picker".
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets additional style classes merged onto the root container.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets an optional style override applied through BasedOn on the root container.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+    /// Gets an optional style override applied through BasedOn on the interactive wheel.
+    public prop WheelStyle Style? {
+        get -> wheelStyle;
+        init -> wheelStyle = value
+    }
+    /// Gets an optional style override applied through BasedOn on the tone and alpha sliders.
+    public prop SliderStyle Style? {
+        get -> sliderStyle;
+        init -> sliderStyle = value
+    }
+    /// Gets an optional style override applied through BasedOn on the preview color swatch.
+    public prop SwatchStyle Style? {
+        get -> swatchStyle;
+        init -> swatchStyle = value
+    }
+
+    /// Mounts a stateful color picker cell for these props.
+    public func Build() Blob -> Cell.Mount[ColorPicker, ColorPickerCell](this, Key)
+
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget ColorPicker) Blob -> widget.Build()
 }
 
-/// A single-color HSL, HSV, or OKLCH picker with a retained color-wheel image.
-public open class ColorPicker : Cell[ColorPickerInput], IDisposable {
-    private let wheelHandle ElementHandle = ElementHandle{}
+internal class ColorPickerCell : Cell[ColorPicker], IDisposable {
+    private let wheelHandle ElementHandle = ElementHandle()
     private let wheelSource ColorWheelSource = ColorWheelSource(384)
-    private var resolved ColorPickerInput
-    private var theme Theme
-    private var currentRgb int32
-    private var currentMode ColorMode
+    private var currentColor Color = Color.Black
+    private var currentMode ColorMode = ColorMode.Oklch
     private var lastExternalMode ColorMode?
+    private var lastShowAlpha bool
     private var hue float64
     private var radius float64
     private var tone float64
+    private var hexDraft string = "#000000"
+    private var hexEditing bool
+    private var hexInvalid bool
     private var initialized bool
+    private var disposed bool
 
-    /// Releases the retained wheel image when Goo unmounts this cell.
+    public init() { }
+
     public func Dispose() {
+        if disposed {
+            return
+        }
+        disposed = true
         wheelSource.Dispose()
     }
 
-    protected override func Build(input ColorPickerInput) Blob {
-        theme = Theme.Read()
-        resolved = Resolve(input)
-        if !initialized {
-            currentRgb = input.Value
-            currentMode = input.Mode ?? ColorMode.Oklch
-            lastExternalMode = input.Mode
-            ReadCoordinates(currentRgb)
-            initialized = true
-        } else {
-            var coordinatesChanged = false
-            if input.Mode != lastExternalMode {
-                lastExternalMode = input.Mode
-                if let externalMode = input.Mode {
-                    if externalMode != currentMode {
-                        currentMode = externalMode
-                        coordinatesChanged = true
-                    }
-                }
-            }
-            if input.Value != currentRgb {
-                currentRgb = input.Value
-                coordinatesChanged = true
-            }
-            if coordinatesChanged {
-                ReadCoordinates(currentRgb)
-            }
-        }
-        resolved = resolved with{Value = currentRgb, Mode = currentMode}
-        wheelSource.Update(currentMode, tone)
-        let wheel = BuildWheel()
-        let slider = Cell.Mount[SliderInput, Slider](
-            "color-tone",
-            SliderInput{
-                Value: tone,
-                Minimum: 0.0,
-                Maximum: 1.0,
-                Step: 0.01,
-                AccessibilityName: if currentMode == ColorMode.Hsv {
-                    theme.Text("Color value")
-                } else {
-                    theme.Text("Color lightness")
-                },
-                OnChange: (value float64) -> ToneChanged(value),
-                OnCommit: (value float64) -> ToneCommitted(value),
-                Disabled: resolved.Disabled,
-                Height: resolved.ToneSliderHeight!!,
-                TrackColor: Color.Transparent,
-                FillColor: Color.Transparent,
-                ThumbColor: ColorMath.GooColor(currentRgb),
-                ThumbBorderColor: resolved.MarkerBorderColor,
-                FocusOutlineColor: resolved.FocusOutlineColor,
-                TrackStyle: Style{BackgroundGradient: ToneGradient()},
-            }
-        )
-        if let createRoot = resolved.CreateRoot {
-            return createRoot(resolved, wheel, slider)
-        }
-        let root = Container{
-            LineHeight: theme.LineHeight,
-            Key: "color-picker",
-            Width: resolved.WheelSize!!,
-            Gap: resolved.Gap!!,
-            AlignItems: AlignItems.Stretch,
-            BasedOn: resolved.RootStyle,
-        }
-        if !resolved.Compact {
-            root.Children.Add(BuildModeSelector())
-        }
-        root.Children.Add(wheel)
-        root.Children.Add(slider)
-        if !resolved.Compact {
-            root.Children.Add(BuildPreview())
-        }
-        return root
-    }
-
-    private func Resolve(input ColorPickerInput) ColorPickerInput {
-        if input.Value < 0 || input.Value > 0xFFFFFF {
-            throw ArgumentOutOfRangeException("Value")
-        }
-        let wheelSize = input.WheelSize ?? 240.0
-        let markerSize = input.MarkerSize ?? 22.0
-        let sliderHeight = input.ToneSliderHeight ?? theme.ControlHeight
+    protected override func Build() Blob {
+        let tokens = WidgetStyles.Read()
+        let props = Props
+        let wheelSize = props.WheelSize ?? 240.0
+        let markerSize = props.MarkerSize ?? 22.0
         if !Double.IsFinite(wheelSize) || wheelSize <= 0.0 {
             throw ArgumentOutOfRangeException("WheelSize")
         }
         if !Double.IsFinite(markerSize) || markerSize <= 0.0 {
             throw ArgumentOutOfRangeException("MarkerSize")
         }
-        if !Double.IsFinite(sliderHeight) || sliderHeight <= 0.0 {
-            throw ArgumentOutOfRangeException("ToneSliderHeight")
+        if let requestedMode = props.Mode {
+            if !Enum.IsDefined(requestedMode) {
+                throw ArgumentOutOfRangeException("Mode")
+            }
         }
-        return input with{
-            AccessibilityName = input.AccessibilityName ?? theme.Text("Color picker"),
-            WheelSize = wheelSize,
-            ToneSliderHeight = sliderHeight,
-            Gap = input.Gap ?? theme.ControlGap,
-            MarkerSize = markerSize,
-            MarkerBorderColor = input.MarkerBorderColor ?? theme.TextColor,
-            FocusOutlineColor = input.FocusOutlineColor ?? theme.FocusColor,
+
+        let effectiveColor = resolveColor(props)
+        if !initialized {
+            currentColor = effectiveColor
+            currentMode = props.Mode ?? ColorMode.Oklch
+            lastExternalMode = props.Mode
+            lastShowAlpha = props.ShowAlpha
+            readCoordinates(currentColor)
+            syncHex(props.ShowAlpha)
+            initialized = true
+        } else {
+            var coordinatesChanged = false
+            if props.Mode != lastExternalMode {
+                lastExternalMode = props.Mode
+                if let externalMode = props.Mode {
+                    if externalMode != currentMode {
+                        currentMode = externalMode
+                        coordinatesChanged = true
+                    }
+                }
+            }
+            if effectiveColor != currentColor {
+                currentColor = effectiveColor
+                coordinatesChanged = true
+                syncHex(props.ShowAlpha)
+            } else if props.ShowAlpha != lastShowAlpha {
+                lastShowAlpha = props.ShowAlpha
+                if !hexEditing {
+                    syncHex(props.ShowAlpha)
+                }
+            }
+            if coordinatesChanged {
+                readCoordinates(currentColor)
+            }
         }
+
+        wheelSource.Update(currentMode, tone)
+        let accessibilityName = props.AccessibilityName ?? "Color picker"
+        let editable = !props.Disabled && !props.ReadOnly
+        let showHex = props.ShowHexInput ?? !props.Compact
+
+        let root = Column{
+            Key: "color-picker",
+            Handle: props.Handle,
+            DefaultStyle: tokens.ColorPickerRootDefault,
+            Class: props.Class,
+            BasedOn: props.Style,
+        }
+        if props.WheelSize != nil {
+            root.Width = wheelSize
+        }
+
+        if !props.Compact {
+            root.Add(
+                ToggleGroup{
+                    Key: "color-modes",
+                    Items: []ToggleOption{
+                        ToggleOption("hsl", "HSL"),
+                        ToggleOption("hsv", "HSV"),
+                        ToggleOption("oklch", "OKLCH"),
+                    },
+                    SelectedId: modeId(currentMode),
+                    OnSelect: Callback[string]((id string) -> selectModeById(id)),
+                    Variant: ToggleGroupVariant.Segmented,
+                    Stretch: true,
+                    Density: props.Density,
+                    Disabled: props.Disabled || props.ReadOnly,
+                    AccessibilityName: "${accessibilityName} color model",
+                }.Build()
+            )
+        }
+
+        root.Add(buildWheel(props, tokens, wheelSize, markerSize, accessibilityName, editable))
+
+        root.Add(
+            Slider{
+                Key: "color-tone",
+                Value: tone,
+                Minimum: 0.0,
+                Maximum: 1.0,
+                Step: 0.01,
+                Density: props.Density,
+                ReadOnly: props.ReadOnly,
+                Disabled: props.Disabled,
+                AccessibilityName: currentMode == ColorMode.Hsv ? "Color value" : "Color lightness",
+                OnChange: Callback[float64]((next float64) -> toneChanged(next)),
+                OnCommit: Callback[float64]((next float64) -> toneCommitted(next)),
+                Style: props.SliderStyle,
+                TrackStyle: Style{BackgroundGradient: toneGradient()},
+                FillStyle: Style{BackgroundColor: Color.Transparent},
+                ThumbStyle: Style{BackgroundColor: currentColor.WithAlpha(uint8(255)), BorderColor: tokens.Text},
+            }.Build()
+        )
+
+        if props.ShowAlpha {
+            root.Add(
+                Slider{
+                    Key: "color-alpha",
+                    Value: float64(currentColor.A) / 255.0,
+                    Minimum: 0.0,
+                    Maximum: 1.0,
+                    Step: 0.01,
+                    Density: props.Density,
+                    ReadOnly: props.ReadOnly,
+                    Disabled: props.Disabled,
+                    AccessibilityName: "Alpha",
+                    OnChange: Callback[float64]((next float64) -> alphaChanged(next)),
+                    OnCommit: Callback[float64]((next float64) -> alphaCommitted(next)),
+                    Style: props.SliderStyle,
+                    TrackStyle: Style{BackgroundGradient: alphaGradient()},
+                    FillStyle: Style{BackgroundColor: Color.Transparent},
+                    ThumbStyle: Style{BackgroundColor: currentColor, BorderColor: tokens.Text},
+                }.Build()
+            )
+        }
+
+        if showHex {
+            root.Add(buildHexRow(props, tokens))
+        }
+
+        return root
     }
 
-    private func BuildWheel() Blob {
+    private func buildWheel(
+        props ColorPicker,
+        tokens WidgetTokens,
+        wheelSize float64,
+        markerSize float64,
+        accessibilityName string,
+        editable bool
+    ) Blob {
         let x = Math.Cos(hue * Math.PI / 180.0) * radius
         let y = Math.Sin(hue * Math.PI / 180.0) * radius
-        let marker = if let createMarker = resolved.CreateMarker {
-            createMarker(resolved, currentRgb, hue, radius)
-        } else {
-            Container{
-                Key: "color-marker",
-                Position: PositionType.Absolute,
-                Left: Percent(50.0 + x * 50.0),
-                Top: Percent(50.0 + y * 50.0),
-                Margin: Edges{Top: -resolved.MarkerSize!! / 2.0, Left: -resolved.MarkerSize!! / 2.0},
-                Width: resolved.MarkerSize!!,
-                Height: resolved.MarkerSize!!,
-                BorderRadius: resolved.MarkerSize!! / 2.0,
-                BorderWidth: 3.0,
-                BorderColor: resolved.MarkerBorderColor!!,
-                BackgroundColor: ColorMath.GooColor(currentRgb),
-                BasedOn: resolved.MarkerStyle,
-                HitTestSelf: false,
-                Accessibility: Accessibility{Hidden: true},
-            }
+        let marker = Container{
+            Key: "color-marker",
+            DefaultStyle: tokens.ColorMarkerDefault,
+            Left: Length.Percent(50.0 + x * 50.0),
+            Top: Length.Percent(50.0 + y * 50.0),
+            Margin: Edges{Top: -markerSize * 0.5, Left: -markerSize * 0.5},
+            Width: markerSize,
+            Height: markerSize,
+            BorderRadius: markerSize * 0.5,
+            BackgroundColor: currentColor.WithAlpha(uint8(255)),
+            Accessibility: Accessibility{Hidden: true},
         }
-        let valueText = Math.Round(hue).ToString(CultureInfo.InvariantCulture) + "," + Math.Round(radius * 100.0)
-            .ToString(CultureInfo.InvariantCulture)
-        let accessibility = if resolved.Disabled {
-            Accessibility{
-                Role: AccessibilityRole.Generic,
-                Name: resolved.AccessibilityName!!+ " color wheel",
-                Value: valueText,
-                ReadOnly: true,
-            }
+        let valueText = Math.Round(hue).ToString(CultureInfo.InvariantCulture)
+        + ","
+        + Math.Round(radius * 100.0).ToString(CultureInfo.InvariantCulture)
+        let actions = editable ? []AccessibilityAction{AccessibilityAction.SetValue} : []AccessibilityAction{}
+        let onAction((AccessibilityActionRequest) -> bool)? = if editable {
+            (req AccessibilityActionRequest) -> handleAccessibility(req)
         } else {
-            Accessibility{
-                Role: AccessibilityRole.Generic,
-                Name: resolved.AccessibilityName!!+ " color wheel",
-                Value: valueText,
-                ReadOnly: false,
-                Actions: []AccessibilityAction{AccessibilityAction.SetValue},
-                OnAction: (request AccessibilityActionRequest) -> HandleAccessibility(request),
-            }
+            nil
         }
+
         let wheel = Container{
             Key: "color-wheel",
             Handle: wheelHandle,
-            Width: resolved.WheelSize!!,
-            Height: resolved.WheelSize!!,
-            FlexShrink: 0.0,
-            Position: PositionType.Relative,
-            BorderRadius: resolved.WheelSize!! / 2.0,
-            Cursor: if resolved.Disabled {
-                Cursor.Default
-            } else {
-                Cursor.Pointer
-            },
-            Disabled: resolved.Disabled,
-            Focusable: !resolved.Disabled,
-            HitTestSelf: !resolved.Disabled,
-            FocusStyle: Style{OutlineColor: resolved.FocusOutlineColor!!},
-            TransitionMs: theme.TransitionMs,
-            TransitionEasing: Easing.EaseOut,
-            TransitionProperties: theme.InteractionTransitions,
-            Opacity: resolved.Disabled ? theme.DisabledOpacity: 1.0,
-            BasedOn: resolved.WheelStyle,
-            Accessibility: accessibility,
-            OnPointerDrag: Drag,
-            KeyBindings: []KeyBinding{
-                KeyBinding{Key: Key.Home, OnPress: () -> KeyAction(Key.Home)},
-                KeyBinding{Key: Key.End, OnPress: () -> KeyAction(Key.End)},
-                KeyBinding{Key: Key.Left, Repeat: true, OnPress: () -> KeyAction(Key.Left)},
-                KeyBinding{Key: Key.Right, Repeat: true, OnPress: () -> KeyAction(Key.Right)},
-                KeyBinding{Key: Key.Up, Repeat: true, OnPress: () -> KeyAction(Key.Up)},
-                KeyBinding{Key: Key.Down, Repeat: true, OnPress: () -> KeyAction(Key.Down)},
+            DefaultStyle: tokens.ColorWheelDefault,
+            Width: wheelSize,
+            Height: wheelSize,
+            BorderRadius: wheelSize * 0.5,
+            Cursor: editable ? Cursor.Pointer : Cursor.Default,
+            Disabled: props.Disabled,
+            Focusable: !props.Disabled,
+            HitTestSelf: !props.Disabled,
+            Opacity: props.Disabled ? tokens.DisabledOpacity : 1.0,
+            BasedOn: props.WheelStyle,
+            OnPointerDrag: (e PointerDragEvent) -> drag(e),
+            OnKeyDown: (e KeyEvent) -> handleWheelKey(e),
+            Accessibility: Accessibility{
+                Role: AccessibilityRole.Generic,
+                Name: "${accessibilityName} color wheel",
+                Value: valueText,
+                ReadOnly: !editable,
+                Actions: actions,
+                OnAction: onAction,
             },
             Image{
                 Key: "color-wheel-image",
-                Source: wheelSource,
-                Fit: ImageFit.Contain,
-                Width: Percent(100.0),
-                Height: Percent(100.0),
+                Source: wheelSource.Source,
+                Fit: ContentFit.Contain,
+                Width: Length.Percent(100.0),
+                Height: Length.Percent(100.0),
                 Accessibility: Accessibility{Hidden: true},
             },
             Container{
@@ -262,161 +384,199 @@ public open class ColorPicker : Cell[ColorPickerInput], IDisposable {
                 Position: PositionType.Absolute,
                 Left: 0.0,
                 Top: 0.0,
-                Width: Percent(100.0),
-                Height: Percent(100.0),
+                Width: Length.Percent(100.0),
+                Height: Length.Percent(100.0),
                 HitTestSelf: false,
                 marker,
             },
         }
-        theme.ApplyInteraction(wheel, InteractionFamily.Field)
         return wheel
     }
 
-    private func BuildModeSelector() Blob -> Container{
-        Key: "color-modes",
-        FlexDirection: FlexDirection.Row,
-        Gap: theme.ControlGap,
-        Accessibility: Accessibility{
-            Role: AccessibilityRole.Group,
-            Name: resolved.AccessibilityName!!+ " color model",
-        },
-        BuildModeButton(ColorMode.Hsl, "HSL"),
-        BuildModeButton(ColorMode.Hsv, "HSV"),
-        BuildModeButton(ColorMode.Oklch, "OKLCH"),
-    }
-
-    private func BuildModeButton(mode ColorMode, label string) Blob {
-        let button = Button{
-            Key: "color-mode-" + label,
-            Height: theme.ControlHeight,
+    private func buildHexRow(props ColorPicker, tokens WidgetTokens) Blob {
+        let hexLabel = ColorMathHelpers.FormatHex(currentColor, props.ShowAlpha)
+        let swatch = Container{
+            Key: "color-preview-swatch",
+            DefaultStyle: tokens.ColorSwatchDefault,
+            BackgroundColor: currentColor,
+            BasedOn: props.SwatchStyle,
+            Accessibility: Accessibility{Role: AccessibilityRole.Image, Name: "Selected color ${hexLabel}"},
+        }
+        let hexEntry = TextEntry{
+            Key: "color-hex-input",
+            Value: hexDraft,
+            DefaultStyle: tokens.TextEntryDefault(hexInvalid),
+            Width: Length.Auto,
             FlexGrow: 1.0,
-            Padding: Edges{Right: theme.ControlPadding, Left: theme.ControlPadding},
-            BorderRadius: theme.ControlRadius!!,
-            BorderWidth: theme.HighContrast ? theme.BorderWidth: 0,
-            BorderColor: Color.Transparent,
-            BackgroundColor: currentMode == mode ? theme.SelectedFill(theme.ActiveColor): theme.PanelColor,
-            Color: currentMode == mode ? theme.SelectedText(theme.TextColor): theme.TextColor,
-            DisabledStyle: currentMode == mode ? Style{
-                BackgroundColor: theme.SelectedFill(theme.ActiveColor),
-                Color: theme.SelectedText(theme.TextColor),
-                Opacity: theme.DisabledOpacity,
-            }: nil,
-            TransitionMs: theme.TransitionMs,
-            TransitionEasing: Easing.EaseOut,
-            TransitionProperties: theme.InteractionTransitions,
-            Cursor: if resolved.Disabled {
-                Cursor.Default
-            } else {
-                Cursor.Pointer
-            },
-            Disabled: resolved.Disabled,
-            Focusable: !resolved.Disabled,
+            FlexBasis: 0.0,
+            MinWidth: 0.0,
+            FontFamily: tokens.MonoFontFamily,
+            Disabled: props.Disabled,
+            ReadOnly: props.ReadOnly,
+            Focusable: !props.Disabled,
+            OnChange: props.Disabled || props.ReadOnly
+            ? Callback[string].Empty
+            : Callback[string]((text string) -> onHexChange(text)),
+            OnSubmit: props.Disabled || props.ReadOnly
+            ? Callback[string].Empty
+            : Callback[string]((_ string) -> commitHex()),
+            OnBlur: (_ FocusEvent) -> commitHex(),
             Accessibility: Accessibility{
-                Role: AccessibilityRole.Button,
-                Name: theme.Text("Use {0} color model", label),
-                Selected: currentMode == mode,
-            },
-            OnClick: () -> SelectMode(mode),
-            Text{
-                Key: "color-mode-label-" + label,
-                Content: label,
-                FontFamily: theme.FontFamily,
-                FontSize: theme.LabelFontSize,
-                FontWeight: theme.LabelFontWeight,
+                Role: AccessibilityRole.TextInput,
+                Name: "Hex color",
+                Invalid: hexInvalid,
+                ReadOnly: props.ReadOnly,
             },
         }
-        theme.ApplyInteraction(button, InteractionFamily.Toggle, currentMode == mode)
-        WidgetKeyBindings.BindActivation(button)
-        return button
+        if props.Density != Density.Standard {
+            hexEntry.BasedOn = tokens.EntryDensityLayout(props.Density)
+        }
+        return Row{
+            Key: "color-preview",
+            Width: Length.Percent(100.0),
+            AlignItems: AlignItems.Center,
+            Gap: tokens.ControlGap,
+            swatch,
+            hexEntry,
+        }
     }
 
-    private func BuildPreview() Blob -> Container{
-        Key: "color-preview",
-        Height: 48.0,
-        FlexDirection: FlexDirection.Row,
-        AlignItems: AlignItems.Center,
-        Gap: theme.ControlGap,
-        Container{
-            Key: "color-preview-swatch",
-            Width: 48.0,
-            Height: 48.0,
-            BorderRadius: theme.ControlRadius!!,
-            BorderWidth: theme.BorderWidth,
-            BorderColor: theme.InputBorderColor,
-            BackgroundColor: ColorMath.GooColor(currentRgb),
-            Accessibility: Accessibility{
-                Role: AccessibilityRole.Image,
-                Name: theme.Text("Selected color #{0}", ColorMath.Hex(currentRgb)),
-            },
-        },
-        Text{
-            Key: "color-preview-hex",
-            Content: "#" + ColorMath.Hex(currentRgb),
-            FontFamily: theme.MonoFontFamily,
-            FontSize: theme.FontSize,
-            FontWeight: theme.FontWeight,
-            Color: theme.TextColor,
-        },
+    private func resolveColor(props ColorPicker) Color -> if !props.ShowAlpha && props.Value == default(Color) {
+        Color(uint8(0), uint8(0), uint8(0), uint8(255))
+    } else {
+        props.Value
     }
 
-    private func SelectMode(mode ColorMode) {
-        if resolved.Disabled || mode == currentMode {
+    private func syncHex(includeAlpha bool) {
+        hexDraft = ColorMathHelpers.FormatHex(currentColor, includeAlpha)
+        hexEditing = false
+        hexInvalid = false
+    }
+
+    private func modeId(mode ColorMode) string -> switch mode {
+        case ColorMode.Hsl: "hsl"
+        case ColorMode.Hsv: "hsv"
+        default: "oklch"
+    }
+
+    private func selectModeById(id string) {
+        let next = switch id {
+            case "hsl": ColorMode.Hsl
+            case "hsv": ColorMode.Hsv
+            default: ColorMode.Oklch
+        }
+        if Props.Disabled || Props.ReadOnly || next == currentMode {
             return
         }
-        currentMode = mode
-        ReadCoordinates(currentRgb)
-        InvokeInputCallback(resolved.OnModeChange, mode)
+        currentMode = next
+        readCoordinates(currentColor)
+        Props.OnModeChange.Invoke(next)
         Rebuild()
     }
 
-    private func ReadCoordinates(rgb int32) {
+    private func readCoordinates(color Color) {
         if currentMode == ColorMode.Hsl {
-            let color = HslColor.FromRgb(rgb)
-            hue = color.Hue
-            radius = color.Saturation
-            tone = color.Lightness
+            let hsl = HslColor.FromColor(color)
+            hue = hsl.Hue
+            radius = hsl.Saturation
+            tone = hsl.Lightness
         } else if currentMode == ColorMode.Hsv {
-            let color = HsvColor.FromRgb(rgb)
-            hue = color.Hue
-            radius = color.Saturation
-            tone = color.Value
+            let hsv = HsvColor.FromColor(color)
+            hue = hsv.Hue
+            radius = hsv.Saturation
+            tone = hsv.Value
         } else {
-            let color = OklchColor.FromRgb(rgb)
-            hue = color.Hue
-            tone = color.Lightness
+            let oklch = OklchColor.FromColor(color)
+            hue = oklch.Hue
+            tone = oklch.Lightness
             let maximum = OklchColor.MaxChroma(tone, hue)
             radius = if maximum <= 0.000001 {
                 0.0
             } else {
-                Math.Clamp(color.Chroma / maximum, 0.0, 1.0)
+                Math.Clamp(oklch.Chroma / maximum, 0.0, 1.0)
             }
         }
     }
 
-    private func UpdateColor(commit bool) {
-        let next = ColorWheelSource.Sample(currentMode, hue, radius, tone)
-        if next != currentRgb {
-            currentRgb = next
-            InvokeInputCallback(resolved.OnChange, next)
+    private func applyColor(next Color, commit bool) {
+        if next != currentColor {
+            currentColor = next
+            syncHex(Props.ShowAlpha)
+            Props.OnChange.Invoke(next)
         }
         if commit {
-            InvokeInputCallback(resolved.OnCommit, currentRgb)
+            Props.OnCommit.Invoke(currentColor)
         }
     }
 
-    private func ToneChanged(value float64) {
-        tone = value
-        UpdateColor(false)
+    private func updateColor(commit bool) {
+        let next = ColorWheelSource.Sample(currentMode, hue, radius, tone, currentColor.A)
+        applyColor(next, commit)
+    }
+
+    private func toneChanged(value float64) {
+        tone = Math.Clamp(value, 0.0, 1.0)
+        updateColor(false)
         Rebuild()
     }
 
-    private func ToneCommitted(value float64) {
-        tone = value
-        UpdateColor(true)
+    private func toneCommitted(value float64) {
+        tone = Math.Clamp(value, 0.0, 1.0)
+        updateColor(true)
         Rebuild()
     }
 
-    private func CoordinatesFromPointer(e PointerDragEvent) {
+    private func alphaChanged(value float64) {
+        let next = currentColor.WithAlpha(Math.Clamp(value, 0.0, 1.0))
+        applyColor(next, false)
+        Rebuild()
+    }
+
+    private func alphaCommitted(value float64) {
+        let next = currentColor.WithAlpha(Math.Clamp(value, 0.0, 1.0))
+        applyColor(next, true)
+        Rebuild()
+    }
+
+    private func onHexChange(text string) {
+        if Props.Disabled || Props.ReadOnly {
+            return
+        }
+        hexDraft = text ?? ""
+        hexEditing = true
+        hexInvalid = false
+        Rebuild()
+    }
+
+    private func commitHex() {
+        if Props.Disabled || Props.ReadOnly || !hexEditing {
+            return
+        }
+        let trimmed = hexDraft.Trim()
+        var parsed = default(Color)
+        var ok = Color.TryParse(trimmed, out parsed)
+        if !ok && trimmed.Length > 0 && trimmed[0] != '#' {
+            ok = Color.TryParse("#" + trimmed, out parsed)
+        }
+        if !ok {
+            hexInvalid = true
+            Rebuild()
+            return
+        }
+        let next = if !Props.ShowAlpha && parsed == default(Color) {
+            Color(uint8(0), uint8(0), uint8(0), uint8(255))
+        } else {
+            parsed
+        }
+        currentColor = next
+        readCoordinates(currentColor)
+        syncHex(Props.ShowAlpha)
+        Props.OnChange.Invoke(currentColor)
+        Props.OnCommit.Invoke(currentColor)
+        Rebuild()
+    }
+
+    private func coordinatesFromPointer(e PointerDragEvent) {
         let box = wheelHandle.BorderBox
         if box.Width <= 0.0 || box.Height <= 0.0 {
             return
@@ -425,84 +585,90 @@ public open class ColorPicker : Cell[ColorPickerInput], IDisposable {
         let y = 2.0 * (e.WindowPosition.Y - box.Y) / box.Height - 1.0
         let nextRadius = Math.Min(1.0, Math.Sqrt(x * x + y * y))
         if nextRadius >= 0.000001 {
-            hue = WrapHue(Math.Atan2(y, x) * 180.0 / Math.PI)
+            hue = ColorMathHelpers.WrapHue(Math.Atan2(y, x) * 180.0 / Math.PI)
         }
         radius = nextRadius
-        UpdateColor(false)
+        updateColor(false)
     }
 
-    private func Drag(e PointerDragEvent) {
-        if resolved.Disabled {
+    private func drag(e PointerDragEvent) {
+        if Props.Disabled || Props.ReadOnly {
             return
         }
         e.PreventDefault()
         if e.Phase == GesturePhase.Started {
-            wheelHandle.Focus()
+            let _ = wheelHandle.Focus()
         }
         if e.Phase == GesturePhase.Started || e.Phase == GesturePhase.Changed {
-            CoordinatesFromPointer(e)
+            coordinatesFromPointer(e)
+            Rebuild()
         } else if e.Phase == GesturePhase.Completed {
-            UpdateColor(true)
+            updateColor(true)
+            Rebuild()
         }
     }
 
-    private func KeyAction(key Key) {
-        if resolved.Disabled {
-            return
+    private func handleWheelKey(e KeyEvent) bool {
+        if Props.Disabled || Props.ReadOnly || e.Modifiers.HasCtrl || e.Modifiers.HasAlt || e.Modifiers.HasSuper {
+            return false
         }
-        if key == Key.Left {
-            hue = WrapHue(hue - 1.0)
-        } else if key == Key.Right {
-            hue = WrapHue(hue + 1.0)
-        } else if key == Key.Up {
+        if e.Key == Key.Left {
+            hue = ColorMathHelpers.WrapHue(hue - 1.0)
+        } else if e.Key == Key.Right {
+            hue = ColorMathHelpers.WrapHue(hue + 1.0)
+        } else if e.Key == Key.Up {
             radius = Math.Clamp(radius + 0.01, 0.0, 1.0)
-        } else if key == Key.Down {
+        } else if e.Key == Key.Down {
             radius = Math.Clamp(radius - 0.01, 0.0, 1.0)
-        } else if key == Key.Home {
+        } else if e.Key == Key.Home {
             radius = 0.0
-        } else if key == Key.End {
+        } else if e.Key == Key.End {
             radius = 1.0
         } else {
-            return
-        }
-        UpdateColor(true)
-    }
-
-    private func HandleAccessibility(request AccessibilityActionRequest) bool {
-        if resolved.Disabled {
             return false
         }
-        if request.Action != AccessibilityAction.SetValue {
-            return false
-        }
-        let parts = request.Value.Split(',')
-        if parts.Length != 2 {
-            return false
-        }
-        if !Double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var nextHue) ||
-            !Double.IsFinite(nextHue) {
-            return false
-        }
-        if !Double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var percentage) ||
-            !Double.IsFinite(percentage) {
-            return false
-        }
-        hue = WrapHue(nextHue)
-        radius = Math.Clamp(percentage / 100.0, 0.0, 1.0)
-        UpdateColor(true)
+        e.PreventDefault()
+        e.StopPropagation()
+        updateColor(true)
         Rebuild()
         return true
     }
 
-    private func ToneGradient() LinearGradient {
+    private func handleAccessibility(req AccessibilityActionRequest) bool {
+        if Props.Disabled || Props.ReadOnly || req.Action != AccessibilityAction.SetValue {
+            return false
+        }
+        let parts = req.Value.Split(',')
+        if parts.Length != 2 {
+            return false
+        }
+        if !Double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var nextHue)
+        || !Double.IsFinite(nextHue) {
+            return false
+        }
+        if !Double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var percentage)
+        || !Double.IsFinite(percentage) {
+            return false
+        }
+        hue = ColorMathHelpers.WrapHue(nextHue)
+        radius = Math.Clamp(percentage / 100.0, 0.0, 1.0)
+        updateColor(true)
+        Rebuild()
+        return true
+    }
+
+    private func toneGradient() LinearGradient {
         let stops = [17]GradientStop
         for index in 0 ... 17 {
             let offset = float64(index) / 16.0
-            stops[index] = GradientStop{
-                Offset: offset,
-                Color: ColorMath.GooColor(ColorWheelSource.Sample(currentMode, hue, radius, offset)),
-            }
+            stops[index] = GradientStop(offset, ColorWheelSource.Sample(currentMode, hue, radius, offset))
         }
         return LinearGradient(90.0, stops)
     }
+
+    private func alphaGradient() LinearGradient -> LinearGradient(
+        90.0,
+        GradientStop(0.0, currentColor.WithAlpha(uint8(0))),
+        GradientStop(1.0, currentColor.WithAlpha(uint8(255)))
+    )
 }

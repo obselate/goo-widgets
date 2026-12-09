@@ -1,170 +1,203 @@
-package Goo.Widgets.Feedback
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
 import System
 
-/// Selects placeholder geometry.
+/// Selects placeholder geometry for a skeleton loader.
 public enum SkeletonVariant {
-    /// A stack of text lines with a shorter last line.
+    /// Shows a vertical stack of text lines with a shorter final line.
     Text;
-    /// A circular placeholder.
+    /// Shows a circular placeholder.
     Circle;
-    /// A rectangular placeholder.
+    /// Shows a rectangular placeholder.
     Rectangle
 }
 
-/// Placeholder appearance and animation policy. Loading state remains caller-owned.
-/// Configure callbacks edit only the supplied fresh element. Create callbacks return a fresh element or the supplied default.
-/// Changing a widget-owned scalar throws. Set its input value instead.
-/// Root configuration targets the returned outermost layout element.
-public data struct SkeletonInput {
-    /// Geometry. Defaults to Text.
-    var Variant SkeletonVariant
-    /// Whether the shimmer runs. Nil uses true. Reduced motion always uses static shapes.
-    var Animated bool?
-    /// Positive text line count. Nil uses three. Ignored for other variants.
-    var Lines int32?
-    /// Width for text and rectangle. Nil uses six theme control heights. Circle uses Size.
-    var Width Length?
-    /// Height for rectangle or text block. Nil fits text or uses two theme control heights for rectangle.
-    var Height Length?
-    /// Circle diameter in logical pixels. Nil uses the theme control height.
-    var Size float64?
-    /// Text line height in logical pixels. Nil uses the theme font size.
-    var LineHeight float64?
-    /// Text line gap in logical pixels. Nil uses the theme control gap.
-    var Gap float64?
-    /// Placeholder fill. Nil uses the theme sunken surface.
-    var BackgroundColor Color?
-    /// Shimmer highlight. Nil uses the theme hover surface.
-    var ShimmerColor Color?
-    /// Corner radius for text and rectangle. Nil uses the theme control radius.
-    var BorderRadius float64?
-    /// Nil hides decorative placeholders from accessibility. A name exposes one busy status node.
-    var AccessibilityName string?
-    /// Configures the fresh root before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Accessibility.Busy, Accessibility.Hidden, Accessibility.Name, Accessibility.Role, Focusable, Handle, TabStop.
-    var ConfigureRoot Action[SkeletonInput, Container]?
+/// Displays loading placeholder shapes with an optional paint-only shimmer sweep.
+public data struct Skeleton {
+    private var key string?
+    private var handle ElementHandle?
+    private var variant SkeletonVariant
+    private var lines int32?
+    private var size float64?
+    private var animated bool?
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
+
+    /// Creates a text skeleton placeholder with three lines.
+    public init() { }
+
+    /// Creates a skeleton placeholder with a geometry variant and optional text line count.
+    public init(variant SkeletonVariant, lines int32? = nil) {
+        this.variant = variant
+        this.lines = lines
+    }
+
+    /// Gets the reconciliation key for the mounted skeleton cell.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets the element handle bound to the root element.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets the placeholder geometry variant.
+    public prop Variant SkeletonVariant {
+        get -> variant;
+        init -> variant = value
+    }
+    /// Gets the positive text line count for the Text variant. Nil uses 3.
+    public prop Lines int32? {
+        get -> lines;
+        init -> lines = value
+    }
+    /// Gets the circle diameter in logical pixels for the Circle variant. Nil uses the theme control height.
+    public prop Size float64? {
+        get -> size;
+        init -> size = value
+    }
+    /// Gets whether the shimmer animation runs. Nil means true. Reduced motion always disables shimmer.
+    public prop Animated bool? {
+        get -> animated;
+        init -> animated = value
+    }
+    /// Gets the accessible name. Nil hides the placeholder as decorative; a name exposes a busy status node.
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets additional style classes applied to the root element.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets an optional style override applied through BasedOn on the root element.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+
+    /// Mounts a stateful skeleton cell for these props.
+    public func Build() Blob -> Cell.Mount[Skeleton, SkeletonCell](this, Key)
+
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget Skeleton) Blob -> widget.Build()
 }
 
-/// Retained placeholders with paint-only shimmer. The Cell owns and disposes its animation.
-public open class Skeleton : Cell[SkeletonInput] {
+internal class SkeletonCell : Cell[Skeleton] {
     private let sweep Anim[Point]
-    private let handle ElementHandle = ElementHandle()
+    private let internalHandle ElementHandle = ElementHandle()
     private var animated bool
     private var width float64
     private var period float64
 
-    /// Creates the retained paint animation and observes width changes.
     public init() {
-        sweep = AnimateValue(Point{}, MotionConverter[Point](1,
-            ReadCoordinate,
-            (coordinates []float64) -> Point{X: coordinates[0]}))
-        handle.MetricsChanged += (metrics ElementMetrics) -> {
+        sweep = Animate(
+            Point{},
+            nil,
+            MotionConverter[Point](1, readCoordinate, (coordinates[]float64) -> Point{X: coordinates[0]})
+        )
+        internalHandle.MetricsChanged += (metrics ElementMetrics) -> {
             if metrics.BorderBox.Width > 0.0 && width != metrics.BorderBox.Width {
                 width = metrics.BorderBox.Width
-                Start()
+                start()
             }
         }
     }
 
-    private func ReadCoordinate(value Point, coordinates []float64) {
+    private func readCoordinate(value Point, coordinates[]float64) {
         coordinates[0] = value.X
     }
 
-    protected override func Build(input SkeletonInput) Blob {
-        let theme = Theme.Read()
-        let lines = input.Lines ?? 3
-        if input.Variant == SkeletonVariant.Text && lines <= 0 { throw ArgumentOutOfRangeException("Lines") }
-        let circle = input.Variant == SkeletonVariant.Circle
-        let text = input.Variant == SkeletonVariant.Text
-        let defaultWidth Length = theme.ControlHeight * 6
-        let defaultHeight Length = text ? Length.Auto: theme.ControlHeight * 2
-        let resolved = input with{
-            Lines = lines, Animated = input.Animated != false && !theme.ReducedMotion,
-            Width = input.Width ?? defaultWidth, Height = input.Height ?? defaultHeight,
-            Size = input.Size ?? theme.ControlHeight, LineHeight = input.LineHeight ?? theme.FontSize,
-            Gap = input.Gap ?? theme.ControlGap, BackgroundColor = input.BackgroundColor ?? theme.SunkenColor,
-            ShimmerColor = input.ShimmerColor ?? theme.HoverColor, BorderRadius = input.BorderRadius ?? theme.ControlRadius!!,
+    protected override func Build() Blob {
+        let tokens = WidgetStyles.Read()
+        let lines = Props.Lines ?? 3
+        if Props.Variant == SkeletonVariant.Text && lines <= 0 {
+            throw ArgumentOutOfRangeException("Lines")
         }
-        let enabled = resolved.Animated!!
-        let changed = animated != enabled || period != theme.SpinnerPeriodMs
+
+        let circle = Props.Variant == SkeletonVariant.Circle
+        let text = Props.Variant == SkeletonVariant.Text
+        let diameter = Props.Size ?? tokens.ControlHeight
+        let enabled = Props.Animated != false && Host.Preferences.ReducedMotion != true
+        let changed = animated != enabled || period != tokens.SpinnerPeriodMs
         animated = enabled
-        period = theme.SpinnerPeriodMs
-        if changed || (animated && !sweep.Running) { Start() }
-        let root = Container{
-            Width: circle ? resolved.Size!!: resolved.Width!!,
-            Height: circle ? resolved.Size!!: resolved.Height!!,
-            MaxWidth: Percent(100), Gap: resolved.Gap!!, HitTestSelf: false,
+        period = tokens.SpinnerPeriodMs
+        if changed || (animated && !sweep.IsRunning) {
+            start()
         }
-        let gradient Gradient? = animated ? LinearGradient(90, []Color{
-            Color.Transparent, Color.Transparent, resolved.ShimmerColor!!, Color.Transparent, Color.Transparent,
-        }): nil
-        let count = text ? lines: 1
+
+        let defaultWidth Length = circle ? diameter : tokens.ControlHeight * 6.0
+        let defaultHeight Length = circle ? diameter : text ? Length.Auto : tokens.ControlHeight * 2.0
+        let rootDefault = Style{
+            Width: defaultWidth,
+            Height: defaultHeight,
+            MaxWidth: Length.Percent(100.0),
+            Gap: tokens.ControlGap,
+        }
+
+        let accessibility = if let name = Props.AccessibilityName {
+            Accessibility{Role: AccessibilityRole.Status, Name: name, Hidden: false, Busy: true,}
+        } else {
+            Accessibility{Role: AccessibilityRole.None, Hidden: true, Busy: true,}
+        }
+
+        let root = Column{
+            Handle: Props.Handle,
+            DefaultStyle: rootDefault,
+            Class: Props.Class,
+            BasedOn: Props.Style,
+            Focusable: false,
+            TabStop: false,
+            HitTestSelf: false,
+            Accessibility: accessibility,
+        }
+
+        let gradient Gradient? = animated
+        ? LinearGradient(90.0, Color.Transparent, Color.Transparent, tokens.Hover, Color.Transparent, Color.Transparent)
+        : nil
+        let count = text ? lines : 1
+
         for index in 0 ... count {
             let shape = Container{
-                Position: PositionType.Relative, Overflow: Overflow.Hidden, FlexShrink: 0,
-                Width: text && count > 1 && index == count - 1 ? Percent(65): Percent(100),
-                Height: text ? resolved.LineHeight!!: Percent(100),
-                BackgroundColor: resolved.BackgroundColor!!,
-                BorderRadius: circle ? resolved.Size!! / 2: resolved.BorderRadius!!,
+                Position: PositionType.Relative,
+                Overflow: Overflow.Hidden,
+                FlexShrink: 0.0,
+                Width: text && count > 1 && index == count - 1 ? Length.Percent(65.0) : Length.Percent(100.0),
+                Height: text ? tokens.FontSize : Length.Percent(100.0),
+                DefaultStyle: tokens.SkeletonDefault,
                 HitTestSelf: false,
             }
+            if circle {
+                shape.BorderRadius = diameter / 2.0
+            }
+            if index == 0 {
+                shape.Handle = internalHandle
+            }
             if animated {
-                shape.Children.Add(Container{
-                    Position: PositionType.Absolute, Left: Percent(-50), Top: 0, Bottom: 0, Width: Percent(200),
-                    BackgroundGradient: gradient!!, TranslateAnim: sweep, HitTestSelf: false,
-                })
+                shape.Add(
+                    Container{
+                        Position: PositionType.Absolute,
+                        Left: Length.Percent(-50.0),
+                        Top: 0.0,
+                        Bottom: 0.0,
+                        Width: Length.Percent(200.0),
+                        BackgroundGradient: gradient!!,
+                        Animated: AnimatedStyle{Translate: sweep},
+                        HitTestSelf: false,
+                    }
+                )
             }
-            root.Children.Add(shape)
+            root.Add(shape)
         }
-        let result = root
-        if let configure = input.ConfigureRoot {
-            let originalAccessibilityBusy = result.Accessibility?.Busy
-            let originalAccessibilityHidden = (result.Accessibility?.Hidden ?? false)
-            let originalAccessibilityName = (result.Accessibility?.Name ?? "")
-            let originalAccessibilityRole = (result.Accessibility?.Role ?? AccessibilityRole(0))
-            let originalFocusable = result.Focusable
-            let originalHandle = result.Handle
-            let originalTabStop = result.TabStop
-            configure.Invoke(resolved, result)
-            if result.Accessibility?.Busy != originalAccessibilityBusy {
-                throw InvalidOperationException("Skeleton owns Accessibility.Busy; configure SkeletonInput instead of changing it in ConfigureRoot")
-            }
-            if (result.Accessibility?.Hidden ?? false) != originalAccessibilityHidden {
-                throw InvalidOperationException("Skeleton owns Accessibility.Hidden; configure SkeletonInput instead of changing it in ConfigureRoot")
-            }
-            if (result.Accessibility?.Name ?? "") != originalAccessibilityName {
-                throw InvalidOperationException("Skeleton owns Accessibility.Name; set SkeletonInput.AccessibilityName instead of changing it in ConfigureRoot")
-            }
-            if (result.Accessibility?.Role ?? AccessibilityRole(0)) != originalAccessibilityRole {
-                throw InvalidOperationException("Skeleton owns Accessibility.Role; configure SkeletonInput instead of changing it in ConfigureRoot")
-            }
-            if result.Focusable != originalFocusable {
-                throw InvalidOperationException("Skeleton owns Focusable; configure SkeletonInput instead of changing it in ConfigureRoot")
-            }
-            if result.Handle != originalHandle {
-                throw InvalidOperationException("Skeleton owns Handle; configure SkeletonInput instead of changing it in ConfigureRoot")
-            }
-            if result.TabStop != originalTabStop {
-                throw InvalidOperationException("Skeleton owns TabStop; configure SkeletonInput instead of changing it in ConfigureRoot")
-            }
-        }
-        result.Handle = handle
-        result.Focusable = false
-        result.TabStop = false
-        let resultAccessibility = if let configured = result.Accessibility { Accessibility{...configured} } else { Accessibility{} }
-        resultAccessibility.Role = input.AccessibilityName == nil ? AccessibilityRole.None: AccessibilityRole.Status
-        resultAccessibility.Name = input.AccessibilityName ?? ""
-        resultAccessibility.Hidden = input.AccessibilityName == nil
-        resultAccessibility.Busy = true
-        result.Accessibility = resultAccessibility
-        return result
+
+        return root
     }
 
-    private func Start() {
+    private func start() {
         if !animated || width <= 0.0 {
             sweep.Snap(Point{})
             return
@@ -175,10 +208,15 @@ public open class Skeleton : Cell[SkeletonInput] {
     }
 }
 
-internal sealed class SkeletonSweep(Width float64, Period float64) : Simulation {
-    public override prop IsInfinite bool { get -> true }
+internal class SkeletonSweep(Width float64, Period float64) : Simulation {
+    public override prop IsInfinite bool {
+        get -> true
+    }
 
-    public override func Position(elapsed float64) float64 -> Width * (2 * (elapsed / Period - Math.Floor(elapsed / Period)) - 1)
-    public override func Velocity(elapsed float64) float64 -> 2 * Width / Period
+    public override func Position(elapsed float64) float64 ->
+    Width * (2.0 * (elapsed / Period - Math.Floor(elapsed / Period)) - 1.0)
+
+    public override func Velocity(elapsed float64) float64 -> 2.0 * Width / Period
+
     public override func Done(elapsed float64) bool -> false
 }
