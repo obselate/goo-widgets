@@ -1,199 +1,120 @@
-package Goo.Widgets.Feedback
+package Goo.Widgets
 
 import Goo
+import System
 
-/// A semantic empty state container with illustration, title, description, action, and slot wrappers.
+/// A centered empty state displaying an optional icon, heading, description, and action.
 public data struct EmptyState {
-    /// Optional illustration slot element.
-    var Illustration Blob?
-    /// Primary title text. Nil resolves to empty string.
-    var Title string?
-    /// Optional secondary description text. Nil omits the description primitive.
-    var Description string?
-    /// Optional action slot element.
-    var Action Blob?
-    /// Accessible name. Nil resolves to the resolved title.
-    var AccessibilityName string?
-    /// Heading level for the title Text. Zero resolves to 2.
-    var HeadingLevel int32
-    /// Root width. Nil resolves to 100%.
-    var Width Length?
-    /// Minimum height for the root container. Nil resolves to 240.0; explicit zero is preserved.
-    var MinHeight Length?
-    /// Background color of the root container. Nil resolves to Color.Transparent.
-    var BackgroundColor Color?
-    /// Border color of the root container. Nil resolves to theme.BorderColor.
-    var BorderColor Color?
-    /// Title text color. Nil resolves to theme.TextColor.
-    var TitleColor Color?
-    /// Description text color. Nil resolves to theme.MutedTextColor.
-    var DescriptionColor Color?
-    /// Horizontal padding. Nil resolves to theme.PanelPadding; explicit zero is preserved.
-    var PaddingHorizontal float64?
-    /// Vertical padding. Nil resolves to theme.PanelPadding; explicit zero is preserved.
-    var PaddingVertical float64?
-    /// Main layout gap between illustration, copy, and action. Nil resolves to theme.ControlGap; explicit zero is preserved.
-    var Gap float64?
-    /// Layout gap between title and description inside the copy container. Nil resolves to theme.ControlGap; explicit zero is preserved.
-    var TextGap float64?
-    /// Border stroke width. Nil resolves to 0.0; explicit zero is preserved.
-    var BorderWidth float64?
-    /// Corner radius of the root container. Nil resolves to theme.PanelRadius; explicit zero is preserved.
-    var BorderRadius float64?
-    /// Transition duration in milliseconds. Nil resolves to theme.TransitionMs; explicit zero is preserved.
-    var TransitionMs float64?
-    /// Transition easing curve. Nil resolves to Easing.EaseOut.
-    var TransitionEasing Easing?
-    /// Root opacity. Nil resolves to 1.0; explicit zero is preserved.
-    var Opacity float64?
-    /// Title font size. Nil resolves to theme.HeadingFontSize.
-    var TitleFontSize float64?
-    /// Title font weight. Nil resolves to theme.HeadingFontWeight.
-    var TitleFontWeight int32?
-    /// Description font size. Nil resolves to theme.CaptionFontSize.
-    var DescriptionFontSize float64?
-    /// Description font weight. Nil resolves to theme.CaptionFontWeight.
-    var DescriptionFontWeight int32?
-    /// Optional font family for title and description elements.
-    var FontFamily string?
-    /// Transform applied to the root container. Nil resolves to identity.
-    var Transform PanelTransform?
-    /// Custom factory for the title Text. Receives resolved props.
-    /// Return a fresh element or the supplied default.
-    var CreateTitle Func[EmptyState, Text]?
-    /// Custom factory for the description Text. Receives resolved props.
-    /// Return a fresh element or the supplied default.
-    var CreateDescription Func[EmptyState, Text]?
-    /// Custom factory for the root Container. Receives resolved props, Illustration, title Text, description Text, and Action.
-    /// Return a fresh element or the supplied default.
-    var CreateRoot Func[EmptyState, Blob?, Text, Text?, Blob?, Container]?
+    private var key string?
+    private var handle ElementHandle?
+    private var icon Blob?
+    private var title string?
+    private var description string?
+    private var action Blob?
+    private var headingLevel int32?
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
 
-    /// Builds a fresh Goo element tree after resolving props and factories.
+    /// Initializes an empty state.
+    public init() { }
+
+    /// Initializes an empty state with a title, optional description, and optional action.
+    public init(title string, description string? = nil, action Blob? = nil) {
+        this.title = title
+        this.description = description
+        this.action = action
+    }
+
+    /// Gets or initializes the reconciliation key.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets or initializes the mounted element handle.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets or initializes the optional leading icon or illustration.
+    public prop Icon Blob? {
+        get -> icon;
+        init -> icon = value
+    }
+    /// Gets or initializes the primary heading text.
+    public prop Title string? {
+        get -> title;
+        init -> title = value
+    }
+    /// Gets or initializes the optional supporting description text.
+    public prop Description string? {
+        get -> description;
+        init -> description = value
+    }
+    /// Gets or initializes the optional action element.
+    public prop Action Blob? {
+        get -> action;
+        init -> action = value
+    }
+    /// Gets or initializes the heading level (1 through 6). Nil defaults to 2.
+    public prop HeadingLevel int32? {
+        get -> headingLevel;
+        init -> headingLevel = value
+    }
+    /// Gets or initializes the accessible name override.
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets or initializes additional theme class names.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets or initializes the style override layered over the default style and theme classes.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+
+    /// Builds a fresh Goo element tree for this empty state.
     public func Build() Blob {
-        let illustrationSlot = Illustration
-        let actionSlot = Action
-        let createTitle = CreateTitle
-        let createDescription = CreateDescription
-        let createRoot = CreateRoot
-
-        let theme = Theme.Read()
-        let resolvedTitle = Title ?? ""
-        let defaultMinHeight Length = 240.0
-        let resolved = this with{
-            Title = resolvedTitle,
-            AccessibilityName = AccessibilityName ?? resolvedTitle,
-            HeadingLevel = if HeadingLevel == 0 {
-                2
-            } else {
-                HeadingLevel
-            },
-            Width = Width ?? Percent(100.0),
-            MinHeight = MinHeight ?? defaultMinHeight,
-            BackgroundColor = BackgroundColor ?? Color.Transparent,
-            BorderColor = BorderColor ?? theme.BorderColor,
-            TitleColor = TitleColor ?? theme.TextColor,
-            DescriptionColor = DescriptionColor ?? theme.MutedTextColor,
-            PaddingHorizontal = PaddingHorizontal ?? theme.PanelPadding,
-            PaddingVertical = PaddingVertical ?? theme.PanelPadding,
-            Gap = Gap ?? theme.ControlGap,
-            TextGap = TextGap ?? theme.ControlGap,
-            BorderWidth = BorderWidth ?? 0.0,
-            BorderRadius = BorderRadius ?? theme.PanelRadius!!,
-            TransitionMs = TransitionMs ?? theme.TransitionMs,
-            TransitionEasing = TransitionEasing ?? Easing.EaseOut,
-            Opacity = Opacity ?? 1.0,
-            TitleFontSize = TitleFontSize ?? theme.HeadingFontSize,
-            TitleFontWeight = TitleFontWeight ?? theme.HeadingFontWeight,
-            DescriptionFontSize = DescriptionFontSize ?? theme.CaptionFontSize,
-            DescriptionFontWeight = DescriptionFontWeight ?? theme.CaptionFontWeight,
-            Transform = Transform ?? PanelTransform{},
-            CreateTitle = nil,
-            CreateDescription = nil,
-            CreateRoot = nil,
+        let level = headingLevel ?? 2
+        if level < 1 || level > 6 {
+            throw ArgumentOutOfRangeException("HeadingLevel")
         }
-
-        var title Text? = nil
-        if let createTitle = createTitle {
-            title = createTitle(resolved)
-        } else {
-            title = Text{
-                Content: resolved.Title!!,
-                Color: resolved.TitleColor!!,
-                FontFamily: resolved.FontFamily ?? theme.FontFamily,
-                FontSize: resolved.TitleFontSize!!,
-                FontWeight: resolved.TitleFontWeight!!,
-                Accessibility: Accessibility{
-                    Role: AccessibilityRole.Heading,
-                    Name: resolved.Title!!,
-                    Level: resolved.HeadingLevel
-                }
-            }
-        }
-
-        var description Text? = nil
-        if resolved.Description != nil {
-            if let createDescription = createDescription {
-                description = createDescription(resolved)
-            } else {
-                description = Text{
-                    Content: resolved.Description!!,
-                    Color: resolved.DescriptionColor!!,
-                    FontFamily: resolved.FontFamily ?? theme.FontFamily,
-                    FontSize: resolved.DescriptionFontSize!!,
-                    FontWeight: resolved.DescriptionFontWeight!!
-                }
-            }
-        }
-
-        if let createRoot = createRoot {
-            return createRoot(resolved, illustrationSlot, title!!, description, actionSlot)
-        }
-
-        let copyContainer = Container{
-            Key: "copy",
-            FlexDirection: FlexDirection.Column,
-            AlignItems: AlignItems.Center,
-            Gap: resolved.TextGap!!
-        }
-        copyContainer.Children.Add(title!!)
-        if let description = description {
-            copyContainer.Children.Add(description)
-        }
-
-        let root = Container{
-            LineHeight: theme.LineHeight,
-            Width: resolved.Width!!,
-            MinHeight: resolved.MinHeight!!,
-            Padding: Edges(resolved.PaddingVertical!!, resolved.PaddingHorizontal!!),
-            BackgroundColor: resolved.BackgroundColor!!,
-            BorderColor: resolved.BorderColor!!,
-            BorderWidth: resolved.BorderWidth!!,
-            BorderRadius: resolved.BorderRadius!!,
-            TransitionMs: resolved.TransitionMs!!,
-            TransitionEasing: resolved.TransitionEasing!!,
-            Opacity: resolved.Opacity!!,
-            Transform: resolved.Transform!!,
-            FlexDirection: FlexDirection.Column,
+        let tokens = WidgetStyles.Read()
+        let root = Column{
+            Key: key,
+            Handle: handle,
             AlignItems: AlignItems.Center,
             JustifyContent: JustifyContent.Center,
-            Gap: resolved.Gap!!,
-            Accessibility: Accessibility{Role: AccessibilityRole.Group, Name: resolved.AccessibilityName!!}
+            DefaultStyle: tokens.EmptyStateDefault,
+            Class: className,
+            BasedOn: style,
+            Accessibility: Accessibility{Role: AccessibilityRole.Group, Name: accessibilityName ?? title ?? ""},
         }
-
-        if let illustration = illustrationSlot {
-            let wrapIll = Container{Key: "illustration"}
-            wrapIll.Children.Add(illustration)
-            root.Children.Add(wrapIll)
+        if let iconSlot = icon {
+            root.Add(iconSlot)
         }
-        root.Children.Add(copyContainer)
-        if let action = actionSlot {
-            let wrapAct = Container{Key: "action"}
-            wrapAct.Children.Add(action)
-            root.Children.Add(wrapAct)
+        if let heading = title {
+            root.Add(
+                Text{
+                    Content: heading,
+                    DefaultStyle: tokens.HeadingTextDefault,
+                    Accessibility: Accessibility{Role: AccessibilityRole.Heading, Name: heading, Level: level},
+                }
+            )
+        }
+        if let copy = description {
+            root.Add(Text{Content: copy, DefaultStyle: tokens.MutedTextDefault, Class: "muted",})
+        }
+        if let actionSlot = action {
+            root.Add(actionSlot)
         }
         return root
     }
-}
 
-/// Builds a fresh Goo tree for a Blob slot.
-public func operator implicit (w EmptyState) Blob -> w.Build()
+    /// Converts an empty state into a Goo element tree.
+    public func operator implicit(widget EmptyState) Blob -> widget.Build()
+}

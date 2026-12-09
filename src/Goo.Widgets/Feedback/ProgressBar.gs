@@ -1,131 +1,98 @@
-package Goo.Widgets.Feedback
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
+import System
 
-/// A horizontal progress bar with customizable track, fill, and root composition.
-/// Factories receive resolved props and may replace the final Goo primitives.
+/// Displays a horizontal determinate progress bar with a themed track and tone-colored fill.
 public data struct ProgressBar {
-    /// Normalized progress value. Clamped to 0..1 upon build.
-    var Value float64
-    /// Track background color. Nil uses the nearest theme.
-    var TrackColor Color?
-    /// Fill indicator color. Nil uses the nearest theme.
-    var FillColor Color?
-    /// Border color. Nil uses the nearest theme.
-    var BorderColor Color?
-    /// Progress bar width. Nil resolves to 160.
-    var Width Length?
-    /// Progress height. Nil uses two theme spacing units.
-    var Height Length?
-    /// Border width. Nil leaves the border unpainted.
-    var BorderWidth float64?
-    /// Radius. Nil uses half the resolved height. Explicit zero is preserved.
-    var BorderRadius float64?
-    /// Transition duration in milliseconds. Nil uses theme motion. Explicit zero is preserved.
-    var TransitionMs float64?
-    /// Transition easing curve. Nil resolves to Easing.EaseOut.
-    var TransitionEasing Easing?
-    /// Accessible name.
-    var AccessibilityName string?
-    /// Accessible value text representation (e.g. "45%").
-    var AccessibilityValueText string?
-    /// Root opacity. Nil resolves to 1.
-    var Opacity float64?
-    /// Root transform. Nil resolves to the identity transform.
-    var Transform PanelTransform?
-    /// Creates the final fill Container from resolved props. Nil uses ProgressBar's composition.
-    /// Return a fresh element or the supplied default.
-    var CreateFill Func[ProgressBar, Container]?
-    /// Creates the final root Container from resolved props and the fill Container. Nil uses ProgressBar's composition.
-    /// Return a fresh element or the supplied default.
-    var CreateRoot Func[ProgressBar, Container, Container]?
+    private var key string?
+    private var value float64
+    private var tone Tone
+    private var valueText string?
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
+    private var fillStyle Style?
 
-    /// Builds a fresh Goo tree, resolving props before invoking primitive factories.
+    /// Creates a progress bar at zero progress.
+    public init() { }
+
+    /// Creates a progress bar with a normalized value and an optional semantic tone.
+    public init(value float64, tone Tone = Tone.Neutral) {
+        this.value = value
+        this.tone = tone
+    }
+
+    /// Gets the reconciliation key for the track element.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets the normalized progress value, clamped to 0 through 1 during build.
+    public prop Value float64 {
+        get -> value;
+        init -> this.value = value
+    }
+    /// Gets the semantic tone used for the fill indicator.
+    public prop Tone Tone {
+        get -> tone;
+        init -> tone = value
+    }
+    /// Gets the accessible text representation of the current value.
+    public prop ValueText string? {
+        get -> valueText;
+        init -> valueText = value
+    }
+    /// Gets the accessible name for the progress bar.
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets additional style classes applied to the track element.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets an optional style override applied through BasedOn on the track element.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+    /// Gets an optional style override applied through BasedOn on the fill element.
+    public prop FillStyle Style? {
+        get -> fillStyle;
+        init -> fillStyle = value
+    }
+
+    /// Builds a fresh Goo progress bar tree.
     public func Build() Blob {
-        let theme = Theme.Read()
-        let createFill = CreateFill
-        let createRoot = CreateRoot
-        var clampedValue = Value
-        if Double.IsNaN(clampedValue) || clampedValue < 0.0 {
-            clampedValue = 0.0
-        } else if clampedValue > 1.0 {
-            clampedValue = 1.0
-        }
-
-        let trackColor = TrackColor ?? theme.BorderColor
-        let fillColor = FillColor ?? theme.AccentColor
-        let borderColor = BorderColor ?? theme.BorderColor
-        let defaultWidth Length = 160.0
-        let width = Width ?? defaultWidth
-        let defaultHeight Length = theme.Spacing * 2.0
-        let height = Height ?? defaultHeight
-        let borderRadius = BorderRadius ?? (height.HasMagnitude ? height.Magnitude / 2.0: theme.Spacing)
-
-        let resolved = this with{
-            Value = clampedValue,
-            TrackColor = trackColor,
-            FillColor = fillColor,
-            BorderColor = borderColor,
-            Width = width,
-            Height = height,
-            BorderRadius = borderRadius,
-            BorderWidth = BorderWidth ?? 0.0,
-            TransitionMs = TransitionMs ?? theme.TransitionMs,
-            TransitionEasing = TransitionEasing ?? Easing.EaseOut,
-            Opacity = Opacity ?? 1.0,
-            Transform = Transform ?? PanelTransform{},
-            CreateFill = nil,
-            CreateRoot = nil,
-        }
-
-        var fill Container? = nil
-        if let createFill = createFill {
-            fill = createFill(resolved)
+        let tokens = WidgetStyles.Read()
+        let clamped = if Double.IsNaN(Value) || Value < 0.0 {
+            0.0
+        } else if Value > 1.0 {
+            1.0
         } else {
-            fill = Container{
-                Width: Percent(resolved.Value * 100.0),
-                Height: resolved.Height!!,
-                BorderRadius: resolved.BorderRadius!!,
-                BackgroundColor: resolved.FillColor!!,
-                TransitionMs: resolved.TransitionMs!!,
-                TransitionEasing: resolved.TransitionEasing!!,
-            }
+            Value
         }
-
-        if let createRoot = createRoot {
-            return createRoot(resolved, fill!!)
-        }
-
-        var accessibilityRange = AccessibilityValue{Minimum: 0.0, Maximum: 1.0, Now: resolved.Value,}
-        if let valueText = resolved.AccessibilityValueText {
-            accessibilityRange = AccessibilityValue{Minimum: 0.0, Maximum: 1.0, Now: resolved.Value, Text: valueText,}
-        }
-
-        var semantics = Accessibility{Role: AccessibilityRole.ProgressBar, Range: accessibilityRange,}
-        if let accessibilityName = resolved.AccessibilityName {
-            semantics = Accessibility{
-                Role: AccessibilityRole.ProgressBar,
-                Name: accessibilityName,
-                Range: accessibilityRange,
-            }
-        }
-
+        let valueRange = AccessibilityValue{Minimum: 0.0, Maximum: 1.0, Now: clamped, Text: ValueText ?? "",}
         return Container{
-            Width: resolved.Width!!,
-            Height: resolved.Height!!,
-            BorderRadius: resolved.BorderRadius!!,
-            BorderWidth: resolved.BorderWidth!!,
-            BorderColor: resolved.BorderColor!!,
-            BackgroundColor: resolved.TrackColor!!,
-            Opacity: resolved.Opacity!!,
-            Transform: resolved.Transform!!,
-            Overflow: Overflow.Hidden,
-            Accessibility: semantics,
-            fill!!,
+            Key: Key,
+            DefaultStyle: tokens.ProgressTrackDefault,
+            Class: Class,
+            BasedOn: Style,
+            Accessibility: Accessibility{
+                Role: AccessibilityRole.ProgressBar,
+                Name: AccessibilityName ?? "",
+                Range: valueRange,
+            },
+            Container{
+                Width: Length.Percent(clamped * 100.0),
+                DefaultStyle: tokens.ProgressFillDefault(Tone),
+                BasedOn: FillStyle,
+            },
         }
     }
-}
 
-/// Builds a fresh Goo tree for a Blob slot.
-public func operator implicit (w ProgressBar) Blob -> w.Build()
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget ProgressBar) Blob -> widget.Build()
+}

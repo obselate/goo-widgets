@@ -1,8 +1,12 @@
 <Project>
   <PropertyGroup>
-    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <GooWidgetsVersion>0.24.0</GooWidgetsVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
+    <IsPackable>false</IsPackable>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+  <PropertyGroup Condition="$([System.String]::Copy('$(Configuration)').EndsWith('Release'))">
+    <Optimize>true</Optimize>
   </PropertyGroup>
 </Project>
