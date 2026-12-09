@@ -22,7 +22,13 @@ type private CaptureAccessibility() =
 type private FSharpWave1Cell() =
     inherit Cell()
     let mutable clicks = 0
+    let mutable enabled = false
+    let mutable selected = "a"
+    let mutable rating = 2.0
     member _.Clicks = clicks
+    member _.Enabled = enabled
+    member _.Selected = selected
+    member _.Rating = rating
     override _.Build() : Blob =
         let col = Column(Gap = Nullable(Length.Px 8.0))
         col.Add(Card(Title = "F# Card", Content = Badge("3", Tone.Info).Build(), OnClick = Callback(Action(fun () -> clicks <- clicks + 1))).Build())
@@ -31,6 +37,13 @@ type private FSharpWave1Cell() =
         col.Add(Spinner(16.0, "Loading").Build())
         col.Add(EmptyState("No items").Build())
         col.Add(Kbd(Key.K, KeyModifiers.Ctrl).Build())
+        col.Add(ActionButton("F# Save", Callback(Action(fun () -> clicks <- clicks + 1)), ButtonVariant.Primary).Build())
+        col.Add(Checkbox(enabled, Callback<bool>(Action<bool>(fun v -> enabled <- v)), "F# Check").Build())
+        col.Add(ToggleSwitch(enabled, Callback<bool>(Action<bool>(fun v -> enabled <- v)), "F# Switch").Build())
+        col.Add(RadioGroup([| RadioOption("a", "Opt A"); RadioOption("b", "Opt B") |], selected, Callback<string>(Action<string>(fun v -> selected <- v))).Build())
+        col.Add(ToggleGroup([| ToggleOption("a", "Seg A"); ToggleOption("b", "Seg B") |], selected, Callback<string>(Action<string>(fun v -> selected <- v))).Build())
+        col.Add(Stepper([| "One"; "Two" |], 0).Build())
+        col.Add(RatingControl(rating, Callback<float>(Action<float>(fun v -> rating <- v))).Build())
         col
 
 let rec private findByName (name: string) (node: AccessibilityNode) : AccessibilityNode option =
@@ -38,16 +51,27 @@ let rec private findByName (name: string) (node: AccessibilityNode) : Accessibil
     else node.Children |> Seq.tryPick (findByName name)
 
 [<Fact>]
-let ``F# can build and activate Wave 1 widgets`` () =
+let ``F# can build and activate Wave 1 and Wave 2 widgets`` () =
     use host = new HeadlessHost()
     host.Resize(800, 600, 800, 600)
     let a11y = CaptureAccessibility()
     let cell = FSharpWave1Cell()
     let window = Window(Root = cell, AccessibilityAdapter = a11y)
     let _ = window.Attach(host)
+    host.SetFocused(true)
     host.RenderFrame(0.016)
     let card = a11y.Tree |> Option.bind (fun t -> findByName "F# Card" t.Root)
     Assert.True(card.IsSome)
     Assert.True(window.PerformAccessibilityAction(card.Value.Id, AccessibilityActionRequest(AccessibilityAction.Activate)))
     host.RenderFrame(0.016)
     Assert.Equal(1, cell.Clicks)
+    let check = a11y.Tree |> Option.bind (fun t -> findByName "F# Check" t.Root)
+    Assert.True(check.IsSome)
+    Assert.True(window.PerformAccessibilityAction(check.Value.Id, AccessibilityActionRequest(AccessibilityAction.Activate)))
+    host.RenderFrame(0.016)
+    Assert.True(cell.Enabled)
+    let optB = a11y.Tree |> Option.bind (fun t -> findByName "Opt B" t.Root)
+    Assert.True(optB.IsSome)
+    Assert.True(window.PerformAccessibilityAction(optB.Value.Id, AccessibilityActionRequest(AccessibilityAction.Activate)))
+    host.RenderFrame(0.016)
+    Assert.Equal("b", cell.Selected)

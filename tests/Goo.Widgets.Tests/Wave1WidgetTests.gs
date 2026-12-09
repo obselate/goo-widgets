@@ -51,6 +51,7 @@ internal class ClickCounterCell : Cell {
     }
 }
 
+@Collection("GooWindow")
 public open class Wave1WidgetTests {
     @Fact
     public func CardBuildsStaticGroupOrClickableButtonWithNativeThemeClasses() {

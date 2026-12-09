@@ -40,8 +40,17 @@ internal class TestHarness : IDisposable {
         Host.Resize(width, height, width, height)
         Accessibility = TestAccessibility()
         Window = Window{Root: root, Theme: theme, AccessibilityAdapter: Accessibility,}
-        Window.Attach(Host)
-        Step()
+        var ready = false
+        try {
+            Window.Attach(Host)
+            Host.SetFocused(true)
+            Step()
+            ready = true
+        } finally {
+            if !ready {
+                Host.Dispose()
+            }
+        }
     }
 
     internal func Step(dt float64 = 0.016) {
@@ -67,6 +76,30 @@ internal class TestHarness : IDisposable {
         let ok = Window.PerformAccessibilityAction(target.Id, AccessibilityActionRequest(AccessibilityAction.Activate))
         Step()
         return ok
+    }
+
+    internal func Focus(name string) bool {
+        guard let target = FindByName(name) else {
+            return false
+        }
+        let ok = Window.PerformAccessibilityAction(target.Id, AccessibilityActionRequest(AccessibilityAction.Focus))
+        Step()
+        return ok
+    }
+
+    internal func PerformAction(name string, request AccessibilityActionRequest) bool {
+        guard let target = FindByName(name) else {
+            return false
+        }
+        let ok = Window.PerformAccessibilityAction(target.Id, request)
+        Step()
+        return ok
+    }
+
+    internal func PressKey(key Key, modifiers KeyModifiers = default(KeyModifiers)) {
+        Window.PlatformInput.KeyPress(key, modifiers)
+        Window.PlatformInput.KeyRelease(key, modifiers)
+        Step()
     }
 
     public func Dispose() {

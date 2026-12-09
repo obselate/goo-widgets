@@ -1,250 +1,344 @@
-package Goo.Widgets.Inputs
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
 import System
 import System.Globalization
 
-/// Controlled star rating and its interaction settings.
-public data struct RatingControlInput {
-    /// Finite rating. Presentation clamps the value from zero through Maximum.
-    var Value float64
-    /// Receives the requested rating after pointer, keyboard or accessibility input. Nil ignores requests.
-    var OnChange Action[float64]?
-    /// Positive number of stars. Nil uses 5.
-    var Maximum int32?
-    /// Rating increment, either 1 or 0.5. Nil uses 1.
-    var Step float64?
-    /// Prevents changes and hover preview while retaining keyboard focus.
-    var ReadOnly bool
-    /// Rejects input and removes the control from Tab traversal.
-    var Disabled bool
-    /// Accessible name. Nil uses the localized Rating label.
-    var AccessibilityName string?
-    /// Formats the accessible rating text. Nil uses the localized value and maximum.
-    /// Hosts must not change state in this callback.
-    var FormatValue Func[float64, string]?
-    /// Root width. Nil uses one theme control height per star.
-    var Width Length?
-    /// Optional base style applied after the theme layout.
-    var RootStyle Style?
-}
+/// Displays an interactive star rating control with whole- or half-step selection and hover preview.
+public data struct RatingControl {
+    private var key string?
+    private var handle ElementHandle?
+    private var value float64
+    private var onChange Callback[float64]
+    private var maximum int32?
+    private var step float64?
+    private var density Density
+    private var readOnly bool
+    private var disabled bool
+    private var formatValue Func[float64, string]?
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
 
-/// Star rating with half-step selection and a noncommitting pointer preview.
-public open class RatingControl : Cell[RatingControlInput] {
-    shared {
-        private let starPath VectorPath = PathBuilder()
-            .MoveTo(0.5, 0.083).LineTo(0.617, 0.359).LineTo(0.917, 0.385)
-            .LineTo(0.69, 0.582).LineTo(0.757, 0.875).LineTo(0.5, 0.72)
-            .LineTo(0.243, 0.875).LineTo(0.31, 0.582).LineTo(0.083, 0.385)
-            .LineTo(0.383, 0.359).Close().Build()
+    /// Creates a rating control at zero with five stars.
+    public init() { }
+
+    /// Creates a rating control with a value, an optional change callback, and a maximum star count.
+    public init(value float64, onChange Callback[float64] = default(Callback[float64]), maximum int32 = 5) {
+        this.value = value
+        this.onChange = onChange
+        this.maximum = maximum
     }
 
-    private var current RatingControlInput
-    private var maximum int32
-    private var step float64
-    private var value float64
+    /// Gets the reconciliation key for the mounted rating control cell.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets the element handle bound to the root slider container.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets the finite controlled rating value, clamped to zero through Maximum during build.
+    public prop Value float64 {
+        get -> value;
+        init -> this.value = value
+    }
+    /// Gets the callback invoked with the requested rating after pointer, keyboard, or accessibility input.
+    public prop OnChange Callback[float64] {
+        get -> onChange;
+        init -> onChange = value
+    }
+    /// Gets the positive star count. Nil uses 5.
+    public prop Maximum int32? {
+        get -> maximum;
+        init -> maximum = value
+    }
+    /// Gets the rating increment, either 1.0 or 0.5. Nil uses 1.0.
+    public prop Step float64? {
+        get -> step;
+        init -> step = value
+    }
+    /// Gets the target-size density for the star row.
+    public prop Density Density {
+        get -> density;
+        init -> density = value
+    }
+    /// Gets whether edits and hover preview are prevented while retaining keyboard focus.
+    public prop ReadOnly bool {
+        get -> readOnly;
+        init -> readOnly = value
+    }
+    /// Gets whether user interaction is rejected and Tab focus is removed.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
+    /// Gets an optional formatter for the accessible rating value text.
+    public prop FormatValue Func[float64, string]? {
+        get -> formatValue;
+        init -> formatValue = value
+    }
+    /// Gets the accessible name. Nil uses "Rating".
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets additional style classes applied to the root container.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets an optional style override applied through BasedOn on the root container.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+
+    /// Mounts a stateful rating control cell for these props.
+    public func Build() Blob -> Cell.Mount[RatingControl, RatingControlCell](this, Key)
+
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget RatingControl) Blob -> widget.Build()
+}
+
+internal class RatingControlCell : Cell[RatingControl] {
+    private let internalHandle ElementHandle = ElementHandle()
+    private var maximum int32 = 5
+    private var step float64 = 1.0
+    private var currentValue float64
     private var preview float64?
     private var rightToLeft bool
     private var pointer int64 = -1L
-    private let handle ElementHandle = ElementHandle()
 
-    protected override func Build(input RatingControlInput) Blob {
-        let theme = Theme.Read()
-        current = input
-        maximum = input.Maximum ?? 5
-        step = input.Step ?? 1
-        if maximum < 1 || !Double.IsFinite(input.Value) || (step != 1 && step != 0.5) {
+    public init() { }
+
+    protected override func Build() Blob {
+        let tokens = WidgetStyles.Read()
+        let props = Props
+        maximum = props.Maximum ?? 5
+        step = props.Step ?? 1.0
+        if maximum < 1 || !Double.IsFinite(props.Value) || (step != 1.0 && step != 0.5) {
             throw ArgumentOutOfRangeException("RatingControl value, maximum or step")
         }
-        value = Math.Clamp(input.Value, 0, float64(maximum))
-        rightToLeft = theme.RightToLeft
-        if input.Disabled || input.ReadOnly {
+        currentValue = Math.Clamp(props.Value, 0.0, float64(maximum))
+        rightToLeft = tokens.RightToLeft
+        if props.Disabled || props.ReadOnly {
             preview = nil
         }
-        let width Length = float64(maximum) * theme.ControlHeight
+
+        let height = tokens.ControlHeightFor(props.Density)
+        let rootHandle = props.Handle ?? internalHandle
+        let formatted = currentValue.ToString("G", CultureInfo.InvariantCulture)
+        let valueText = props.FormatValue?.Invoke(currentValue) ?? "${formatted} of ${maximum}"
+        let editable = !props.Disabled && !props.ReadOnly
+        let actions = editable
+        ? []AccessibilityAction{
+            AccessibilityAction.SetValue,
+            AccessibilityAction.Increment,
+            AccessibilityAction.Decrement,
+        }
+        : []AccessibilityAction{}
+        let onAction((AccessibilityActionRequest) -> bool)? = if editable {
+            (req AccessibilityActionRequest) -> accessibleAction(req)
+        } else {
+            nil
+        }
+
         let root = Container{
-            Handle: handle,
-            Width: input.Width ?? width,
-            MinWidth: 0,
-            Height: theme.ControlHeight,
-            Direction: theme.Direction,
-            FlexDirection: FlexDirection.Row,
-            Disabled: input.Disabled,
-            Focusable: !input.Disabled,
-            Cursor: input.Disabled || input.ReadOnly ? Cursor.Default: Cursor.Pointer,
-            BasedOn: input.RootStyle,
+            Handle: rootHandle,
+            DefaultStyle: tokens.RatingRootDefault(props.Density),
+            Width: float64(maximum) * height,
+            Class: props.Class,
+            BasedOn: props.Style,
+            Disabled: props.Disabled,
+            Focusable: !props.Disabled,
+            Cursor: editable ? Cursor.Pointer : Cursor.Default,
             Accessibility: Accessibility{
                 Role: AccessibilityRole.Slider,
-                Name: input.AccessibilityName ?? theme.Text("Rating"),
-                ReadOnly: input.ReadOnly,
+                Name: props.AccessibilityName ?? "Rating",
+                ReadOnly: props.ReadOnly,
                 Orientation: AccessibilityOrientation.Horizontal,
-                Range: AccessibilityValue{
-                    Minimum: 0,
-                    Maximum: maximum,
-                    Now: value,
-                    Text: input.FormatValue?.Invoke(value) ?? theme.Text("{0} of {1}", value.ToString("G", theme.Locale), maximum)
-                },
-                Actions: input.Disabled || input.ReadOnly ? []AccessibilityAction{}: []AccessibilityAction{AccessibilityAction.SetValue, AccessibilityAction.Increment, AccessibilityAction.Decrement},
-                OnAction: input.Disabled || input.ReadOnly ? nil: (request AccessibilityActionRequest) -> AccessibleAction(request)
+                Range: AccessibilityValue{Minimum: 0.0, Maximum: float64(maximum), Now: currentValue, Text: valueText,},
+                Actions: actions,
+                OnAction: onAction,
             },
-            OnKeyDown: KeyDown,
-            OnPointerDown: PointerDown,
-            OnPointerMove: PointerMove,
-            OnPointerUp: PointerUp,
-            OnPointerCancel: PointerCancel,
-            OnPointerLeave: event -> SetPreview(nil)
+            OnKeyDown: (e KeyEvent) -> keyDown(e),
+            OnPointerDown: (e PointerEvent) -> pointerDown(e),
+            OnPointerMove: (e PointerEvent) -> pointerMove(e),
+            OnPointerUp: (e PointerEvent) -> pointerUp(e),
+            OnPointerCancel: (e PointerEvent) -> pointerCancel(e),
+            OnPointerLeave: (e PointerEvent) -> setPreview(nil),
         }
-        theme.ApplyInteraction(root, InteractionFamily.Field)
-        let displayed = preview ?? value
-        let size = theme.ControlHeight * 0.75
+
+        let displayed = preview ?? currentValue
+        let size = height * 0.75
+        let emptyColor = props.Disabled ? tokens.Border : tokens.MutedText
+        let filledColor = props.Disabled ? tokens.DisabledText : tokens.Accent
         for index in 0 ... maximum {
-            let fraction = Math.Clamp(displayed - float64(index), 0, 1)
+            let fraction = Math.Clamp(displayed - float64(index), 0.0, 1.0)
             let glyph = Container{
                 Position: PositionType.Relative,
                 Width: size,
                 Height: size,
                 HitTestSelf: false,
-                Star(input.Disabled ? theme.BorderColor: theme.MutedTextColor, size)
+                star(emptyColor, size),
             }
-            if fraction > 0 {
-                glyph.Children.Add(Container{
-                    Position: PositionType.Absolute,
-                    Start: 0,
-                    Top: 0,
-                    Bottom: 0,
-                    Width: Percent(fraction * 100),
-                    Overflow: Overflow.Hidden,
-                    HitTestSelf: false,
+            if fraction > 0.0 {
+                glyph.Add(
                     Container{
-                        Width: size,
-                        Height: size,
-                        FlexShrink: 0,
-                        AlignItems: AlignItems.Center,
-                        JustifyContent: JustifyContent.Center,
+                        Position: PositionType.Absolute,
+                        Start: 0.0,
+                        Top: 0.0,
+                        Bottom: 0.0,
+                        Width: Length.Percent(fraction * 100.0),
+                        Overflow: Overflow.Hidden,
                         HitTestSelf: false,
-                        Star(input.Disabled ? theme.DisabledTextColor: theme.AccentColor, size)
+                        Container{
+                            Width: size,
+                            Height: size,
+                            FlexShrink: 0.0,
+                            AlignItems: AlignItems.Center,
+                            JustifyContent: JustifyContent.Center,
+                            HitTestSelf: false,
+                            star(filledColor, size),
+                        },
                     }
-                })
+                )
             }
-            root.Children.Add(Container{
-                FlexGrow: 1,
-                FlexBasis: 0,
-                MinWidth: 0,
-                Height: Percent(100),
-                AlignItems: AlignItems.Center,
-                JustifyContent: JustifyContent.Center,
-                HitTestSelf: false,
-                Accessibility: Accessibility{Hidden: true},
-                glyph
-            })
+            root.Add(
+                Container{
+                    FlexGrow: 1.0,
+                    FlexBasis: 0.0,
+                    MinWidth: 0.0,
+                    Height: Length.Percent(100.0),
+                    AlignItems: AlignItems.Center,
+                    JustifyContent: JustifyContent.Center,
+                    HitTestSelf: false,
+                    Accessibility: Accessibility{Hidden: true},
+                    glyph,
+                }
+            )
         }
+
         return root
     }
 
-    private func Star(color Color, size float64) Shape -> Shape{
-        Path: starPath,
+    private func activeHandle() ElementHandle -> Props.Handle ?? internalHandle
+
+    private func star(color Color, size float64) Shape -> Shape{
+        Path: ControlGlyphs.Star,
         Width: size,
         Height: size,
-        Fit: ShapeFit.Contain,
-        Fill: VectorPaint(color),
-        Accessibility: Accessibility{Hidden: true}
+        Fit: ContentFit.Contain,
+        Fill: Paint(color),
+        Accessibility: Accessibility{Hidden: true},
     }
 
-    private func Change(next float64) {
-        if current.Disabled || current.ReadOnly {
+    private func change(next float64) {
+        if Props.Disabled || Props.ReadOnly {
             return
         }
-        let selected = Math.Clamp(next, 0, float64(maximum))
-        if selected != value {
-            InvokeInputCallback(current.OnChange, selected)
+        let selected = Math.Clamp(next, 0.0, float64(maximum))
+        if selected != currentValue {
+            Props.OnChange.Invoke(selected)
         }
     }
 
-    private func SetPreview(next float64?) {
+    private func setPreview(next float64?) {
         if preview != next {
             preview = next
             Rebuild()
         }
     }
 
-    private func PointerValue(event PointerEvent) float64 {
-        let box = handle.BorderBox
-        if box.Width <= 0 {
-            return value
+    private func pointerValue(e PointerEvent) float64 {
+        let box = activeHandle().BorderBox
+        if box.Width <= 0.0 {
+            return currentValue
         }
-        let fraction = Math.Clamp((event.WindowPosition.X - box.X) / box.Width, 0, 1)
-        return Math.Clamp(Math.Ceiling((rightToLeft ? 1 - fraction: fraction) * maximum / step) * step, 0, float64(maximum))
+        let fraction = Math.Clamp((e.WindowPosition.X - box.X) / box.Width, 0.0, 1.0)
+        let logical = rightToLeft ? 1.0 - fraction : fraction
+        return Math.Clamp(Math.Ceiling(logical * float64(maximum) / step) * step, 0.0, float64(maximum))
     }
 
-    private func PointerMove(event PointerEvent) {
-        if !current.Disabled && !current.ReadOnly {
-            SetPreview(PointerValue(event))
+    private func pointerMove(e PointerEvent) {
+        if !Props.Disabled && !Props.ReadOnly {
+            setPreview(pointerValue(e))
         }
     }
 
-    private func PointerDown(event PointerEvent) {
-        if current.Disabled || current.ReadOnly || event.Button != PointerButton.Primary || pointer != -1L {
+    private func pointerDown(e PointerEvent) {
+        if Props.Disabled || Props.ReadOnly || e.Button != PointerButton.Primary || pointer != -1L {
+            SkipRebuild()
             return
         }
-        pointer = event.PointerId
-        event.Capture()
-        SetPreview(PointerValue(event))
+        pointer = e.PointerId
+        e.Capture()
+        setPreview(pointerValue(e))
     }
 
-    private func PointerUp(event PointerEvent) {
-        if event.PointerId != pointer || event.Button != PointerButton.Primary {
+    private func pointerUp(e PointerEvent) {
+        if e.PointerId != pointer || e.Button != PointerButton.Primary {
+            SkipRebuild()
             return
         }
         pointer = -1L
-        event.ReleaseCapture()
-        SetPreview(nil)
-        Change(PointerValue(event))
+        e.ReleaseCapture()
+        setPreview(nil)
+        change(pointerValue(e))
     }
 
-    private func PointerCancel(event PointerEvent) {
-        if event.PointerId == pointer {
+    private func pointerCancel(e PointerEvent) {
+        if e.PointerId == pointer {
             pointer = -1L
-            event.ReleaseCapture()
+            e.ReleaseCapture()
         }
-        SetPreview(nil)
+        setPreview(nil)
     }
 
-    private func KeyDown(event KeyEvent) {
-        if current.Disabled || current.ReadOnly || event.Modifiers.Ctrl || event.Modifiers.Alt || event.Modifiers.Super {
-            return
+    private func keyDown(e KeyEvent) bool {
+        if Props.Disabled || Props.ReadOnly || e.Modifiers.HasCtrl || e.Modifiers.HasAlt || e.Modifiers.HasSuper {
+            return false
         }
-        var next = value
-        if event.Key == Key.Home {
-            next = 0
-        } else if event.Key == Key.End {
-            next = maximum
-        } else if event.Key == Key.Up || event.Key == (rightToLeft ? Key.Left: Key.Right) {
+        var next = currentValue
+        if e.Key == Key.Home {
+            next = 0.0
+        } else if e.Key == Key.End {
+            next = float64(maximum)
+        } else if e.Key == Key.Up || e.Key == (rightToLeft ? Key.Left : Key.Right) {
             next += step
-        } else if event.Key == Key.Down || event.Key == (rightToLeft ? Key.Right: Key.Left) {
+        } else if e.Key == Key.Down || e.Key == (rightToLeft ? Key.Right : Key.Left) {
             next -= step
         } else {
-            return
+            return false
         }
-        event.PreventDefault()
-        event.StopPropagation()
-        SetPreview(nil)
-        Change(next)
+        e.PreventDefault()
+        e.StopPropagation()
+        setPreview(nil)
+        change(next)
+        return true
     }
 
-    private func AccessibleAction(request AccessibilityActionRequest) bool {
-        if current.Disabled || current.ReadOnly {
+    private func accessibleAction(req AccessibilityActionRequest) bool {
+        if Props.Disabled || Props.ReadOnly {
             return false
         }
-        if request.Action == AccessibilityAction.Increment {
-            Change(value + step)
-        } else if request.Action == AccessibilityAction.Decrement {
-            Change(value - step)
-        } else if request.Action == AccessibilityAction.SetValue && Double.TryParse(request.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && Double.IsFinite(number) {
-            Change(number)
-        } else {
-            return false
+        if req.Action == AccessibilityAction.Increment {
+            change(currentValue + step)
+            return true
         }
-        return true
+        if req.Action == AccessibilityAction.Decrement {
+            change(currentValue - step)
+            return true
+        }
+        if req.Action == AccessibilityAction.SetValue
+        && Double.TryParse(req.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
+        && Double.IsFinite(number) {
+            change(number)
+            return true
+        }
+        return false
     }
 }

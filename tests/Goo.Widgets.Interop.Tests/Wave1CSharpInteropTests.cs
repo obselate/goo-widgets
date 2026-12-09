@@ -52,6 +52,7 @@ file sealed class CSharpWave1Cell : Cell
     };
 }
 
+[Collection("GooWindow")]
 public sealed class Wave1CSharpInteropTests
 {
     [Fact]

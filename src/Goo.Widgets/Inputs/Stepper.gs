@@ -1,192 +1,180 @@
-package Goo.Widgets.Inputs
+package Goo.Widgets
 
 import Goo
+import System
+import System.Collections.Generic
 
-/// A multi-step progress and process stepper with customizable step pills, labels, and root container.
+/// Displays a horizontal multi-step progress indicator or interactive step selector.
 public data struct Stepper {
-    /// Ordered list of step labels. Nil or empty renders an empty group container.
-    var Labels[]?string
-    /// Current zero-based active step index. Clamped to valid label range if nonempty.
-    var CurrentIndex int32
-    /// Accessible name for the stepper container.
-    var AccessibilityName string?
-    /// Custom accessible value text. Nil defaults to the current step label.
-    var AccessibilityValueText string?
-    /// Total width of the stepper container. Nil resolves to 100%.
-    var Width Length?
-    /// Height of each step pill container. Nil resolves to the theme control height.
-    var Height Length?
-    /// Spacing between step pills. Nil resolves to the theme control gap; explicit zero is preserved.
-    var Gap float64?
-    /// Horizontal padding inside each step pill. Nil resolves to the theme control padding; explicit zero is preserved.
-    var PaddingHorizontal float64?
-    /// Corner border radius of each step pill. Nil resolves to the theme control radius; explicit zero is preserved.
-    var BorderRadius float64?
-    /// Background color for completed steps. Nil resolves to the theme accent color.
-    var CompletedColor Color?
-    /// Background color for the current active step. Nil resolves to the theme accent color.
-    var CurrentColor Color?
-    /// Background color for upcoming incomplete steps. Nil resolves to the theme panel color.
-    var UpcomingColor Color?
-    /// Text color for completed and current steps. Nil resolves to the theme accent foreground color.
-    var ActiveTextColor Color?
-    /// Text color for upcoming incomplete steps. Nil resolves to the theme muted text color.
-    var UpcomingTextColor Color?
-    /// Font size for step label text. Nil resolves to the theme caption font size.
-    var FontSize float64?
-    /// Font weight for step label text. Nil resolves to the theme caption font weight.
-    var FontWeight int32?
-    /// Background transition duration in milliseconds. Nil resolves to the theme transition duration; explicit zero is preserved.
-    var TransitionMs float64?
-    /// Background transition easing. Nil resolves to Easing.EaseOut.
-    var TransitionEasing Easing?
-    /// Root container opacity. Nil resolves to 1.0; explicit zero is preserved.
-    var Opacity float64?
-    /// Optional visual transform applied to the root container. Nil resolves to identity.
-    var Transform PanelTransform?
-    /// Custom factory for step label text. Receives resolved props, step index, and label string.
-    /// Return a fresh element or the supplied default.
-    var CreateLabel Func[Stepper, int32, string, Text]?
-    /// Custom factory for step pill container. Receives resolved props, step index, and label text.
-    /// Return a fresh element or the supplied default.
-    var CreateStep Func[Stepper, int32, Text, Container]?
-    /// Custom factory for root container. Receives resolved props and array of step pill containers.
-    /// Return a fresh element or the supplied default.
-    var CreateRoot Func[Stepper, []Container, Container]?
+    private var key string?
+    private var handle ElementHandle?
+    private var steps IReadOnlyList[string]?
+    private var value int32
+    private var onChange Callback[int32]
+    private var tone Tone
+    private var density Density
+    private var disabled bool
+    private var valueText string?
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
+    private var stepStyle Style?
 
-    /// Builds a fresh Goo element tree after resolving props and factories.
+    /// Creates an empty stepper.
+    public init() { }
+
+    /// Creates a stepper with step labels, an optional active step index, and an optional selection callback.
+    public init(steps IReadOnlyList[string], value int32 = 0, onChange Callback[int32] = default(Callback[int32])) {
+        this.steps = steps
+        this.value = value
+        this.onChange = onChange
+    }
+
+    /// Gets the reconciliation key for the root row.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets the element handle bound to the root row.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets the ordered step labels. Nil or empty renders an empty group.
+    public prop Steps IReadOnlyList[string]? {
+        get -> steps;
+        init -> steps = value
+    }
+    /// Gets the zero-based active step index, clamped to the available steps during build.
+    public prop Value int32 {
+        get -> value;
+        init -> this.value = value
+    }
+    /// Gets the callback invoked with the clicked step index. Non-empty enables interactive step buttons.
+    public prop OnChange Callback[int32] {
+        get -> onChange;
+        init -> onChange = value
+    }
+    /// Gets the semantic color tone for active and completed steps.
+    public prop Tone Tone {
+        get -> tone;
+        init -> tone = value
+    }
+    /// Gets the target-size density for step pills.
+    public prop Density Density {
+        get -> density;
+        init -> density = value
+    }
+    /// Gets whether interactive step buttons reject user interaction.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
+    /// Gets custom accessible value text for non-interactive progress presentation. Nil uses the active step label.
+    public prop ValueText string? {
+        get -> valueText;
+        init -> valueText = value
+    }
+    /// Gets the accessible name for the root stepper element.
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets additional style classes applied to the root row.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets an optional style override applied through BasedOn on the root row.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+    /// Gets an optional style override applied through BasedOn on each step pill.
+    public prop StepStyle Style? {
+        get -> stepStyle;
+        init -> stepStyle = value
+    }
+
+    /// Builds a fresh Goo stepper tree.
     public func Build() Blob {
-        let theme = Theme.Read()
-        let createLabel = CreateLabel
-        let createStep = CreateStep
-        let createRoot = CreateRoot
-        let rawLabels = Labels ?? []string{}
-        let defaultHeight Length = theme.ControlHeight
-        let count = rawLabels.Length
-        var current = CurrentIndex
+        let tokens = WidgetStyles.Read()
+        let count = steps?.Count ?? 0
+        var current = value
         if count > 0 {
-            if current < 0 {
-                current = 0
-            } else if current >= count {
-                current = count - 1
-            }
+            current = Math.Clamp(current, 0, count - 1)
         }
-
-        let resolved = this with{
-            Labels = rawLabels,
-            CurrentIndex = current,
-            Width = Width ?? Percent(100.0),
-            Height = Height ?? defaultHeight,
-            Gap = Gap ?? theme.ControlGap,
-            PaddingHorizontal = PaddingHorizontal ?? theme.ControlPadding,
-            BorderRadius = BorderRadius ?? theme.ControlRadius!!,
-            CompletedColor = CompletedColor ?? theme.AccentColor,
-            CurrentColor = CurrentColor ?? theme.AccentColor,
-            UpcomingColor = UpcomingColor ?? theme.PanelColor,
-            ActiveTextColor = ActiveTextColor ?? theme.OnAccentColor,
-            UpcomingTextColor = UpcomingTextColor ?? theme.MutedTextColor,
-            FontSize = FontSize ?? theme.CaptionFontSize,
-            FontWeight = FontWeight ?? theme.CaptionFontWeight,
-            TransitionMs = TransitionMs ?? theme.TransitionMs,
-            TransitionEasing = TransitionEasing ?? Easing.EaseOut,
-            Opacity = Opacity ?? 1.0,
-            Transform = Transform ?? PanelTransform{},
-            CreateLabel = nil,
-            CreateStep = nil,
-            CreateRoot = nil,
-        }
-
-        let pills = [count]Container
-        for index in 0 ... count {
-            let labelText = rawLabels[index]
-            var text Text? = nil
-            if let createLabel = createLabel {
-                text = createLabel(resolved, index, labelText)
-            } else {
-                let textColor = if index <= current {
-                    resolved.ActiveTextColor!!
-                } else {
-                    resolved.UpcomingTextColor!!
-                }
-                text = Text{
-                    Content: labelText,
-                    Color: textColor,
-                    FontFamily: theme.FontFamily,
-                    FontSize: resolved.FontSize!!,
-                    FontWeight: resolved.FontWeight!!,
-                    Accessibility: Accessibility{Hidden: true},
-                }
+        let interactive = !onChange.IsEmpty
+        let semantics = if !interactive && count > 0 {
+            Accessibility{
+                Role: AccessibilityRole.ProgressBar,
+                Name: accessibilityName ?? "",
+                Range: AccessibilityValue{
+                    Minimum: 0.0,
+                    Maximum: float64(count - 1),
+                    Now: float64(current),
+                    Text: valueText ?? steps!![current],
+                },
             }
-
-            var pill Container? = nil
-            if let createStep = createStep {
-                pill = createStep(resolved, index, text!!)
-            } else {
-                var fillColor = resolved.UpcomingColor!!
-                if index < current {
-                    fillColor = resolved.CompletedColor!!
-                } else if index == current {
-                    fillColor = resolved.CurrentColor!!
-                }
-                pill = Container{
-                    Width: Percent(100.0),
-                    Height: resolved.Height!!,
-                    Padding: Edges{Right: resolved.PaddingHorizontal!!, Left: resolved.PaddingHorizontal!!},
-                    BorderRadius: resolved.BorderRadius!!,
-                    BackgroundColor: fillColor,
-                    TransitionMs: resolved.TransitionMs!!,
-                    TransitionEasing: resolved.TransitionEasing!!,
-                    FlexGrow: 1.0,
-                    AlignItems: AlignItems.Center,
-                    JustifyContent: JustifyContent.Center,
-                    text!!,
-                }
-            }
-            pills[index] = pill!!
-        }
-
-        if let createRoot = createRoot {
-            return createRoot(resolved, pills)
-        }
-
-        var semantics Accessibility? = nil
-        if count > 0 {
-            let accessibilityRange = AccessibilityValue{
-                Minimum: 0.0,
-                Maximum: float64(count - 1),
-                Now: float64(current),
-                Text: resolved.AccessibilityValueText ?? rawLabels[current],
-            }
-            if resolved.AccessibilityName != nil {
-                semantics = Accessibility{
-                    Role: AccessibilityRole.ProgressBar,
-                    Name: resolved.AccessibilityName!!,
-                    Range: accessibilityRange
-                }
-            } else {
-                semantics = Accessibility{Role: AccessibilityRole.ProgressBar, Range: accessibilityRange}
-            }
-        } else if resolved.AccessibilityName != nil {
-            semantics = Accessibility{Role: AccessibilityRole.Group, Name: resolved.AccessibilityName!!}
         } else {
-            semantics = Accessibility{Role: AccessibilityRole.Group}
+            Accessibility{Role: AccessibilityRole.Group, Name: accessibilityName ?? "",}
         }
 
-        let root = Container{
-            LineHeight: theme.LineHeight,
-            Width: resolved.Width!!,
-            Gap: resolved.Gap!!,
-            Opacity: resolved.Opacity!!,
-            Transform: resolved.Transform!!,
-            FlexDirection: FlexDirection.Row,
+        let root = Row{
+            Key: key,
+            Handle: handle,
+            DefaultStyle: tokens.StepperRootDefault,
+            Class: className,
+            BasedOn: style,
             Accessibility: semantics,
         }
-        for i in 0 ... count {
-            root.Children.Add(Container{Key: "${i}", FlexGrow: 1.0, pills[i]})
+
+        let pillHeight = tokens.ControlHeightFor(density)
+        let callback = onChange
+        for index in 0 ... count {
+            let stepIndex = index
+            let label = steps!![index]
+            let state = index == current ? 1 : (index < current ? 2 : 0)
+            if interactive {
+                root.Add(
+                    Button{
+                        Key: "${stepIndex}",
+                        DefaultStyle: tokens.StepperPillDefault(tone, state),
+                        Height: pillHeight,
+                        FlexGrow: 1.0,
+                        FlexBasis: 0.0,
+                        MinWidth: 0.0,
+                        BasedOn: stepStyle,
+                        Disabled: disabled,
+                        Cursor: disabled ? Cursor.Default : Cursor.Pointer,
+                        OnClick: disabled ? Callback.Empty : Callback(() -> callback.Invoke(stepIndex)),
+                        Accessibility: Accessibility{
+                            Role: AccessibilityRole.Button,
+                            Name: label,
+                            Selected: stepIndex == current,
+                        },
+                        Text{Content: label},
+                    }
+                )
+            } else {
+                root.Add(
+                    Container{
+                        Key: "${stepIndex}",
+                        DefaultStyle: tokens.StepperPillDefault(tone, state),
+                        Height: pillHeight,
+                        FlexGrow: 1.0,
+                        FlexBasis: 0.0,
+                        MinWidth: 0.0,
+                        BasedOn: stepStyle,
+                        Text{Content: label, Accessibility: Accessibility{Hidden: true},},
+                    }
+                )
+            }
         }
+
         return root
     }
-}
 
-/// Builds a fresh Goo tree for a Blob slot.
-public func operator implicit (w Stepper) Blob -> w.Build()
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget Stepper) Blob -> widget.Build()
+}

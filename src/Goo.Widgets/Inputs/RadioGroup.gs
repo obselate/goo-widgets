@@ -1,198 +1,300 @@
-package Goo.Widgets.Inputs
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
 import System
 import System.Collections.Generic
 
-/// An identified radio choice with optional descriptive content.
-/// Configure callbacks edit only the supplied fresh element. Create callbacks return a fresh element or the supplied default.
-/// Changing a widget-owned scalar throws. Set its input value instead.
-/// Root configuration targets the returned outermost layout element.
+/// Identifies one radio option with optional descriptive text and leading content.
 public data struct RadioOption {
-    /// Stable, nonempty identity. Keep it unique within the collection.
-    var Id string
-    /// Visible and accessible label. Nil uses the item ID.
-    var Label string?
-    /// Supporting text shown with the label. Nil omits it.
-    var Description string?
-    /// Content before the label. Nil leaves this slot empty.
-    var Leading Blob?
-    /// Rejects user interaction and applies disabled presentation. False permits interaction.
-    var Disabled bool
+    private var id string = ""
+    private var label string?
+    private var description string?
+    private var leading Blob?
+    private var disabled bool
+
+    /// Creates an empty radio option.
+    public init() { }
+
+    /// Creates a radio option with a stable ID and optional label, description, and disabled state.
+    public init(id string, label string? = nil, description string? = nil, disabled bool = false) {
+        this.id = id
+        this.label = label
+        this.description = description
+        this.disabled = disabled
+    }
+
+    /// Gets the stable, nonempty identity unique within the group.
+    public prop Id string {
+        get -> id;
+        init -> id = value
+    }
+    /// Gets the visible and accessible label. Nil uses Id.
+    public prop Label string? {
+        get -> label;
+        init -> label = value
+    }
+    /// Gets optional supporting text shown below the label.
+    public prop Description string? {
+        get -> description;
+        init -> description = value
+    }
+    /// Gets optional content shown before the label.
+    public prop Leading Blob? {
+        get -> leading;
+        init -> leading = value
+    }
+    /// Gets whether this option rejects user interaction.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
 }
 
-/// Controlled radio selection and appearance.
-public data struct RadioGroupInput {
-    /// Radio choices in display order. Nil supplies no choices. IDs must be stable and unique.
-    var Items[]?RadioOption
-    /// Controlled selected item ID. Nil means no selection.
-    var SelectedId string?
-    /// Receives the selected item ID after user selection. Nil ignores the request.
-    var OnSelect Action[string]?
-    /// Direction of layout and arrow-key navigation. Nil uses vertical layout.
-    var Orientation AccessibilityOrientation?
-    /// Uses a bordered card presentation for each labeled choice.
-    var Card bool
-    /// Rejects user interaction and applies disabled presentation. False permits interaction.
-    var Disabled bool
-    /// Accessible name override. Nil uses the widget label or localized default.
-    var AccessibilityName string?
-    /// Configures the fresh item before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Handle, Key, OnKeyDown, TabStop.
-    var ConfigureItem Action[RadioGroupInput, RadioOption, Button]?
-    /// Configures the fresh root before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Accessibility.Name, Accessibility.Orientation, Accessibility.Role.
-    var ConfigureRoot Action[RadioGroupInput, Container]?
+/// Displays a roving-focus group of mutually exclusive radio choices.
+public data struct RadioGroup {
+    private var key string?
+    private var handle ElementHandle?
+    private var items IReadOnlyList[RadioOption]?
+    private var selectedId string?
+    private var onSelect Callback[string]
+    private var orientation AccessibilityOrientation?
+    private var card bool
+    private var density Density
+    private var disabled bool
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
+    private var itemStyle Style?
+
+    /// Creates an empty radio group.
+    public init() { }
+
+    /// Creates a radio group with choices, an optional selected ID, and a selection callback.
+    public init(
+        items IReadOnlyList[RadioOption],
+        selectedId string? = nil,
+        onSelect Callback[string] = default(Callback[string])
+    ) {
+        this.items = items
+        this.selectedId = selectedId
+        this.onSelect = onSelect
+    }
+
+    /// Gets the reconciliation key for the mounted radio group cell.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets the element handle bound to the root container.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets the ordered radio choices. IDs must be nonempty and unique.
+    public prop Items IReadOnlyList[RadioOption]? {
+        get -> items;
+        init -> items = value
+    }
+    /// Gets the controlled selected option ID. Nil means no selection.
+    public prop SelectedId string? {
+        get -> selectedId;
+        init -> selectedId = value
+    }
+    /// Gets the callback invoked with the chosen option ID.
+    public prop OnSelect Callback[string] {
+        get -> onSelect;
+        init -> onSelect = value
+    }
+    /// Gets the layout and arrow-key navigation direction. Nil uses Vertical.
+    public prop Orientation AccessibilityOrientation? {
+        get -> orientation;
+        init -> orientation = value
+    }
+    /// Gets whether choices use bordered card presentation.
+    public prop Card bool {
+        get -> card;
+        init -> card = value
+    }
+    /// Gets the spacing and target-size density for choices.
+    public prop Density Density {
+        get -> density;
+        init -> density = value
+    }
+    /// Gets whether all choices reject user interaction.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
+    /// Gets the accessible group name. Nil uses "Choices".
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets additional style classes applied to the root container.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets an optional style override applied through BasedOn on the root container.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+    /// Gets an optional style override forwarded to each radio item.
+    public prop ItemStyle Style? {
+        get -> itemStyle;
+        init -> itemStyle = value
+    }
+
+    /// Mounts a stateful radio group cell for these props.
+    public func Build() Blob -> Cell.Mount[RadioGroup, RadioGroupCell](this, Key)
+
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget RadioGroup) Blob -> widget.Build()
 }
 
-/// One tab stop with arrow-key selection and radio accessibility.
-public open class RadioGroup : Cell[RadioGroupInput] {
-    private var input RadioGroupInput
-    private var rightToLeft bool
+internal class RadioGroupCell : Cell[RadioGroup] {
     private let handles Dictionary[string, ElementHandle] = Dictionary[string, ElementHandle](StringComparer.Ordinal)
+    private var rightToLeft bool
 
-    protected override func Build(value RadioGroupInput) Blob {
-        let theme = Theme.Read()
-        rightToLeft = theme.RightToLeft
-        input = value with{
-            Items = value.Items ?? []RadioOption{},
-            Orientation = value.Orientation ?? AccessibilityOrientation.Vertical,
-        }
+    public init() { }
+
+    protected override func Build() Blob {
+        let tokens = WidgetStyles.Read()
+        let props = Props
+        rightToLeft = tokens.RightToLeft
+
+        let items = props.Items ?? []RadioOption{}
+        let orientation = props.Orientation ?? AccessibilityOrientation.Vertical
         let ids = HashSet[string](StringComparer.Ordinal)
         var tabStop string?
-        for item in input.Items!! {
-            if !input.Disabled && !item.Disabled && (tabStop == nil || item.Id == input.SelectedId) {
-                tabStop = item.Id
-            }
+        for index in 0 ... items.Count {
+            let item = items[index]
             if String.IsNullOrEmpty(item.Id) || !ids.Add(item.Id) {
                 throw ArgumentException("Radio IDs must be nonempty and unique")
             }
-        }
-        let removed = List[string]()
-        for entry in handles {
-            if !ids.Contains(entry.Key) {
-                removed.Add(entry.Key)
+            if !props.Disabled && !item.Disabled && (tabStop == nil || item.Id == props.SelectedId) {
+                tabStop = item.Id
             }
         }
-        for id in removed {
-            handles.Remove(id)
+
+        if handles.Count > 0 {
+            var removed List[string]?
+            for entry in handles {
+                if !ids.Contains(entry.Key) {
+                    if removed == nil {
+                        removed = List[string]()
+                    }
+                    removed.Add(entry.Key)
+                }
+            }
+            if let stale = removed {
+                for id in stale {
+                    handles.Remove(id)
+                }
+            }
         }
-        var root = Container{Gap: theme.ControlGap}
-        root.Children.Clear()
-        for item in input.Items!! {
+
+        let root = Container{
+            Handle: props.Handle,
+            DefaultStyle: tokens.GroupDefault(orientation),
+            Class: props.Class,
+            BasedOn: props.Style,
+            Accessibility: Accessibility{
+                Role: AccessibilityRole.Group,
+                Name: props.AccessibilityName ?? "Choices",
+                Orientation: orientation,
+            },
+        }
+
+        for index in 0 ... items.Count {
+            let item = items[index]
             let id = item.Id
             if !handles.ContainsKey(id) {
                 handles.Add(id, ElementHandle())
             }
-            let selected = id == input.SelectedId
-            let button = (RadioButton{
-                Value: selected,
-                Label: item.Label ?? id,
-                Description: item.Description,
-                Leading: item.Leading,
-                Card: input.Card,
-                Disabled: input.Disabled || item.Disabled,
-                OnChange: (value bool) -> Select(id),
-                ConfigureRoot: (value RadioButton, prepared Button) -> {
-                    var button = prepared
-                    if let configure = input.ConfigureItem {
-                        let originalHandle = button.Handle
-                        let originalKey = button.Key
-                        let originalOnKeyDown = button.OnKeyDown
-                        let originalTabStop = button.TabStop
-                        configure.Invoke(input, item, button)
-                        if button.Handle != originalHandle {
-                            throw InvalidOperationException("RadioGroup owns Handle; configure RadioGroupInput instead of changing it in ConfigureItem")
-                        }
-                        if button.Key != originalKey {
-                            throw InvalidOperationException("RadioGroup owns Key; configure RadioGroupInput instead of changing it in ConfigureItem")
-                        }
-                        if button.OnKeyDown != originalOnKeyDown {
-                            throw InvalidOperationException("RadioGroup owns OnKeyDown; configure RadioGroupInput instead of changing it in ConfigureItem")
-                        }
-                        if button.TabStop != originalTabStop {
-                            throw InvalidOperationException("RadioGroup owns TabStop; configure RadioGroupInput instead of changing it in ConfigureItem")
-                        }
-                    }
-                    button.Handle = handles[id]
-                },
-            }.Build() as Button)!!
-            button.Key = id
+            let button = (
+                RadioButton{
+                    Key: id,
+                    Handle: handles[id],
+                    Value: id == props.SelectedId,
+                    Label: item.Label ?? id,
+                    Description: item.Description,
+                    Leading: item.Leading,
+                    Card: props.Card,
+                    Density: props.Density,
+                    Disabled: props.Disabled || item.Disabled,
+                    Style: props.ItemStyle,
+                    OnChange: (selected bool) -> selectItem(id),
+                }.Build() as Button
+            )!!
             button.TabStop = id == tabStop
-            button.OnKeyDown = (e KeyEvent) -> Move(id, e)
-            root.Children.Add(button)
+            button.OnKeyDown = (e KeyEvent) -> move(id, e)
+            root.Add(button)
         }
-        if let configure = input.ConfigureRoot {
-            let originalAccessibilityName = (root.Accessibility?.Name ?? "")
-            let originalAccessibilityOrientation = (root.Accessibility?.Orientation ?? AccessibilityOrientation(0))
-            let originalAccessibilityRole = (root.Accessibility?.Role ?? AccessibilityRole(0))
-            configure.Invoke(input, root)
-            if (root.Accessibility?.Name ?? "") != originalAccessibilityName {
-                throw InvalidOperationException("RadioGroup owns Accessibility.Name; set RadioGroupInput.AccessibilityName instead of changing it in ConfigureRoot")
-            }
-            if (root.Accessibility?.Orientation ?? AccessibilityOrientation(0)) != originalAccessibilityOrientation {
-                throw InvalidOperationException("RadioGroup owns Accessibility.Orientation; set RadioGroupInput.Orientation instead of changing it in ConfigureRoot")
-            }
-            if (root.Accessibility?.Role ?? AccessibilityRole(0)) != originalAccessibilityRole {
-                throw InvalidOperationException("RadioGroup owns Accessibility.Role; configure RadioGroupInput instead of changing it in ConfigureRoot")
-            }
-        }
-        root.Direction = theme.Direction
-        root.FlexDirection = input.Orientation == AccessibilityOrientation.Horizontal ? FlexDirection.Row: FlexDirection.Column
-        let rootAccessibility = if let configured = root.Accessibility { Accessibility{...configured} } else { Accessibility{} }
-        rootAccessibility.Role = AccessibilityRole.Group
-        rootAccessibility.Name = input.AccessibilityName ?? theme.Text("Choices")
-        rootAccessibility.Orientation = input.Orientation!!
-        root.Accessibility = rootAccessibility
+
         return root
     }
 
-    private func Enabled(id string) bool {
-        for item in input.Items!! {
+    private func isEnabled(id string) bool {
+        if Props.Disabled {
+            return false
+        }
+        guard let items = Props.Items else {
+            return false
+        }
+        for index in 0 ... items.Count {
+            let item = items[index]
             if item.Id == id {
-                return !input.Disabled && !item.Disabled
+                return !item.Disabled
             }
         }
         return false
     }
 
-    private func Select(id string) {
-        if Enabled(id) {
-            InvokeInputCallback(input.OnSelect, id)
+    private func selectItem(id string) {
+        if isEnabled(id) {
+            Props.OnSelect.Invoke(id)
         }
     }
 
-    private func Move(id string, e KeyEvent) {
-        if !Enabled(id) {
-            return
+    private func move(id string, e KeyEvent) bool {
+        if !isEnabled(id) {
+            return false
         }
-        let items = input.Items!!
+        guard let items = Props.Items else {
+            return false
+        }
         var current = -1
-        for i in 0 ... items.Length {
-            if items[i].Id == id {
-                current = i
+        for index in 0 ... items.Count {
+            if items[index].Id == id {
+                current = index
                 break
             }
         }
+        if current < 0 {
+            return false
+        }
+        let orientation = Props.Orientation ?? AccessibilityOrientation.Vertical
         let next = RovingFocus.Next[RadioOption](
             items,
             current,
             e.Key,
-            input.Orientation!!,
+            orientation,
             true,
             (item RadioOption) -> item.Disabled,
             rightToLeft
         )
         if next < 0 {
-            return
+            return false
         }
         e.PreventDefault()
         e.StopPropagation()
-        let handle = handles[items[next].Id]
-        handle.Focus()
-        Select(items[next].Id)
+        let nextId = items[next].Id
+        if handles.TryGetValue(nextId, out var handle) {
+            handle.Focus()
+        }
+        selectItem(nextId)
+        return true
     }
 }

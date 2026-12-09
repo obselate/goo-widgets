@@ -6,6 +6,7 @@ import System.Runtime.CompilerServices
 
 internal class WidgetTokens {
     internal let IsDark bool
+    internal let RightToLeft bool
     internal let Canvas Color
     internal let Panel Color
     internal let Raised Color
@@ -25,6 +26,7 @@ internal class WidgetTokens {
     internal let AccentHover Color
     internal let AccentPressed Color
     internal let Focus Color
+    internal let Link Color
     internal let Info Color
     internal let InfoFill Color
     internal let Success Color
@@ -79,6 +81,7 @@ internal class WidgetTokens {
     internal let AvatarRingDefault Style
     internal let SkeletonDefault Style
     internal let ChipRemoveDefault Style
+    internal let StepperRootDefault Style
 
     private let badgePillDefaults[]Style
     private let badgeDotDefaults[]Style
@@ -89,10 +92,34 @@ internal class WidgetTokens {
     private let chipDefaults[]Style
     private let chipSelectedDefaults[]Style
     private let progressFillDefaults[]Style
+    private let actionButtonDefaults[]Style
+    private let actionButtonPressedDefaults[]Style
+    private let buttonDensityLayouts[]Style
+    private let iconButtonDefaults[]Style
+    private let iconButtonActiveDefaults[]Style
+    private let iconButtonLayouts[]Style
+    private let iconButtonNoShadowLayouts[]Style
+    private let choiceRowDefaults[]Style
+    private let choiceRowLayouts[]Style
+    private let choiceCardDefaults[]Style
+    private let choiceCardLayouts[]Style
+    private let checkboxIndicatorDefaults[]Style
+    private let radioIndicatorDefaults[]Style
+    private let radioDotDefaults[]Style
+    private let switchTrackDefaults[]Style
+    private let switchThumbDefaults[]Style
+    private let groupDefaults[]Style
+    private let segmentedGroupDefaults[]Style
+    private let toggleItemDefaults[]Style
+    private let toggleItemActiveDefaults[]Style
+    private let toggleItemLayouts[]Style
+    private let stepperPillDefaults[]Style
+    private let ratingRootDefaults[]Style
 
     internal init(source Theme?) {
         let dark = resolveIsDark(source)
         IsDark = dark
+        RightToLeft = source?.Direction == Direction.RightToLeft
         let fallbackBg = dark ? Color.Hex(0x08090C) : Color.Hex(0xF3F3F1)
         let fallbackPanel = dark ? Color.Hex(0x16181E) : Color.Hex(0xFAFAF9)
         let fallbackRaised = dark ? Color.Hex(0x1F2229) : Color.Hex(0xFFFFFF)
@@ -143,6 +170,7 @@ internal class WidgetTokens {
         AccentHover = source?.GetColor("accent-hover", fallbackAccentHover) ?? fallbackAccentHover
         AccentPressed = source?.GetColor("accent-pressed", fallbackAccentPressed) ?? fallbackAccentPressed
         Focus = source?.GetColor("focus", fallbackFocus) ?? fallbackFocus
+        Link = source?.GetColor("link", Accent) ?? Accent
         Info = source?.GetColor("info", fallbackInfo) ?? fallbackInfo
         InfoFill = source?.GetColor("info-fill", fallbackInfoFill) ?? fallbackInfoFill
         Success = source?.GetColor("success", fallbackSuccess) ?? fallbackSuccess
@@ -309,6 +337,7 @@ internal class WidgetTokens {
             FocusStyle: FocusStyle,
             DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText},
         }
+        StepperRootDefault = Style{Width: Length.Percent(100.0), Gap: ControlGap, LineHeight: LineHeight,}
 
         badgePillDefaults = [5]Style
         badgeDotDefaults = [5]Style
@@ -428,6 +457,377 @@ internal class WidgetTokens {
                 BackgroundColor: fillColor,
             }
         }
+
+        actionButtonDefaults = [7]Style
+        actionButtonPressedDefaults = [7]Style
+        iconButtonDefaults = [7]Style
+        iconButtonActiveDefaults = [7]Style
+        let baseButton = Style{
+            Height: ControlHeight,
+            Padding: Edges(0.0, ControlPadding),
+            Gap: ControlGap,
+            FlexDirection: FlexDirection.Row,
+            AlignItems: AlignItems.Center,
+            JustifyContent: JustifyContent.Center,
+            BackgroundColor: Raised,
+            Color: Text,
+            BorderWidth: BorderWidth,
+            BorderColor: InputBorder,
+            BorderRadius: ControlRadius,
+            FontSize: FontSize,
+            FontWeight: LabelFontWeight,
+            LineHeight: LineHeight,
+            HoverStyle: Style{BackgroundColor: Hover},
+            ActiveStyle: Style{BackgroundColor: Pressed},
+            FocusStyle: FocusStyle,
+            DisabledStyle: Style{BackgroundColor: Panel, Color: DisabledText, Opacity: DisabledOpacity},
+        }
+        actionButtonDefaults[0] = baseButton
+        actionButtonDefaults[1] = Style{
+            BasedOn: baseButton,
+            BackgroundColor: Accent,
+            BorderColor: Accent,
+            Color: OnAccent,
+            HoverStyle: Style{BackgroundColor: AccentHover},
+            ActiveStyle: Style{BackgroundColor: AccentPressed},
+            DisabledStyle: Style{
+                BackgroundColor: Accent,
+                BorderColor: Accent,
+                Color: OnAccent,
+                Opacity: DisabledOpacity
+            },
+        }
+        actionButtonDefaults[2] = Style{
+            BasedOn: baseButton,
+            BackgroundColor: Color.Transparent,
+            BorderColor: InputBorder,
+            DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText, Opacity: DisabledOpacity},
+        }
+        actionButtonDefaults[3] = Style{
+            BasedOn: baseButton,
+            BackgroundColor: Color.Transparent,
+            BorderColor: Color.Transparent,
+            DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText, Opacity: DisabledOpacity},
+        }
+        actionButtonDefaults[4] = Style{BasedOn: baseButton, BackgroundColor: Sunken, BorderColor: Color.Transparent,}
+        actionButtonDefaults[5] = Style{
+            BasedOn: baseButton,
+            BackgroundColor: Color.Transparent,
+            BorderColor: Color.Transparent,
+            Color: Link,
+            DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText, Opacity: DisabledOpacity},
+        }
+        actionButtonDefaults[6] = Style{
+            BasedOn: baseButton,
+            BackgroundColor: DangerFill,
+            BorderColor: DangerFill,
+            Color: OnAccent,
+            HoverStyle: Style{BackgroundColor: Danger},
+            ActiveStyle: Style{BackgroundColor: DangerFill},
+            DisabledStyle: Style{
+                BackgroundColor: DangerFill,
+                BorderColor: DangerFill,
+                Color: OnAccent,
+                Opacity: DisabledOpacity
+            },
+        }
+        for i in 0 ... 7 {
+            let isSolid = i == 1 || i == 6
+            actionButtonPressedDefaults[i] = isSolid
+            ? actionButtonDefaults[i]
+            : Style{
+                BasedOn: actionButtonDefaults[i],
+                BackgroundColor: Active,
+                BorderColor: Accent,
+                Color: Text,
+                HoverStyle: Style{BackgroundColor: Active},
+                ActiveStyle: Style{BackgroundColor: Active},
+            }
+            iconButtonDefaults[i] = Style{
+                BasedOn: actionButtonDefaults[i],
+                Width: ControlHeight,
+                Height: ControlHeight,
+                MinWidth: 0.0,
+                Padding: 0.0,
+            }
+            iconButtonActiveDefaults[i] = Style{
+                BasedOn: actionButtonPressedDefaults[i],
+                Width: ControlHeight,
+                Height: ControlHeight,
+                MinWidth: 0.0,
+                Padding: 0.0,
+            }
+        }
+
+        buttonDensityLayouts = [4]Style
+        iconButtonLayouts = [4]Style
+        iconButtonNoShadowLayouts = [4]Style
+        choiceRowDefaults = [8]Style
+        choiceRowLayouts = [8]Style
+        choiceCardLayouts = [4]Style
+        ratingRootDefaults = [4]Style
+        for d in 0 ... 4 {
+            let density = Density(d)
+            let h = ControlHeightFor(density)
+            let p = ControlPaddingFor(density)
+            buttonDensityLayouts[d] = Style{Height: h, Padding: Edges(0.0, p)}
+            iconButtonLayouts[d] = Style{Width: h, Height: h, MinWidth: 0.0, Padding: 0.0}
+            iconButtonNoShadowLayouts[d] = Style{
+                Width: h,
+                Height: h,
+                MinWidth: 0.0,
+                Padding: 0.0,
+                BoxShadows: []BoxShadow{},
+            }
+            choiceCardLayouts[d] = Style{
+                Height: Length.Auto,
+                MinHeight: h,
+                MinWidth: 0.0,
+                FlexDirection: FlexDirection.Row,
+                AlignItems: AlignItems.Center,
+                JustifyContent: JustifyContent.Start,
+                Gap: ControlGap,
+            }
+            ratingRootDefaults[d] = Style{
+                Height: h,
+                MinWidth: 0.0,
+                BorderRadius: ControlRadius,
+                FlexDirection: FlexDirection.Row,
+                AlignItems: AlignItems.Center,
+                FocusStyle: FocusStyle,
+            }
+            for labeled in 0 ... 2 {
+                let hasLabel = labeled == 1
+                let idx = d * 2 + labeled
+                let rowStyle = Style{
+                    Width: hasLabel ? Length.Auto : Length.Px(h),
+                    Height: hasLabel ? Length.Auto : Length.Px(h),
+                    MinWidth: 0.0,
+                    MinHeight: h,
+                    Padding: hasLabel ? Edges(Spacing, Spacing * 2.0) : Edges(0.0),
+                    Gap: ControlGap,
+                    FlexDirection: FlexDirection.Row,
+                    AlignItems: AlignItems.Center,
+                    JustifyContent: hasLabel ? JustifyContent.Start : JustifyContent.Center,
+                    BackgroundColor: Color.Transparent,
+                    BorderWidth: 0.0,
+                    BorderColor: Color.Transparent,
+                    BorderRadius: ControlRadius,
+                    Color: Text,
+                    FontSize: FontSize,
+                    LineHeight: LineHeight,
+                    BoxShadows: []BoxShadow{},
+                    HoverStyle: Style{BackgroundColor: Color.Transparent},
+                    ActiveStyle: Style{BackgroundColor: Color.Transparent},
+                    FocusStyle: FocusStyle,
+                    DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText},
+                }
+                choiceRowDefaults[idx] = rowStyle
+                choiceRowLayouts[idx] = rowStyle
+            }
+        }
+
+        choiceCardDefaults = [2]Style
+        choiceCardDefaults[0] = Style{
+            Width: Length.Percent(100.0),
+            MinWidth: 0.0,
+            Padding: ControlPadding,
+            Gap: ControlGap,
+            FlexDirection: FlexDirection.Row,
+            AlignItems: AlignItems.Center,
+            JustifyContent: JustifyContent.Start,
+            BackgroundColor: Panel,
+            Color: Text,
+            BorderWidth: BorderWidth,
+            BorderColor: Border,
+            BorderRadius: PanelRadius,
+            FontSize: FontSize,
+            LineHeight: LineHeight,
+            HoverStyle: Style{BackgroundColor: Hover},
+            ActiveStyle: Style{BackgroundColor: Pressed},
+            FocusStyle: FocusStyle,
+            DisabledStyle: Style{BackgroundColor: Panel, Color: DisabledText, Opacity: DisabledOpacity},
+        }
+        choiceCardDefaults[1] = Style{
+            BasedOn: choiceCardDefaults[0],
+            BackgroundColor: Active,
+            BorderColor: Accent,
+            HoverStyle: Style{BackgroundColor: Active},
+            ActiveStyle: Style{BackgroundColor: Active},
+        }
+
+        let boxSize = Spacing * 4.5
+        checkboxIndicatorDefaults = [4]Style
+        radioIndicatorDefaults = [4]Style
+        switchTrackDefaults = [4]Style
+        switchThumbDefaults = [4]Style
+        for activeBit in 0 ... 2 {
+            let active = activeBit == 1
+            for disabledBit in 0 ... 2 {
+                let disabled = disabledBit == 1
+                let idx = activeBit * 2 + disabledBit
+                checkboxIndicatorDefaults[idx] = Style{
+                    Width: boxSize,
+                    Height: boxSize,
+                    FlexShrink: 0.0,
+                    BorderWidth: BorderWidth,
+                    BorderRadius: Math.Max(3.0, ControlRadius * 0.5),
+                    BorderColor: disabled ? Border : (active ? Accent : InputBorder),
+                    BackgroundColor: disabled ? Sunken : (active ? Accent : Field),
+                    AlignItems: AlignItems.Center,
+                    JustifyContent: JustifyContent.Center,
+                }
+                radioIndicatorDefaults[idx] = Style{
+                    Width: boxSize,
+                    Height: boxSize,
+                    FlexShrink: 0.0,
+                    BorderWidth: BorderWidth,
+                    BorderRadius: boxSize * 0.5,
+                    BorderColor: disabled ? Border : (active ? Accent : InputBorder),
+                    BackgroundColor: disabled ? Sunken : Field,
+                    AlignItems: AlignItems.Center,
+                    JustifyContent: JustifyContent.Center,
+                }
+                switchTrackDefaults[idx] = Style{
+                    Width: 40.0,
+                    Height: 22.0,
+                    Padding: 2.0,
+                    FlexShrink: 0.0,
+                    BorderWidth: BorderWidth,
+                    BorderRadius: 11.0,
+                    BorderColor: disabled ? Border : (active ? Accent : InputBorder),
+                    BackgroundColor: disabled ? Sunken : (active ? Accent : Panel),
+                    FlexDirection: FlexDirection.Row,
+                    AlignItems: AlignItems.Center,
+                    FocusStyle: FocusStyle,
+                }
+                switchThumbDefaults[idx] = Style{
+                    Width: 16.0,
+                    Height: 16.0,
+                    BorderRadius: 8.0,
+                    BackgroundColor: disabled ? DisabledText : (active ? OnAccent : Text),
+                }
+            }
+        }
+
+        radioDotDefaults = [2]Style
+        radioDotDefaults[0] = Style{
+            Width: Spacing * 2.25,
+            Height: Spacing * 2.25,
+            BorderRadius: Spacing * 1.125,
+            BackgroundColor: Accent,
+        }
+        radioDotDefaults[1] = Style{
+            Width: Spacing * 2.25,
+            Height: Spacing * 2.25,
+            BorderRadius: Spacing * 1.125,
+            BackgroundColor: DisabledText,
+        }
+
+        groupDefaults = [2]Style
+        groupDefaults[0] = Style{Gap: ControlGap, FlexDirection: FlexDirection.Row}
+        groupDefaults[1] = Style{Gap: ControlGap, FlexDirection: FlexDirection.Column}
+
+        segmentedGroupDefaults = [2]Style
+        segmentedGroupDefaults[0] = Style{
+            Gap: 2.0,
+            Padding: Spacing * 0.75,
+            BorderRadius: ControlRadius,
+            BackgroundColor: Sunken,
+            BorderWidth: BorderWidth,
+            BorderColor: Border,
+            FlexDirection: FlexDirection.Row,
+        }
+        segmentedGroupDefaults[1] = Style{BasedOn: segmentedGroupDefaults[0], FlexDirection: FlexDirection.Column,}
+
+        toggleItemDefaults = [3]Style
+        toggleItemActiveDefaults = [3]Style
+        for v in 0 ... 3 {
+            let isChips = v == 2
+            let isSegmented = v == 0
+            toggleItemDefaults[v] = Style{
+                BasedOn: baseButton,
+                BackgroundColor: Color.Transparent,
+                BorderWidth: isChips ? BorderWidth : 0.0,
+                BorderColor: isChips ? InputBorder : Color.Transparent,
+                BorderRadius: isChips ? ControlHeight * 0.5 : ControlRadius,
+                Color: MutedText,
+                BoxShadows: []BoxShadow{},
+            }
+            toggleItemActiveDefaults[v] = Style{
+                BasedOn: toggleItemDefaults[v],
+                BackgroundColor: isSegmented ? Raised : Active,
+                BorderWidth: isSegmented || isChips ? BorderWidth : 0.0,
+                BorderColor: isSegmented ? Border : Accent,
+                Color: Text,
+                HoverStyle: Style{BackgroundColor: isSegmented ? Raised : Active},
+                ActiveStyle: Style{BackgroundColor: isSegmented ? Raised : Active},
+            }
+        }
+
+        toggleItemLayouts = [24]Style
+        for v in 0 ... 3 {
+            let isChips = v == 2
+            for s in 0 ... 2 {
+                let stretch = s == 1
+                for d in 0 ... 4 {
+                    let density = Density(d)
+                    let h = ControlHeightFor(density)
+                    let p = ControlPaddingFor(density)
+                    let idx = (v * 2 + s) * 4 + d
+                    toggleItemLayouts[idx] = Style{
+                        Height: h,
+                        MinWidth: 0.0,
+                        Padding: Edges(0.0, p),
+                        FlexGrow: stretch ? 1.0 : 0.0,
+                        FlexShrink: 1.0,
+                        BorderRadius: isChips ? h * 0.5 : ControlRadius,
+                        BoxShadows: []BoxShadow{},
+                    }
+                }
+            }
+        }
+
+        stepperPillDefaults = [15]Style
+        for t in 0 ... 5 {
+            let tone = Tone(t)
+            let activeBg = tone == Tone.Neutral ? Accent : (tone == Tone.Danger ? DangerFill : ToneColor(tone))
+            let completedBg = tone == Tone.Neutral ? Active : ToneFill(tone)
+            let completedFg = tone == Tone.Neutral ? Accent : ToneColor(tone)
+            stepperPillDefaults[t * 3 + 0] = Style{
+                Width: Length.Percent(100.0),
+                Height: ControlHeight,
+                MinWidth: 0.0,
+                Padding: Edges(0.0, ControlPadding),
+                BorderRadius: ControlRadius,
+                BorderWidth: BorderWidth,
+                BorderColor: Border,
+                BackgroundColor: Panel,
+                Color: MutedText,
+                FontSize: CaptionFontSize,
+                FontWeight: LabelFontWeight,
+                AlignItems: AlignItems.Center,
+                JustifyContent: JustifyContent.Center,
+                FocusStyle: FocusStyle,
+                DisabledStyle: Style{BackgroundColor: Sunken, Color: DisabledText, Opacity: DisabledOpacity},
+            }
+            stepperPillDefaults[t * 3 + 1] = Style{
+                BasedOn: stepperPillDefaults[t * 3 + 0],
+                BackgroundColor: activeBg,
+                BorderColor: activeBg,
+                Color: OnAccent,
+                HoverStyle: Style{BackgroundColor: activeBg},
+                ActiveStyle: Style{BackgroundColor: activeBg},
+            }
+            stepperPillDefaults[t * 3 + 2] = Style{
+                BasedOn: stepperPillDefaults[t * 3 + 0],
+                BackgroundColor: completedBg,
+                BorderColor: completedFg,
+                Color: completedFg,
+                HoverStyle: Style{BackgroundColor: Hover},
+                ActiveStyle: Style{BackgroundColor: Pressed},
+            }
+        }
     }
 
     internal func ToneColor(tone Tone) Color -> switch tone {
@@ -477,6 +877,72 @@ internal class WidgetTokens {
     selected ? chipSelectedDefaults[int32(tone)] : chipDefaults[int32(tone)]
 
     internal func ProgressFillDefault(tone Tone) Style -> progressFillDefaults[int32(tone)]
+
+    internal func ControlHeightFor(density Density) float64 -> switch density {
+        case Density.Compact: Math.Max(24.0, ControlHeight - Spacing)
+        case Density.Comfortable: ControlHeight + Spacing
+        case Density.Touch: Math.Max(44.0, ControlHeight + Spacing * 3.0)
+        default: ControlHeight
+    }
+
+    internal func ControlPaddingFor(density Density) float64 -> switch density {
+        case Density.Compact: Math.Max(6.0, ControlPadding - Spacing)
+        case Density.Comfortable: ControlPadding + Spacing
+        case Density.Touch: ControlPadding + Spacing
+        default: ControlPadding
+    }
+
+    internal func ActionButtonDefault(variantIndex int32, pressed bool) Style ->
+    pressed ? actionButtonPressedDefaults[variantIndex] : actionButtonDefaults[variantIndex]
+
+    internal func ButtonDensityLayout(density Density) Style -> buttonDensityLayouts[int32(density)]
+
+    internal func IconButtonDefault(variantIndex int32, active bool) Style ->
+    active ? iconButtonActiveDefaults[variantIndex] : iconButtonDefaults[variantIndex]
+
+    internal func IconButtonLayout(density Density, clearShadow bool) Style ->
+    clearShadow ? iconButtonNoShadowLayouts[int32(density)] : iconButtonLayouts[int32(density)]
+
+    internal func ChoiceRowDefault(hasLabel bool, density Density) Style ->
+    choiceRowDefaults[int32(density) * 2 + (hasLabel ? 1 : 0)]
+
+    internal func ChoiceRowLayout(hasLabel bool, density Density) Style ->
+    choiceRowLayouts[int32(density) * 2 + (hasLabel ? 1 : 0)]
+
+    internal func ChoiceCardDefault(active bool) Style -> choiceCardDefaults[active ? 1 : 0]
+
+    internal func ChoiceCardLayout(density Density) Style -> choiceCardLayouts[int32(density)]
+
+    internal func CheckboxIndicatorDefault(active bool, disabled bool) Style ->
+    checkboxIndicatorDefaults[(active ? 2 : 0) + (disabled ? 1 : 0)]
+
+    internal func RadioIndicatorDefault(selected bool, disabled bool) Style ->
+    radioIndicatorDefaults[(selected ? 2 : 0) + (disabled ? 1 : 0)]
+
+    internal func RadioDotDefault(disabled bool) Style -> radioDotDefaults[disabled ? 1 : 0]
+
+    internal func SwitchTrackDefault(on bool, disabled bool) Style ->
+    switchTrackDefaults[(on ? 2 : 0) + (disabled ? 1 : 0)]
+
+    internal func SwitchThumbDefault(on bool, disabled bool) Style ->
+    switchThumbDefaults[(on ? 2 : 0) + (disabled ? 1 : 0)]
+
+    internal func GroupDefault(orientation AccessibilityOrientation) Style ->
+    groupDefaults[orientation == AccessibilityOrientation.Horizontal ? 0 : 1]
+
+    internal func SegmentedGroupDefault(orientation AccessibilityOrientation) Style ->
+    segmentedGroupDefaults[orientation == AccessibilityOrientation.Vertical ? 1 : 0]
+
+    internal func ToggleItemDefault(variantIndex int32, active bool) Style ->
+    active ? toggleItemActiveDefaults[variantIndex] : toggleItemDefaults[variantIndex]
+
+    internal func ToggleItemLayout(variantIndex int32, stretch bool, density Density) Style ->
+    toggleItemLayouts[(variantIndex * 2 + (stretch ? 1 : 0)) * 4 + int32(density)]
+
+    internal func StepperPillDefault(tone Tone, state int32) Style ->
+    stepperPillDefaults[int32(tone) * 3 + state]
+
+    internal func RatingRootDefault(density Density) Style -> ratingRootDefaults[int32(density)]
 
     shared {
         private func resolveIsDark(source Theme?) bool {
