@@ -1,66 +1,166 @@
-package Goo.Widgets.Data
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
 import System
 import System.Collections.Generic
 
-/// Creates a vertically scrolling virtual list whose rows take the content width and their own measured height.
-/// A change that only removes rows from the start and adds rows at the end, such as streaming output, updates
-/// the list in place: unchanged rows are compared, and keys are read and rows are built only for the added rows.
-/// Set followEnd on each rebuild to keep the last row in view. Track scroll metrics to stop when the reader scrolls back.
-/// Positions use float32. Whole-pixel placement is exact up to 16,777,216 px of content and drifts beyond it.
-/// @param items Immutable row values. Replace changed values and rebuild the owning Cell after a change.
-/// The list can be the same instance on each build.
-/// @param estimatedItemHeight A finite, positive estimate used until a row is measured.
-/// @param itemKey Returns a stable, nonempty key, unique in the collection. Equal items have equal keys.
-/// @param itemBuilder Builds one row. Keep the same builder between builds so unchanged rows are reused.
-/// @param followEnd Follows new row inputs and holds a pinned end through viewport and measurement changes.
-/// @param version Skips unchanged-source scans when set. Change it after any in-place edit.
-/// @param state Consumer-owned measured heights and position for one source. Reuse it when returning to that source.
-/// @typeparam T The immutable row value type.
-/// @returns A Virtual element with two rows of overscan on each side and bounded measurement work.
-public func VirtualRows[T](
-    items IReadOnlyList[T],
-    estimatedItemHeight float64,
-    itemKey((T) -> string),
-    itemBuilder((T) -> Blob),
-    followEnd bool = false,
-    version int64? = nil,
-    state VirtualRowsState[T]? = nil
-) Virtual {
-    if items == nil {
-        throw ArgumentNullException("items")
+/// Displays a vertically scrolling virtual list whose rows measure to their own height.
+public data struct VirtualRows[T] {
+    private var key string?
+    private var handle ElementHandle?
+    private var items IReadOnlyList[T]?
+    private var estimatedItemHeight float64
+    private var itemKey Func[T, string]?
+    private var itemBuilder Func[T, Blob]?
+    private var followEnd bool
+    private var version int64?
+    private var state VirtualRowsState[T]?
+    private var scrollbarY Scrollbar?
+    private var accessibility Accessibility?
+    private var className string?
+    private var style Style?
+
+    /// Creates an empty virtual row list.
+    public init() { }
+
+    /// Creates a virtual row list with items, estimated row height, key selector, and row builder.
+    public init(
+        items IReadOnlyList[T],
+        estimatedItemHeight float64,
+        itemKey Func[T, string],
+        itemBuilder Func[T, Blob]
+    ) {
+        this.items = items
+        this.estimatedItemHeight = estimatedItemHeight
+        this.itemKey = itemKey
+        this.itemBuilder = itemBuilder
     }
-    let estimate = virtualItemExtent(estimatedItemHeight, "estimatedItemHeight")
-    if itemKey == nil {
-        throw ArgumentNullException("itemKey")
+
+    /// Gets or initializes the reconciliation key.
+    public prop Key string? {
+        get -> key;
+        init -> key = value;
     }
-    if itemBuilder == nil {
-        throw ArgumentNullException("itemBuilder")
+
+    /// Gets or initializes the element handle for the virtual scroll container.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value;
     }
-    let theme = Theme.Read()
-    let source = VirtualRowsSource[T](items, estimate, itemKey, itemBuilder, nil)
-    source.StableItems = version != nil
-    source.Version = version ?? 0
-    if let retained = state {
-        source.Identity = retained
-    } else {
-        let identity Func[T, string] = itemKey
-        source.Identity = identity
+
+    /// Gets or initializes the row values rendered by the virtual list.
+    public prop Items IReadOnlyList[T]? {
+        get -> items;
+        init -> items = value;
     }
-    source.FollowEnd = followEnd
-    return Virtual(){
-        Source = source,
-        OverflowX = Overflow.Hidden,
-        ScrollbarY = theme.Scrollbar,
+
+    /// Gets or initializes the estimated height of unmeasured rows in layout units. Defaults to 36 when zero.
+    public prop EstimatedItemHeight float64 {
+        get -> estimatedItemHeight;
+        init -> estimatedItemHeight = value;
     }
+
+    /// Gets or initializes the selector returning a stable non-empty unique key for each row.
+    public prop ItemKey Func[T, string]? {
+        get -> itemKey;
+        init -> itemKey = value;
+    }
+
+    /// Gets or initializes the factory that builds one row blob.
+    public prop ItemBuilder Func[T, Blob]? {
+        get -> itemBuilder;
+        init -> itemBuilder = value;
+    }
+
+    /// Gets or initializes whether the viewport pins to the end as rows are appended.
+    public prop FollowEnd bool {
+        get -> followEnd;
+        init -> followEnd = value;
+    }
+
+    /// Gets or initializes an optional data version used to skip unchanged-source scans.
+    public prop Version int64? {
+        get -> version;
+        init -> version = value;
+    }
+
+    /// Gets or initializes consumer-owned state retaining measured heights and scroll anchor across remounts.
+    public prop State VirtualRowsState[T]? {
+        get -> state;
+        init -> state = value;
+    }
+
+    /// Gets or initializes the optional vertical scrollbar override.
+    public prop ScrollbarY Scrollbar? {
+        get -> scrollbarY;
+        init -> scrollbarY = value;
+    }
+
+    /// Gets or initializes accessibility metadata for the virtual container.
+    public prop Accessibility Accessibility? {
+        get -> accessibility;
+        init -> accessibility = value;
+    }
+
+    /// Gets or initializes an additional CSS-like theme class name.
+    public prop Class string? {
+        get -> className;
+        init -> className = value;
+    }
+
+    /// Gets or initializes a style override applied to the virtual container.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value;
+    }
+
+    /// Builds the virtual row list blob.
+    public func Build() Blob {
+        let effectiveEstimate = estimatedItemHeight == 0.0 ? 36.0 : estimatedItemHeight
+        let estimate = VirtualHelpers.PositiveExtent(effectiveEstimate, "EstimatedItemHeight")
+        guard let keyFn = itemKey else {
+            throw ArgumentNullException("ItemKey")
+        }
+        guard let builderFn = itemBuilder else {
+            throw ArgumentNullException("ItemBuilder")
+        }
+        let source = VirtualRowsSource[T](
+            items ?? Array.Empty[T](),
+            estimate,
+            (item T) -> keyFn(item),
+            (item T) -> builderFn(item),
+            nil
+        )
+        source.StableItems = version != nil
+        source.Version = version ?? 0
+        if let retained = state {
+            source.Identity = retained
+        } else {
+            source.Identity = keyFn
+        }
+        source.FollowEnd = followEnd
+        let element = Virtual{
+            Source: source,
+            Key: key,
+            Handle: handle,
+            OverflowX: Overflow.Hidden,
+            OverflowY: Overflow.Scroll,
+            Accessibility: accessibility,
+            Class: className,
+            BasedOn: style,
+        }
+        if let sy = scrollbarY {
+            element.ScrollbarY = sy
+        }
+        return element
+    }
+
+    /// Implicitly converts the virtual row list into a renderable blob.
+    public func operator implicit(widget VirtualRows[T]) Blob -> widget.Build()
 }
 
-/// Retains measured row heights and position for one source and one mounted list.
-/// Release this object to release its cached rows. Changed rows and widths are measured again.
-/// @typeparam T The immutable row value type.
-public class VirtualRowsState[T] {
+/// Retains measured row heights and scroll anchor for one virtual row source across remounts.
+public sealed class VirtualRowsState[T] {
     internal var Metadata VirtualRowMetadata[T]?
     internal var Items IReadOnlyList[T]?
     internal var Builder((T) -> Blob)?
@@ -68,35 +168,13 @@ public class VirtualRowsState[T] {
     internal var Version int64?
     private var anchor VirtualScrollAnchor?
 
+    /// Creates an empty virtual row state cache.
+    public init() { }
+
     /// Gets or sets the saved first visible item and its signed viewport offset.
     public prop Anchor VirtualScrollAnchor? {
-        get -> anchor
-        set -> anchor = value
-    }
-}
-
-/// Provides virtual list factories through a named CLR type.
-public class VirtualLists {
-    shared {
-        /// Creates measured-height virtual rows through the same policy as VirtualRows.
-        /// @param items Immutable row values. Replace changed values and rebuild the owning Cell.
-        /// @param estimatedItemHeight A finite, positive estimate used until a row is measured.
-        /// @param itemKey Returns a stable, nonempty key, unique in the collection.
-        /// @param itemBuilder Builds one row. Keep the same builder between builds to reuse unchanged rows.
-        /// @param followEnd Follows new row inputs and holds a pinned end through viewport and measurement changes.
-        /// @param version Skips unchanged-source scans when set. Change it after any in-place edit.
-        /// @param state Consumer-owned measured heights and position for one source.
-        /// @typeparam T The immutable row value type.
-        /// @returns A vertically scrolling Virtual element with bounded measurement work.
-        public func Rows[T](
-            items IReadOnlyList[T],
-            estimatedItemHeight float64,
-            itemKey((T) -> string),
-            itemBuilder((T) -> Blob),
-            followEnd bool = false,
-            version int64? = nil,
-            state VirtualRowsState[T]? = nil
-        ) Virtual -> VirtualRows[T](items, estimatedItemHeight, itemKey, itemBuilder, followEnd, version, state)
+        get -> anchor;
+        set -> anchor = value;
     }
 }
 
@@ -163,8 +241,12 @@ internal class VirtualRowsStorage[T] : VirtualState {
     internal var Equality IEqualityComparer[T] = EqualityComparer[T].Default
     private var current Dictionary[string, T] = Dictionary[string, T](StringComparer.Ordinal)
     private var next Dictionary[string, T] = Dictionary[string, T](StringComparer.Ordinal)
-    private var currentContexts Dictionary[string, VirtualRowContext] = Dictionary[string, VirtualRowContext](StringComparer.Ordinal)
-    private var nextContexts Dictionary[string, VirtualRowContext] = Dictionary[string, VirtualRowContext](StringComparer.Ordinal)
+    private var currentContexts Dictionary[string, VirtualRowContext] = Dictionary[string, VirtualRowContext](
+        StringComparer.Ordinal
+    )
+    private var nextContexts Dictionary[string, VirtualRowContext] = Dictionary[string, VirtualRowContext](
+        StringComparer.Ordinal
+    )
     private let measurements List[VirtualRowMeasurement] = List[VirtualRowMeasurement](128)
     private let droppedRows List[VirtualRow[T]] = List[VirtualRow[T]]()
     private var appendedRows int32
@@ -198,7 +280,7 @@ internal class VirtualRowsStorage[T] : VirtualState {
             throw InvalidOperationException("VirtualRows supports only Column direction without wrapping")
         }
         let items = input.Items
-        let count = input.Get == nil ? items.Count: input.Count
+        let count = input.Get == nil ? items.Count : input.Count
         let size = viewport.Size
         let offset = viewport.ScrollOffset
         let width = float32(input.ContentWidth ?? size.Width)
@@ -206,10 +288,12 @@ internal class VirtualRowsStorage[T] : VirtualState {
         let height = float32(size.Height)
         let gap = Gap(viewport)
         let switching = input.Cache != source?.Cache
-        if let cache = source?.Cache { cache.Anchor = viewport.VisibleAnchor }
-        let old = switching ? input.Cache?.Metadata: metadata
-        let sameBuilder = switching ? Object.Equals(input.Cache?.Builder, input.Build):
-            Pending == nil || Object.Equals(source?.Build, input.Build)
+        if let cache = source?.Cache {
+            cache.Anchor = viewport.VisibleAnchor
+        }
+        let old = switching ? input.Cache?.Metadata : metadata
+        let sameBuilder = switching ? Object.Equals(input.Cache?.Builder, input.Build) :
+        Pending == nil || Object.Equals(source?.Build, input.Build)
         let sameContext = contextVersion == viewport.ContextVersion
         pendingContextVersion = viewport.ContextVersion
         var anchor = ""
@@ -219,8 +303,9 @@ internal class VirtualRowsStorage[T] : VirtualState {
             if !switching && previous.Count > 0 {
                 if Pending != nil && source?.Get == nil && input.Get == nil {
                     if let visible = viewport.VisibleAnchor {
-                        if previous.TryIndex(visible.Key, out var index) &&
-                            Math.Abs(previous.Prefix(index) - offset.Y - visible.Offset.Y) < 0.01 {
+                        if previous.TryIndex(visible.Key, out var index) && Math.Abs(
+                            previous.Prefix(index) - offset.Y - visible.Offset.Y
+                        ) < 0.01 {
                             oldIndex = index
                             anchor = visible.Key
                             before = offset.Y + visible.Offset.Y
@@ -230,7 +315,7 @@ internal class VirtualRowsStorage[T] : VirtualState {
                 if anchor == "" {
                     oldIndex = AnchorIndex(previous, float32(offset.Y))
                     anchor = if source?.Get != nil {
-                        oldIndex == anchorIndex ? anchorKey: ""
+                        oldIndex == anchorIndex ? anchorKey : ""
                     } else {
                         previous.Row(oldIndex).Key
                     }
@@ -243,10 +328,8 @@ internal class VirtualRowsStorage[T] : VirtualState {
         var stable = false
         if let previous = source {
             if let previousData = old {
-                stable = input.StableItems && previous.StableItems && Object.ReferenceEquals(previous.Items, items) && Object.Equals(
-                    previous.Identity,
-                    input.Identity
-                ) &&
+                stable = input.StableItems && previous.StableItems && Object.ReferenceEquals(previous.Items, items) &&
+                    Object.Equals(previous.Identity, input.Identity) &&
                     (input.Cache == nil || Object.Equals(previous.Key, input.Key)) &&
                     Object.Equals(previous.Height, input.Height) &&
                     previous.Version == input.Version &&
@@ -258,10 +341,16 @@ internal class VirtualRowsStorage[T] : VirtualState {
         }
         if switching {
             if let cache = input.Cache, let previous = old {
-                stable = input.StableItems && cache.Version == input.Version &&
-                    Object.ReferenceEquals(cache.Items, items) && Object.Equals(cache.Identity, input.Key) &&
-                    sameBuilder && previous.Count == count && previous.Width == width &&
-                    previous.Estimate == input.Estimate && previous.Gap == gap
+                stable = input.StableItems && cache.Version == input.Version && Object.ReferenceEquals(
+                    cache.Items,
+                    items
+                ) &&
+                    Object.Equals(cache.Identity, input.Key) &&
+                    sameBuilder &&
+                    previous.Count == count &&
+                    previous.Width == width &&
+                    previous.Estimate == input.Estimate &&
+                    previous.Gap == gap
             }
         }
         if stable {
@@ -274,7 +363,7 @@ internal class VirtualRowsStorage[T] : VirtualState {
             } else {
                 Snapshot(old.Items(), input, width, gap, sameBuilder, old)
             }
-        } else if let rows = Shift(switching ? nil: old, input, width, gap, sameBuilder) {
+        } else if let rows = Shift(switching ? nil : old, input, width, gap, sameBuilder) {
             data = rows
             shifted = true
         } else {
@@ -287,7 +376,9 @@ internal class VirtualRowsStorage[T] : VirtualState {
                     break
                 }
                 if NeedsMeasurement(viewport.Child(i), data, out var index, out var measured) {
-                    measurements.Add(VirtualRowMeasurement{Index: index, Height: measured, Previous: data.Height(index)})
+                    measurements.Add(
+                        VirtualRowMeasurement{Index: index, Height: measured, Previous: data.Height(index)}
+                    )
                 }
             }
         }
@@ -295,8 +386,7 @@ internal class VirtualRowsStorage[T] : VirtualState {
         let atEnd = measurements.Count > 0 &&
             (window.ContentH > window.ViewportH || input.FollowEnd) &&
             offset.Y >= Math.Max(0.0, float64(window.ContentH - window.ViewportH)) - 0.01
-        let pinned = window.ContentH <= window.ViewportH ||
-            window.ScrollY >= window.ContentH - window.ViewportH - 0.01F
+        let pinned = window.ContentH <= window.ViewportH || window.ScrollY >= window.ContentH - window.ViewportH - 0.01F
         let resized = height != window.ViewportH || (old != nil && width != old.Width)
         if (Pending != nil && input.FollowEnd) || atEnd || (input.FollowEnd && pinned && resized) {
             scroll = Math.Max(0.0, float64(Window(data, 0.0, height, true).ContentH) - float64(height))
@@ -332,17 +422,17 @@ internal class VirtualRowsStorage[T] : VirtualState {
                 scroll = Math.Max(0.0, scroll + Prefix(data, nextIndex, true) - before)
                 anchorSkipped = sameContext && measured && Pending == nil
                 if sameContext && !anchorSkipped {
-                    output.AnchorKey = retained ? anchor: data.Row(nextIndex).Key
+                    output.AnchorKey = retained ? anchor : data.Row(nextIndex).Key
                 }
             }
         }
         let target = Window(data, scroll, height, true)
-        pendingAnchorIndex = input.Get == nil ? -1: Find(data, Math.Max(0.0, scroll), true)
+        pendingAnchorIndex = input.Get == nil ? -1 : Find(data, Math.Max(0.0, scroll), true)
         if target.Count > 4096 {
             throw InvalidOperationException("VirtualRows viewport exceeds the 4096-row realization budget")
         }
         let focused = input.RetainedKey != nil && data.TryIndex(input.RetainedKey!!, out var retained) ?
-            retained: FocusedIndex(viewport, data)
+        retained : FocusedIndex(viewport, data)
         if focused >= 0 && focused < target.Start {
             AddRow(focused, data, input, sameBuilder && sameContext && !switching, output)
         }
@@ -360,7 +450,9 @@ internal class VirtualRowsStorage[T] : VirtualState {
     }
 
     public override func NeedsRealize(viewport VirtualViewport) bool {
-        if let cache = source?.Cache { cache.Anchor = viewport.VisibleAnchor }
+        if let cache = source?.Cache {
+            cache.Anchor = viewport.VisibleAnchor
+        }
         if contextVersion != viewport.ContextVersion || anchorSkipped {
             return true
         }
@@ -417,8 +509,12 @@ internal class VirtualRowsStorage[T] : VirtualState {
     }
 
     public override func BoundsOf(viewport VirtualViewport, key string) ElementRect? {
-        guard let data = pendingMetadata ?? metadata else { return nil }
-        if !data.TryIndex(key, out var index) { return nil }
+        guard let data = pendingMetadata ?? metadata else {
+            return nil
+        }
+        if !data.TryIndex(key, out var index) {
+            return nil
+        }
         var height = float64(data.Height(index))
         for i in 0 ... measurements.Count {
             let measurement = measurements[i]
@@ -427,11 +523,7 @@ internal class VirtualRowsStorage[T] : VirtualState {
                 break
             }
         }
-        return ElementRect{
-            Y: Prefix(data, index, pendingMetadata != nil),
-            Width: float64(data.Width),
-            Height: height,
-        }
+        return ElementRect{Y: Prefix(data, index, pendingMetadata != nil), Width: float64(data.Width), Height: height,}
     }
 
     public override func Commit() {
@@ -453,7 +545,7 @@ internal class VirtualRowsStorage[T] : VirtualState {
                 cache.Items = committed.Items
                 cache.Builder = committed.Build
                 cache.Identity = committed.Key
-                cache.Version = committed.StableItems ? committed.Version: nil
+                cache.Version = committed.StableItems ? committed.Version : nil
             }
         }
         window = pendingWindow
@@ -476,7 +568,9 @@ internal class VirtualRowsStorage[T] : VirtualState {
         if let data = metadata {
             if droppedRows.Count > 0 || appendedRows > 0 {
                 metadata = data.Rollback(droppedRows, appendedRows)
-                if let cache = source?.Cache { cache.Metadata = metadata }
+                if let cache = source?.Cache {
+                    cache.Metadata = metadata
+                }
             }
         }
         droppedRows.Clear()
@@ -516,8 +610,10 @@ internal class VirtualRowsStorage[T] : VirtualState {
         if sameBuilder {
             if current.TryGetValue(row.Key, out var previous) {
                 unchanged = Equality.Equals(previous, row.Item) &&
-                    (input.Context == nil ||
-                        currentContexts.TryGetValue(row.Key, out var priorContext) && priorContext == context)
+                    (
+                    input.Context == nil || currentContexts.TryGetValue(row.Key, out var priorContext) &&
+                        priorContext == context
+                )
             }
         }
         if !unchanged {
@@ -548,7 +644,7 @@ internal class VirtualRowsStorage[T] : VirtualState {
     ) VirtualRowMetadata[T] {
         let estimate = input.Estimate
         let key = input.Key
-        let old = source?.Get == nil ? previousData: nil
+        let old = source?.Get == nil ? previousData : nil
         var unchanged = old != nil &&
             old.Count == items.Count &&
             old.Width == width &&
@@ -576,7 +672,7 @@ internal class VirtualRowsStorage[T] : VirtualState {
                 Item: item,
                 Key: id,
                 Height: if let height = input.Height {
-                    virtualItemExtent(height(item), "RowHeightProvider")
+                    VirtualHelpers.PositiveExtent(height(item), "RowHeightFor")
                 } else {
                     estimate
                 }

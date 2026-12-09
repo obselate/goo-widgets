@@ -27,11 +27,6 @@
     <None Include="../../README.md" Pack="true" PackagePath="/" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
   </ItemGroup>
-  <ItemGroup>
-    <!-- Wave 5 pending -->
-    <Compile Remove="Colors/**/*.gs;Inputs/Calendar.gs;Inputs/ComboBox.gs;Inputs/DatePicker.gs;Inputs/TimePicker.gs" />
-    <Compile Remove="Data/DataGrid*.gs;Data/ListView.gs;Data/TreeView.gs;Data/Virtual*.gs" />
-  </ItemGroup>
   <Target Name="RegisterWidgetDocumentation" AfterTargets="CoreCompile" Condition="'$(DocumentationFile)' != ''">
     <ItemGroup>
       <DocFileItem Include="$(DocumentationFile)" />

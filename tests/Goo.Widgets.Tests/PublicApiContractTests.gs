@@ -49,24 +49,30 @@ public open class PublicApiContractTests {
             .ToArray()
         Assert.NotEmpty(widgetTypes)
         for type in widgetTypes {
-            let build = type.GetMethod(
+            let closed = if type.IsGenericTypeDefinition {
+                let typeArgs = Enumerable.Repeat(typeof(string), type.GetGenericArguments().Length).ToArray()
+                type.MakeGenericType(typeArgs)
+            } else {
+                type
+            }
+            let build = closed.GetMethod(
                 "Build",
                 BindingFlags.Public | BindingFlags.Instance,
                 nil,
                 Type.EmptyTypes,
                 nil
             )!!
-            Assert.True(typeof(Blob).IsAssignableFrom(build.ReturnType), "${type.Name}.Build must return Blob.")
-            let implicitOp = type.GetMethod(
+            Assert.True(typeof(Blob).IsAssignableFrom(build.ReturnType), "${closed.Name}.Build must return Blob.")
+            let implicitOp = closed.GetMethod(
                 "op_Implicit",
                 BindingFlags.Public | BindingFlags.Static,
                 nil,
-                []Type{type},
+                []Type{closed},
                 nil
             )
             Assert.NotNull(implicitOp)
             Assert.Equal(typeof(Blob), implicitOp!!.ReturnType)
-            let instance = Activator.CreateInstance(type)
+            let instance = Activator.CreateInstance(closed)
             Assert.NotNull(instance)
         }
     }

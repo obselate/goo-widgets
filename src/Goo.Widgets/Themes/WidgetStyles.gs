@@ -119,6 +119,21 @@ internal class WidgetTokens {
     internal let CommandGroupHeaderDefault Style
     internal let WindowChromeDefault Style
     internal let WindowCaptionButtonLayout Style
+    internal let ComboPopupDefault Style
+    internal let CalendarRootDefault Style
+    internal let CalendarWeekdayDefault Style
+    internal let ColorPickerRootDefault Style
+    internal let ColorWheelDefault Style
+    internal let ColorMarkerDefault Style
+    internal let ColorSwatchDefault Style
+    internal let ListViewRootDefault Style
+    internal let ListViewSectionHeaderDefault Style
+    internal let TreeViewRootDefault Style
+    internal let DataGridRootDefault Style
+    internal let DataGridHeaderRowDefault Style
+    internal let DataGridHeaderCellDefault Style
+    internal let DataGridCellDefault Style
+    internal let DataGridResizeHandleDefault Style
 
     private let badgePillDefaults[]Style
     private let badgeDotDefaults[]Style
@@ -183,6 +198,15 @@ internal class WidgetTokens {
     private let commandRowDefaults[]Style
     private let commandRowLayouts[]Style
     private let windowCaptionButtonDefaults[]Style
+    private let comboTriggerDefaults[]Style
+    private let calendarDayDefaults[]Style
+    private let calendarDayLayouts[]Style
+    private let timeSegmentDefaults[]Style
+    private let treeRowDefaults[]Style
+    private let treeRowLayouts[]Style
+    private let dataGridHeaderCellLayouts[]Style
+    private let dataGridRowDefaults[]Style
+    private let dataGridCellLayouts[]Style
 
     internal init(source Theme?) {
         let dark = resolveIsDark(source)
@@ -1863,6 +1887,244 @@ internal class WidgetTokens {
                 BoxShadows: []BoxShadow{},
             }
         }
+
+        comboTriggerDefaults = [8]Style
+        for focused in 0 ... 2 {
+            for invalid in 0 ... 2 {
+                for disabled in 0 ... 2 {
+                    let isFocused = focused == 1
+                    let isInvalid = invalid == 1
+                    let isDisabled = disabled == 1
+                    let border = isInvalid ? Danger : (isFocused ? Focus : InputBorder)
+                    let idx = ((focused * 2) + invalid) * 2 + disabled
+                    comboTriggerDefaults[idx] = Style{
+                        Width: Length.Percent(100.0),
+                        MinWidth: 0.0,
+                        FlexDirection: FlexDirection.Row,
+                        AlignItems: AlignItems.Center,
+                        JustifyContent: JustifyContent.SpaceBetween,
+                        Gap: ControlGap,
+                        BackgroundColor: isDisabled ? Sunken : Field,
+                        Color: isDisabled ? DisabledText : Text,
+                        BorderWidth: BorderWidth,
+                        BorderColor: isDisabled ? Border : border,
+                        BorderRadius: ControlRadius,
+                        FontSize: FontSize,
+                        LineHeight: LineHeight,
+                        BoxShadows: []BoxShadow{},
+                        HoverStyle: Style{BorderColor: isInvalid ? Danger : Text},
+                        FocusStyle: FocusStyle,
+                        DisabledStyle: Style{
+                            BackgroundColor: Sunken,
+                            Color: DisabledText,
+                            BorderColor: Border,
+                            Opacity: DisabledOpacity,
+                        },
+                    }
+                }
+            }
+        }
+        ComboPopupDefault = Style{BasedOn: OverlaySurfaceDefault, Overflow: Overflow.Hidden, Padding: 0.0,}
+        CalendarRootDefault = Style{
+            Width: 280.0,
+            MinWidth: 0.0,
+            Padding: ControlPadding,
+            Gap: ControlGap,
+            BackgroundColor: Panel,
+            Color: Text,
+            BorderWidth: BorderWidth,
+            BorderColor: Border,
+            BorderRadius: PanelRadius,
+            FontSize: FontSize,
+            LineHeight: LineHeight,
+        }
+        CalendarWeekdayDefault = Style{
+            Color: MutedText,
+            FontSize: CaptionFontSize,
+            FontWeight: LabelFontWeight,
+            TextAlign: TextAlign.Center,
+        }
+        calendarDayDefaults = [8]Style
+        for sel in 0 ... 2 {
+            for tod in 0 ... 2 {
+                for outM in 0 ... 2 {
+                    let isSelected = sel == 1
+                    let isToday = tod == 1
+                    let isOutside = outM == 1
+                    let idx = ((sel * 2) + tod) * 2 + outM
+                    calendarDayDefaults[idx] = Style{
+                        Width: Length.Percent(100.0),
+                        MinWidth: 0.0,
+                        Padding: 0.0,
+                        BorderRadius: ControlRadius,
+                        BorderWidth: isToday && !isSelected ? BorderWidth : 0.0,
+                        BorderColor: isToday ? Accent : Color.Transparent,
+                        BackgroundColor: isSelected ? Accent : Color.Transparent,
+                        Color: isSelected ? OnAccent : (isOutside ? MutedText : Text),
+                        FontSize: FontSize,
+                        FontWeight: isSelected || isToday ? LabelFontWeight : 400,
+                        JustifyContent: JustifyContent.Center,
+                        AlignItems: AlignItems.Center,
+                        BoxShadows: []BoxShadow{},
+                        HoverStyle: Style{BackgroundColor: isSelected ? AccentHover : Hover},
+                        ActiveStyle: Style{BackgroundColor: isSelected ? AccentPressed : Pressed},
+                        FocusStyle: FocusStyle,
+                        DisabledStyle: Style{
+                            BackgroundColor: Color.Transparent,
+                            Color: DisabledText,
+                            Opacity: DisabledOpacity,
+                        },
+                    }
+                }
+            }
+        }
+        calendarDayLayouts = [4]Style
+        timeSegmentDefaults = [4]Style
+        treeRowLayouts = [4]Style
+        dataGridHeaderCellLayouts = [4]Style
+        dataGridCellLayouts = [4]Style
+        for d in 0 ... 4 {
+            let density = Density(d)
+            let h = ControlHeightFor(density)
+            let p = ControlPaddingFor(density)
+            calendarDayLayouts[d] = Style{Height: h, MinWidth: 0.0, Padding: 0.0, BoxShadows: []BoxShadow{},}
+            timeSegmentDefaults[d] = Style{
+                BasedOn: embeddedEntryResets[d],
+                Width: 40.0,
+                MinWidth: 32.0,
+                TextAlign: TextAlign.Center,
+                Padding: Edges(0.0, 2.0),
+            }
+            treeRowLayouts[d] = Style{
+                Width: Length.Percent(100.0),
+                Height: h,
+                MinWidth: 0.0,
+                AlignItems: AlignItems.Center,
+                Gap: Spacing,
+                Padding: Edges(0.0, p),
+            }
+            dataGridHeaderCellLayouts[d] = Style{
+                Height: h,
+                MinWidth: 0.0,
+                Padding: Edges(0.0, p),
+                AlignItems: AlignItems.Center,
+            }
+            dataGridCellLayouts[d] = Style{MinWidth: 0.0, Padding: Edges(0.0, p), AlignItems: AlignItems.Center,}
+        }
+        ColorPickerRootDefault = Style{
+            Width: 240.0,
+            MinWidth: 0.0,
+            Gap: ControlGap,
+            AlignItems: AlignItems.Stretch,
+            LineHeight: LineHeight,
+        }
+        ColorWheelDefault = Style{Position: PositionType.Relative, FlexShrink: 0.0, FocusStyle: FocusStyle,}
+        ColorMarkerDefault = Style{
+            Position: PositionType.Absolute,
+            BorderWidth: Math.Max(2.0, BorderWidth * 2.0),
+            BorderColor: OnAccent,
+        }
+        ColorSwatchDefault = Style{
+            Width: ControlHeight,
+            Height: ControlHeight,
+            FlexShrink: 0.0,
+            BorderRadius: ControlRadius,
+            BorderWidth: BorderWidth,
+            BorderColor: InputBorder,
+        }
+        ListViewRootDefault = Style{
+            Width: Length.Percent(100.0),
+            Height: Length.Percent(100.0),
+            MinWidth: 0.0,
+            MinHeight: 0.0,
+            BackgroundColor: Panel,
+            Color: Text,
+            BorderWidth: BorderWidth,
+            BorderColor: Border,
+            BorderRadius: PanelRadius,
+            Overflow: Overflow.Hidden,
+            FontSize: FontSize,
+            LineHeight: LineHeight,
+            FocusStyle: FocusStyle,
+        }
+        ListViewSectionHeaderDefault = Style{
+            Width: Length.Percent(100.0),
+            Padding: Edges(Spacing, ControlPadding),
+            Color: MutedText,
+            FontSize: CaptionFontSize,
+            FontWeight: LabelFontWeight,
+        }
+        TreeViewRootDefault = Style{BasedOn: ListViewRootDefault,}
+        treeRowDefaults = [4]Style
+        for sel in 0 ... 2 {
+            for drop in 0 ... 2 {
+                let isSelected = sel == 1
+                let isDrop = drop == 1
+                treeRowDefaults[sel * 2 + drop] = Style{
+                    Width: Length.Percent(100.0),
+                    MinWidth: 0.0,
+                    BackgroundColor: isSelected ? Active : Color.Transparent,
+                    Color: Text,
+                    BorderWidth: isDrop ? BorderWidth : 0.0,
+                    BorderColor: isDrop ? Accent : Color.Transparent,
+                    FontSize: FontSize,
+                    LineHeight: LineHeight,
+                    HoverStyle: Style{BackgroundColor: isSelected ? Active : Hover},
+                }
+            }
+        }
+        DataGridRootDefault = Style{BasedOn: ListViewRootDefault,}
+        DataGridHeaderRowDefault = Style{
+            Width: Length.Percent(100.0),
+            MinWidth: 0.0,
+            BackgroundColor: Sunken,
+            Color: MutedText,
+            BorderWidth: Edges(0.0, 0.0, BorderWidth, 0.0),
+            BorderColor: Border,
+            FontSize: CaptionFontSize,
+            FontWeight: LabelFontWeight,
+            LineHeight: LineHeight,
+        }
+        DataGridHeaderCellDefault = Style{
+            MinWidth: 0.0,
+            Color: MutedText,
+            FontSize: CaptionFontSize,
+            FontWeight: LabelFontWeight,
+            AlignItems: AlignItems.Center,
+            Overflow: Overflow.Hidden,
+        }
+        dataGridRowDefaults = [4]Style
+        for sel in 0 ... 2 {
+            for act in 0 ... 2 {
+                let isSelected = sel == 1
+                let isActive = act == 1
+                dataGridRowDefaults[sel * 2 + act] = Style{
+                    Width: Length.Percent(100.0),
+                    MinWidth: 0.0,
+                    BackgroundColor: isSelected ? Active : (isActive ? Hover : Panel),
+                    Color: Text,
+                    BorderWidth: Edges(0.0, 0.0, BorderWidth, 0.0),
+                    BorderColor: Border,
+                    FontSize: FontSize,
+                    LineHeight: LineHeight,
+                    HoverStyle: Style{BackgroundColor: isSelected ? Active : Hover},
+                }
+            }
+        }
+        DataGridCellDefault = Style{
+            MinWidth: 0.0,
+            Color: Text,
+            FontSize: FontSize,
+            LineHeight: LineHeight,
+            AlignItems: AlignItems.Center,
+            Overflow: Overflow.Hidden,
+        }
+        DataGridResizeHandleDefault = Style{
+            Width: 8.0,
+            Height: Length.Percent(100.0),
+            Cursor: Cursor.ResizeHorizontal,
+            FocusStyle: FocusStyle,
+        }
     }
 
     internal func ToneColor(tone Tone) Color -> switch tone {
@@ -2054,6 +2316,28 @@ internal class WidgetTokens {
     internal func CommandRowLayout(density Density) Style -> commandRowLayouts[int32(density)]
 
     internal func WindowCaptionButtonDefault(isClose bool) Style -> windowCaptionButtonDefaults[isClose ? 1 : 0]
+
+    internal func ComboTriggerDefault(focused bool, invalid bool, disabled bool) Style ->
+    comboTriggerDefaults[((focused ? 2 : 0) + (invalid ? 1 : 0)) * 2 + (disabled ? 1 : 0)]
+
+    internal func CalendarDayDefault(selected bool, today bool, outsideMonth bool) Style ->
+    calendarDayDefaults[((selected ? 2 : 0) + (today ? 1 : 0)) * 2 + (outsideMonth ? 1 : 0)]
+
+    internal func CalendarDayLayout(density Density) Style -> calendarDayLayouts[int32(density)]
+
+    internal func TimeSegmentDefault(density Density) Style -> timeSegmentDefaults[int32(density)]
+
+    internal func TreeRowDefault(selected bool, dropTarget bool) Style ->
+    treeRowDefaults[(selected ? 2 : 0) + (dropTarget ? 1 : 0)]
+
+    internal func TreeRowLayout(density Density) Style -> treeRowLayouts[int32(density)]
+
+    internal func DataGridHeaderCellLayout(density Density) Style -> dataGridHeaderCellLayouts[int32(density)]
+
+    internal func DataGridRowDefault(selected bool, active bool) Style ->
+    dataGridRowDefaults[(selected ? 2 : 0) + (active ? 1 : 0)]
+
+    internal func DataGridCellLayout(density Density) Style -> dataGridCellLayouts[int32(density)]
 
     shared {
         private func resolveIsDark(source Theme?) bool {

@@ -31,6 +31,7 @@ Friend NotInheritable Class VbWave1Cell
     Public Property Level As Double = 0.5
     Public Property ActiveTab As String = "t1"
     Public Property Expanded As Boolean
+    Public Property SortCount As Integer
 
     Protected Overrides Function Build() As Blob
         Return New Column With {
@@ -64,7 +65,16 @@ Friend NotInheritable Class VbWave1Cell
                 New Disclosure("VB Disclosure", Expanded, New Callback(Of Boolean)(New Action(Of Boolean)(Sub(v) Expanded = v)), New Text("Details")),
                 New TabBar(New NavigationItem() {New NavigationItem("t1", "VB Tab 1"), New NavigationItem("t2", "VB Tab 2")}, ActiveTab, New Callback(Of String)(New Action(Of String)(Sub(v) ActiveTab = v))),
                 New Breadcrumb(New BreadcrumbItem() {New BreadcrumbItem("r", "VB Root"), New BreadcrumbItem("c", "VB Child")}),
-                New StatusBar(New StatusBarItem() {New StatusBarItem("sb", "VB Ready")})
+                New StatusBar(New StatusBarItem() {New StatusBarItem("sb", "VB Ready")}),
+                New ComboBox(New SelectionItem() {New SelectionItem("v1", "VB Opt 1")}, "v1") With {.Label = "VB Combo"},
+                New ColorPicker(Color.Rgb(0, 128, 255)) With {.Compact = True},
+                New DataGrid(Of String)(
+                    New DataGridColumn(Of String)() {New DataGridColumn(Of String)("val", "VB Col", Function(s) s, 120.0) With {.Sortable = True}},
+                    New String() {"VB Row 1"},
+                    Function(s) s) With {
+                        .OnSortChange = New Callback(Of IReadOnlyList(Of DataGridSortColumn))(New Action(Of IReadOnlyList(Of DataGridSortColumn))(Sub(s) SortCount = s.Count)),
+                        .Style = New Style With {.Width = 200, .Height = 80}
+                    }
             }
         }
     End Function
@@ -72,9 +82,9 @@ End Class
 
 Public NotInheritable Class Wave1VisualBasicInteropTests
     <Fact>
-    Public Sub VisualBasicCanComposeAndActivateWave1ToWave4Widgets()
+    Public Sub VisualBasicCanComposeAndActivateWave1ToWave5Widgets()
         Using host As New VbHeadlessHost()
-            host.Resize(800, 900, 800, 900)
+            host.Resize(800, 1200, 800, 1200)
             Dim a11y As New VbCaptureAccessibility()
             Dim cell As New VbWave1Cell()
             Dim window As New Window With {.Root = cell, .AccessibilityAdapter = a11y}
@@ -117,6 +127,12 @@ Public NotInheritable Class Wave1VisualBasicInteropTests
             Assert.True(window.PerformAccessibilityAction(disclosure.Id, New AccessibilityActionRequest(AccessibilityAction.Activate)))
             host.RenderFrame(0.016)
             Assert.True(cell.Expanded)
+
+            Dim gridCol = FindByName(a11y.Tree?.Root, "VB Col")
+            Assert.NotNull(gridCol)
+            Assert.True(window.PerformAccessibilityAction(gridCol.Id, New AccessibilityActionRequest(AccessibilityAction.Activate)))
+            host.RenderFrame(0.016)
+            Assert.Equal(1, cell.SortCount)
         End Using
     End Sub
 

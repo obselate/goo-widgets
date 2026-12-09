@@ -41,3 +41,23 @@ public enum StatusState {
     /// Indicates an unavailable or offline state.
     Offline
 }
+
+/// Selects how items can be selected in list, tree, and grid widgets.
+public enum SelectionMode {
+    /// Disables item selection.
+    None;
+    /// Allows at most one item to be selected at a time.
+    Single;
+    /// Allows multiple items to be selected at once.
+    Multiple
+}
+
+/// Specifies the sort direction of a column.
+public enum SortDirection {
+    /// No active sort order.
+    None;
+    /// Sorts values in ascending order.
+    Ascending;
+    /// Sorts values in descending order.
+    Descending
+}

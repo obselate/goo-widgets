@@ -1,54 +1,163 @@
-package Goo.Widgets.Data
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
 import System
 import System.Collections.Generic
 
-/// Creates a virtual collection whose items all have one size. It follows the element's flex direction and
-/// wrap: a column or a row without wrap, or a wrapped grid.
-/// @param items The complete collection. Rebuild the owning Cell after a value changes.
-/// @param itemWidth The finite, positive width of each item.
-/// @param itemHeight The finite, positive height of each item.
-/// @param itemKey Returns a stable, nonempty key, unique in the collection.
-/// @param itemBuilder Builds one item. An item that is equal to its previous value is not built again.
-/// @typeparam T The item value type.
-/// @returns A Virtual element that mounts only the items near the viewport.
-public func VirtualItems[T](
-    items IReadOnlyList[T],
-    itemWidth float64,
-    itemHeight float64,
-    itemKey((T) -> string),
-    itemBuilder((T) -> Blob)
-) Virtual {
-    if items == nil {
-        throw ArgumentNullException("items")
+/// Displays a virtualized collection of uniformly sized items in a row, column, or wrapped grid.
+public data struct VirtualItems[T] {
+    private var key string?
+    private var handle ElementHandle?
+    private var items IReadOnlyList[T]?
+    private var itemWidth float64
+    private var itemHeight float64
+    private var itemKey Func[T, string]?
+    private var itemBuilder Func[T, Blob]?
+    private var scrollbarX Scrollbar?
+    private var scrollbarY Scrollbar?
+    private var accessibility Accessibility?
+    private var className string?
+    private var style Style?
+
+    /// Creates an empty virtual item collection.
+    public init() { }
+
+    /// Creates a virtual item collection with items, uniform extents, key selector, and item builder.
+    public init(
+        items IReadOnlyList[T],
+        itemWidth float64,
+        itemHeight float64,
+        itemKey Func[T, string],
+        itemBuilder Func[T, Blob]
+    ) {
+        this.items = items
+        this.itemWidth = itemWidth
+        this.itemHeight = itemHeight
+        this.itemKey = itemKey
+        this.itemBuilder = itemBuilder
     }
-    let width = virtualItemExtent(itemWidth, "itemWidth")
-    let height = virtualItemExtent(itemHeight, "itemHeight")
-    if itemKey == nil {
-        throw ArgumentNullException("itemKey")
+
+    /// Gets or initializes the reconciliation key.
+    public prop Key string? {
+        get -> key;
+        init -> key = value;
     }
-    if itemBuilder == nil {
-        throw ArgumentNullException("itemBuilder")
+
+    /// Gets or initializes the element handle for the virtual scroll container.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value;
     }
-    let theme = Theme.Read()
-    return Virtual(){
-        Source = VirtualItemsSource[T](items, width, height, itemKey, itemBuilder),
-        ScrollbarX = theme.Scrollbar,
-        ScrollbarY = theme.Scrollbar,
+
+    /// Gets or initializes the items rendered by the virtual collection.
+    public prop Items IReadOnlyList[T]? {
+        get -> items;
+        init -> items = value;
     }
+
+    /// Gets or initializes the finite positive width of each item in layout units.
+    public prop ItemWidth float64 {
+        get -> itemWidth;
+        init -> itemWidth = value;
+    }
+
+    /// Gets or initializes the finite positive height of each item in layout units.
+    public prop ItemHeight float64 {
+        get -> itemHeight;
+        init -> itemHeight = value;
+    }
+
+    /// Gets or initializes the selector returning a stable non-empty unique key for each item.
+    public prop ItemKey Func[T, string]? {
+        get -> itemKey;
+        init -> itemKey = value;
+    }
+
+    /// Gets or initializes the factory that builds one visual item.
+    public prop ItemBuilder Func[T, Blob]? {
+        get -> itemBuilder;
+        init -> itemBuilder = value;
+    }
+
+    /// Gets or initializes the optional horizontal scrollbar override.
+    public prop ScrollbarX Scrollbar? {
+        get -> scrollbarX;
+        init -> scrollbarX = value;
+    }
+
+    /// Gets or initializes the optional vertical scrollbar override.
+    public prop ScrollbarY Scrollbar? {
+        get -> scrollbarY;
+        init -> scrollbarY = value;
+    }
+
+    /// Gets or initializes accessibility metadata for the virtual container.
+    public prop Accessibility Accessibility? {
+        get -> accessibility;
+        init -> accessibility = value;
+    }
+
+    /// Gets or initializes an additional CSS-like theme class name.
+    public prop Class string? {
+        get -> className;
+        init -> className = value;
+    }
+
+    /// Gets or initializes a style override applied to the virtual container.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value;
+    }
+
+    /// Builds the virtual item collection blob.
+    public func Build() Blob {
+        let width = VirtualHelpers.PositiveExtent(itemWidth, "ItemWidth")
+        let height = VirtualHelpers.PositiveExtent(itemHeight, "ItemHeight")
+        guard let keyFn = itemKey else {
+            throw ArgumentNullException("ItemKey")
+        }
+        guard let builderFn = itemBuilder else {
+            throw ArgumentNullException("ItemBuilder")
+        }
+        let source = VirtualItemsSource[T](
+            items ?? Array.Empty[T](),
+            width,
+            height,
+            (item T) -> keyFn(item),
+            (item T) -> builderFn(item)
+        )
+        let element = Virtual{
+            Source: source,
+            Key: key,
+            Handle: handle,
+            Accessibility: accessibility,
+            Class: className,
+            BasedOn: style,
+        }
+        if let sx = scrollbarX {
+            element.ScrollbarX = sx
+        }
+        if let sy = scrollbarY {
+            element.ScrollbarY = sy
+        }
+        return element
+    }
+
+    /// Implicitly converts the virtual item collection into a renderable blob.
+    public func operator implicit(widget VirtualItems[T]) Blob -> widget.Build()
 }
 
-internal func virtualItemExtent(value float64, name string) float32 {
-    if Double.IsNaN(value) || Double.IsInfinity(value) || value <= 0.0 {
-        throw ArgumentOutOfRangeException(name)
+internal shared class VirtualHelpers {
+    internal func PositiveExtent(value float64, name string) float32 {
+        if Double.IsNaN(value) || Double.IsInfinity(value) || value <= 0.0 {
+            throw ArgumentOutOfRangeException(name)
+        }
+        let extent = float32(value)
+        if Single.IsInfinity(extent) || extent <= 0.0F {
+            throw ArgumentOutOfRangeException(name)
+        }
+        return extent
     }
-    let extent = float32(value)
-    if Single.IsInfinity(extent) || extent <= 0.0F {
-        throw ArgumentOutOfRangeException(name)
-    }
-    return extent
 }
 
 internal class VirtualItemsSource[T] : VirtualSource {
@@ -296,7 +405,7 @@ internal class VirtualItemsState[T] : VirtualState {
         var first = 0
         var end = 0
         if stride > 0.0F {
-            first = Math.Clamp(int32(MathF.Floor(lineScroll / stride)) - 1, 0, wrapped ? lineCount - 1: lineCount)
+            first = Math.Clamp(int32(MathF.Floor(lineScroll / stride)) - 1, 0, wrapped ? lineCount - 1 : lineCount)
             end = Math.Max(
                 first,
                 Math.Clamp(int32(MathF.Ceiling((lineScroll + lineViewport) / stride)) + 1, 0, lineCount)

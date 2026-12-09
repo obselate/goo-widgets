@@ -29,6 +29,8 @@ type private FSharpWave1Cell() =
     let mutable level = 0.5
     let mutable tab = "t1"
     let mutable expanded = false
+    let mutable combo = "c1"
+    let mutable sortCount = 0
     member _.Clicks = clicks
     member _.Enabled = enabled
     member _.Selected = selected
@@ -37,6 +39,8 @@ type private FSharpWave1Cell() =
     member _.Level = level
     member _.Tab = tab
     member _.Expanded = expanded
+    member _.Combo = combo
+    member _.SortCount = sortCount
     override _.Build() : Blob =
         let col = Column(Gap = Nullable(Length.Px 8.0))
         col.Add(Card(Title = "F# Card", Content = Badge("3", Tone.Info).Build(), OnClick = Callback(Action(fun () -> clicks <- clicks + 1))).Build())
@@ -64,6 +68,9 @@ type private FSharpWave1Cell() =
         col.Add(TabBar([| NavigationItem("t1", "F# Tab 1"); NavigationItem("t2", "F# Tab 2") |], tab, Callback<string>(Action<string>(fun v -> tab <- v))).Build())
         col.Add(Breadcrumb([| BreadcrumbItem("r", "F# Root"); BreadcrumbItem("c", "F# Leaf") |]).Build())
         col.Add(StatusBar([| StatusBarItem("sb", "F# Ready") |]).Build())
+        col.Add(ComboBox([| SelectionItem("c1", "F# Opt 1"); SelectionItem("c2", "F# Opt 2") |], combo, Callback<string>(Action<string>(fun v -> combo <- v)), Label = "F# Combo").Build())
+        col.Add(ColorPicker(Color.Rgb(255, 0, 0), Compact = true).Build())
+        col.Add(DataGrid<string>([| DataGridColumn<string>("val", "F# Col", Func<string, string>(fun s -> s), Nullable 120.0, Sortable = true) |], [| "Row1" |], Func<string, string>(fun s -> s), OnSortChange = Callback<System.Collections.Generic.IReadOnlyList<DataGridSortColumn>>(Action<System.Collections.Generic.IReadOnlyList<DataGridSortColumn>>(fun s -> sortCount <- s.Count)), Style = Style(Width = Nullable(Length.Px 200.0), Height = Nullable(Length.Px 80.0))).Build())
         col
 
 let rec private findByName (name: string) (node: AccessibilityNode) : AccessibilityNode option =
@@ -71,9 +78,9 @@ let rec private findByName (name: string) (node: AccessibilityNode) : Accessibil
     else node.Children |> Seq.tryPick (findByName name)
 
 [<Fact>]
-let ``F# can build and activate Wave 1 to Wave 4 widgets`` () =
+let ``F# can build and activate Wave 1 to Wave 5 widgets`` () =
     use host = new HeadlessHost()
-    host.Resize(800, 900, 800, 900)
+    host.Resize(800, 1200, 800, 1200)
     let a11y = CaptureAccessibility()
     let cell = FSharpWave1Cell()
     let window = Window(Root = cell, AccessibilityAdapter = a11y)
@@ -110,3 +117,8 @@ let ``F# can build and activate Wave 1 to Wave 4 widgets`` () =
     Assert.True(window.PerformAccessibilityAction(disclosure.Value.Id, AccessibilityActionRequest(AccessibilityAction.Activate)))
     host.RenderFrame(0.016)
     Assert.True(cell.Expanded)
+    let gridCol = a11y.Tree |> Option.bind (fun t -> findByName "F# Col" t.Root)
+    Assert.True(gridCol.IsSome)
+    Assert.True(window.PerformAccessibilityAction(gridCol.Value.Id, AccessibilityActionRequest(AccessibilityAction.Activate)))
+    host.RenderFrame(0.016)
+    Assert.Equal(1, cell.SortCount)

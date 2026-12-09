@@ -1,53 +1,46 @@
-package Goo.Widgets.Data
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
-import Goo.Widgets.Icons
-import Goo.Widgets.Inputs
 import System
 import System.Collections.Generic
 import System.Globalization
 
-public open partial class DataGrid {
-    private func CanResize(index int32) bool -> index >= 0 &&
-        (
-        input.FitColumnsToViewport ?
-        index < columns.Length - 1 && input.OnFittedColumnWidthsChange != nil:
-        input.OnColumnWidthChange != nil
-    )
+internal partial class DataGridCell[TRow] {
+    private func CanResize(index int32) bool -> index >= 0 && index < columns.Length
+    && !Props.OnColumnWidthsChange.IsEmpty
+    && (!Props.FitColumnsToViewport || index < columns.Length - 1)
 
     private func ResizeMinimum(index int32) float64 {
-        let minimum = columns[index].Minimum ?? 60.0
-        if !input.FitColumnsToViewport {
+        let minimum = columns[index].MinWidth ?? 60.0
+        if !Props.FitColumnsToViewport {
             return minimum
         }
-        var capacity float64
+        var capacity = 0.0
         for next in index + 1 ... columns.Length {
-            capacity += (columns[next].Maximum ?? 1000000.0) - widths[next]
+            capacity += (columns[next].MaxWidth ?? 1000000.0) - widths[next]
         }
         return Math.Max(minimum, widths[index] - capacity)
     }
 
     private func ResizeMaximum(index int32) float64 {
-        let maximum = columns[index].Maximum ?? 1000000.0
-        if !input.FitColumnsToViewport {
+        let maximum = columns[index].MaxWidth ?? 1000000.0
+        if !Props.FitColumnsToViewport {
             return maximum
         }
-        var capacity float64
+        var capacity = 0.0
         for next in index + 1 ... columns.Length {
-            capacity += widths[next] - (columns[next].Minimum ?? 60.0)
+            capacity += widths[next] - (columns[next].MinWidth ?? 60.0)
         }
         return Math.Min(maximum, widths[index] + capacity)
     }
 
     private func RequestWidth(id string, width float64, commit bool, source[]float64) {
         let index = ColumnIndex(id)
-        if index < 0 || input.Disabled || !(columns[index].Resizable ?? true) || !CanResize(index) || !Double.IsFinite(
-            width
-        ) {
+        if index < 0 || Props.Disabled || !(columns[index].Resizable ?? true)
+        || !CanResize(index) || !Double.IsFinite(width) {
             return
         }
-        if input.FitColumnsToViewport {
+        if Props.FitColumnsToViewport {
             let next = [columns.Length]float64
             for column in 0 ... columns.Length {
                 next[column] = source[column]
@@ -57,31 +50,40 @@ public open partial class DataGrid {
             next[index] = requested
             for column in index + 1 ... columns.Length {
                 if delta > 0.0 {
-                    let take = Math.Min(delta, next[column] - (columns[column].Minimum ?? 60.0))
+                    let take = Math.Min(delta, next[column] - (columns[column].MinWidth ?? 60.0))
                     next[column] -= take
                     delta -= take
                 } else if delta < 0.0 {
-                    let give = Math.Min(-delta, (columns[column].Maximum ?? 1000000.0) - next[column])
+                    let give = Math.Min(-delta, (columns[column].MaxWidth ?? 1000000.0) - next[column])
                     next[column] += give
                     delta += give
                 }
             }
-            let resolved = Dictionary[string, float64](StringComparer.Ordinal)
+            let resolved = Dictionary[string, float64](columns.Length, StringComparer.Ordinal)
             for column in 0 ... columns.Length {
-                resolved.Add(columns[column].Id!!, next[column])
+                resolved.Add(columns[column].Id, next[column])
             }
             lastWidth = requested
-            lastFittedWidths = resolved
-            InvokeInputCallback(input.OnFittedColumnWidthsChange, resolved)
+            lastWidths = resolved
+            Props.OnColumnWidthsChange.Invoke(resolved)
             if commit {
-                InvokeInputCallback(input.OnFittedColumnWidthsCommit, resolved)
+                Props.OnColumnWidthsCommit.Invoke(resolved)
             }
             return
         }
-        lastWidth = Clamp(index, width)
-        InvokeInputCallback(input.OnColumnWidthChange, id, lastWidth)
+        let clamped = ClampWidth(index, width)
+        let resolved = Dictionary[string, float64](StringComparer.Ordinal)
+        if let existing = Props.ColumnWidths {
+            for pair in existing {
+                resolved[pair.Key] = pair.Value
+            }
+        }
+        resolved[id] = clamped
+        lastWidth = clamped
+        lastWidths = resolved
+        Props.OnColumnWidthsChange.Invoke(resolved)
         if commit {
-            InvokeInputCallback(input.OnColumnWidthCommit, id, lastWidth)
+            Props.OnColumnWidthsCommit.Invoke(resolved)
         }
     }
 
@@ -90,7 +92,7 @@ public open partial class DataGrid {
         e.StopPropagation()
         if e.Phase == GesturePhase.Started {
             let index = ColumnIndex(id)
-            if index < 0 || input.Disabled || !CanResize(index) {
+            if index < 0 || Props.Disabled || !CanResize(index) {
                 return
             }
             resizeId = id
@@ -101,47 +103,50 @@ public open partial class DataGrid {
             for column in 0 ... columns.Length {
                 resizeWidths[column] = widths[column]
             }
-            lastFittedWidths = nil
-            Handle(resizeHandles, id).Focus()
+            lastWidths = nil
+            let _ = HandleFor(resizeHandles, id).Focus()
             RequestWidth(id, originWidth + e.Translation.X, false, resizeWidths)
-        } else if e.Phase == GesturePhase.Changed && resizeId != nil {
-            RequestWidth(resizeId!!, originWidth + e.WindowPosition.X - origin, false, resizeWidths)
+            Rebuild()
+        } else if e.Phase == GesturePhase.Changed {
+            if let active = resizeId {
+                RequestWidth(active, originWidth + e.WindowPosition.X - origin, false, resizeWidths)
+            }
         } else if e.Phase == GesturePhase.Completed || e.Phase == GesturePhase.Canceled {
             if e.Phase == GesturePhase.Completed && resizeId != nil {
-                if input.FitColumnsToViewport {
-                    if let resolved = lastFittedWidths {
-                        InvokeInputCallback(input.OnFittedColumnWidthsCommit, resolved)
-                    }
-                } else {
-                    InvokeInputCallback(input.OnColumnWidthCommit, resizeId!!, lastWidth)
+                if let resolved = lastWidths {
+                    Props.OnColumnWidthsCommit.Invoke(resolved)
                 }
             }
             resizeId = nil
-            lastFittedWidths = nil
+            lastWidths = nil
+            Rebuild()
         }
     }
-    private func ResizeKey(id string, e KeyEvent) {
+
+    private func ResizeKey(id string, e KeyEvent) bool {
         let index = ColumnIndex(id)
-        if index < 0 {
-            return
+        if index < 0 || Props.Disabled || !CanResize(index) {
+            return false
         }
         if e.Key != Key.Left && e.Key != Key.Right && e.Key != Key.Home && e.Key != Key.End {
-            return
+            return false
         }
         e.PreventDefault()
         e.StopPropagation()
-        RequestWidth(
-            id,
-            e.Key == Key.Home ? ResizeMinimum(index): e.Key == Key.End ? (ResizeMaximum(index)): widths[index] +
-                (e.Key == Key.Left ? -8.0: 8.0),
-            true,
-            widths
-        )
+        let next = if e.Key == Key.Home {
+            ResizeMinimum(index)
+        } else if e.Key == Key.End {
+            ResizeMaximum(index)
+        } else {
+            widths[index] + (e.Key == Key.Left ? -8.0 : 8.0)
+        }
+        RequestWidth(id, next, true, widths)
+        return true
     }
 
     private func ResizeAction(id string, request AccessibilityActionRequest) bool {
         let index = ColumnIndex(id)
-        if index < 0 || input.Disabled || !CanResize(index) {
+        if index < 0 || Props.Disabled || !CanResize(index) {
             return false
         }
         var width = widths[index]
@@ -150,8 +155,9 @@ public open partial class DataGrid {
         } else if request.Action == AccessibilityAction.Decrement {
             width -= 8.0
         } else if request.Action == AccessibilityAction.SetValue {
-            if !Double.TryParse(request.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out width) ||
-                !Double.IsFinite(width) {
+            let parsed = Double.TryParse(request.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out width)
+            || Double.TryParse(request.Value, NumberStyles.Float, CultureInfo.CurrentCulture, out width)
+            if !parsed || !Double.IsFinite(width) {
                 return false
             }
         } else {
@@ -160,5 +166,4 @@ public open partial class DataGrid {
         RequestWidth(id, width, true, widths)
         return true
     }
-
 }

@@ -1,531 +1,874 @@
-package Goo.Widgets.Data
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
-import Goo.Widgets.Inputs
-import Goo.Widgets.Layout
 import System
 import System.Collections.Generic
 
-/// A selectable row with a stable identity and optional content slots.
-/// Configure callbacks edit only the supplied fresh element. Create callbacks return a fresh element or the supplied default.
-/// Changing a widget-owned scalar throws. Set its input value instead.
-/// Root configuration targets the returned outermost layout element.
+/// Describes a selectable item rendered inside a ListView.
 public data struct ListViewItem {
-    /// Stable, nonempty identity. Keep it unique within the collection.
-    var Id string?
-    /// Visible and accessible label. Nil uses the item ID.
-    var Label string?
-    /// Secondary row text. Nil omits it.
-    var Caption string?
-    /// Content before the label. Nil leaves this slot empty.
-    var Leading Blob?
-    /// Content after the editor or label. Nil leaves this slot empty.
-    var Trailing Blob?
-    /// Action content shown with the item. Nil leaves this slot empty.
-    var Actions Blob?
-    /// Optional displayed count. Nil omits the count.
-    var Count int32?
-    /// Marks the row as unread without changing selection.
-    var Unread bool
-    /// Uses subdued row presentation without disabling interaction.
-    var Muted bool
-    /// Rejects user interaction and applies disabled presentation. False permits interaction.
-    var Disabled bool
+    private var id string?
+    private var label string?
+    private var caption string?
+    private var leading Blob?
+    private var trailing Blob?
+    private var actions Blob?
+    private var count int32?
+    private var unread bool
+    private var muted bool
+    private var disabled bool
+
+    /// Creates an empty list view item.
+    public init() { }
+
+    /// Creates a list view item with a stable identifier, visible label, and optional caption.
+    public init(id string, label string, caption string? = nil) {
+        this.id = id ?? ""
+        this.label = label
+        this.caption = caption
+    }
+
+    /// Gets or initializes the stable, nonempty identifier unique within the list.
+    public prop Id string {
+        get -> id ?? "";
+        init -> id = value ?? ""
+    }
+    /// Gets or initializes the primary visible and accessible label. Nil falls back to Id.
+    public prop Label string? {
+        get -> label;
+        init -> label = value
+    }
+    /// Gets or initializes optional secondary text rendered below the label.
+    public prop Caption string? {
+        get -> caption;
+        init -> caption = value
+    }
+    /// Gets or initializes optional leading content rendered before the label stack.
+    public prop Leading Blob? {
+        get -> leading;
+        init -> leading = value
+    }
+    /// Gets or initializes optional trailing content rendered after the label stack.
+    public prop Trailing Blob? {
+        get -> trailing;
+        init -> trailing = value
+    }
+    /// Gets or initializes optional action controls rendered at the end of the row.
+    public prop Actions Blob? {
+        get -> actions;
+        init -> actions = value
+    }
+    /// Gets or initializes an optional trailing count shown when Trailing is nil.
+    public prop Count int32? {
+        get -> count;
+        init -> count = value
+    }
+    /// Gets or initializes whether the item label renders with emphasized weight.
+    public prop Unread bool {
+        get -> unread;
+        init -> unread = value
+    }
+    /// Gets or initializes whether the item label renders in a muted tone.
+    public prop Muted bool {
+        get -> muted;
+        init -> muted = value
+    }
+    /// Gets or initializes whether the item rejects selection and activation.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
 }
 
-/// A labeled group. Its header is not selectable.
+/// Describes a labeled group of items inside a ListView.
 public data struct ListViewSection {
-    /// Stable, nonempty identity. Keep it unique within the collection.
-    var Id string?
-    /// Visible and accessible label. Nil uses the item ID.
-    var Label string?
-    /// Rows in this section in display order. Nil supplies an empty section.
-    var Items[]?ListViewItem
+    private var id string?
+    private var label string?
+    private var items IReadOnlyList[ListViewItem]?
+
+    /// Creates an empty list view section.
+    public init() { }
+
+    /// Creates a list view section with a stable identifier, heading label, and items.
+    public init(id string, label string, items IReadOnlyList[ListViewItem]) {
+        this.id = id ?? ""
+        this.label = label
+        this.items = items
+    }
+
+    /// Gets or initializes the stable, nonempty section identifier unique among sections.
+    public prop Id string {
+        get -> id ?? "";
+        init -> id = value ?? ""
+    }
+    /// Gets or initializes the visible and accessible section heading. Nil falls back to Id.
+    public prop Label string? {
+        get -> label;
+        init -> label = value
+    }
+    /// Gets or initializes the items belonging to this section in display order.
+    public prop Items IReadOnlyList[ListViewItem]? {
+        get -> items;
+        init -> items = value
+    }
 }
 
-/// Controlled list contents, selection, focus, and row factories.
-public data struct ListViewInput {
-    /// Ungrouped rows in display order. Nil supplies no ungrouped rows. IDs must be stable and unique.
-    var Items[]?ListViewItem
-    /// Grouped rows in display order. Nil supplies no sections. Row IDs must remain unique across sections.
-    var Sections[]?ListViewSection
-    /// Controlled selected item IDs. Nil means an empty selection.
-    var SelectedIds[]?string
-    /// Enables set selection instead of single selection. False limits selection to one item.
-    var Multiple bool
-    /// Receives a new array of selected IDs after user input. An empty array clears selection. Nil ignores the request.
-    var OnSelectionChange Action[[]string]?
-    /// Receives the activated item ID. Nil ignores activation.
-    var OnClick Action[string]?
-    /// Controlled keyboard-active item ID, independent of selection. Nil lets the widget choose an eligible item.
-    var ActiveId string?
-    /// Receives the new keyboard-active item ID after navigation. Nil ignores the notification.
-    var OnActiveChange Action[string]?
-    /// Filter text. Nil uses an empty query.
-    var Query string?
-    /// Rejects user interaction and applies disabled presentation. False permits interaction.
-    var Disabled bool
-    /// Root layout width. Nil fills the available width.
-    var Width Length?
-    /// Root layout height. Nil uses 280 and grows or shrinks to fill the free space of the parent.
-    var Height Length?
-    /// Finite positive row height in logical pixels. Nil uses the theme control height.
-    var RowHeight float64?
-    /// Accessible name override. Nil uses the widget label or localized default.
-    var AccessibilityName string?
-    /// Configures the fresh row before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Accessibility.Actions, Accessibility.Name, Accessibility.OnAction, Accessibility.PositionInSet, Accessibility.Role, Accessibility.Selected, Accessibility.SizeOfSet, Disabled, Focusable, Handle, OnClick, OnPointerDown, TabStop.
-    var ConfigureRow Action[ListViewInput, ListViewItem, Container]?
-    /// Configures the fresh root before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Accessibility.MultiSelectable, Accessibility.Name, Accessibility.Relationships.ActiveDescendant, Accessibility.Role, Disabled, FocusTarget, Focusable, Handle, OnBlur, OnKeyDown.
-    var ConfigureRoot Action[ListViewInput, Container]?
+/// Displays a virtualized list with single or multiple selection, optional sections, filtering, and keyboard navigation.
+public data struct ListView {
+    private var key string?
+    private var handle ElementHandle?
+    private var viewportHandle ElementHandle?
+    private var items IReadOnlyList[ListViewItem]?
+    private var sections IReadOnlyList[ListViewSection]?
+    private var selectionMode SelectionMode?
+    private var selectedId string?
+    private var selectedIds IReadOnlyList[string]?
+    private var onSelect Callback[string]
+    private var onSelectionChange Callback[IReadOnlyList[string]]
+    private var onInvoke Callback[string]
+    private var query string?
+    private var emptyContent Blob?
+    private var rowHeight float64?
+    private var density Density
+    private var disabled bool
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
+    private var rowStyle Style?
+
+    /// Creates an empty list view.
+    public init() { }
+
+    /// Creates a list view with items, an optional selected identifier, and an optional selection callback.
+    public init(
+        items IReadOnlyList[ListViewItem],
+        selectedId string? = nil,
+        onSelect Callback[string] = default(Callback[string])
+    ) {
+        this.items = items
+        this.selectedId = selectedId
+        this.onSelect = onSelect
+    }
+
+    /// Gets or initializes the reconciliation key for the mounted list view cell.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets or initializes the element handle bound to the list root container.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets or initializes the element handle bound to the virtualized scroll viewport.
+    public prop ViewportHandle ElementHandle? {
+        get -> viewportHandle;
+        init -> viewportHandle = value
+    }
+    /// Gets or initializes ungrouped items in display order. Item identifiers must be nonempty and unique.
+    public prop Items IReadOnlyList[ListViewItem]? {
+        get -> items;
+        init -> items = value
+    }
+    /// Gets or initializes grouped sections in display order. Empty sections after filtering are omitted.
+    public prop Sections IReadOnlyList[ListViewSection]? {
+        get -> sections;
+        init -> sections = value
+    }
+    /// Gets or initializes the selection policy. Nil resolves to Multiple when SelectedIds or OnSelectionChange is set, else Single.
+    public prop SelectionMode SelectionMode? {
+        get -> selectionMode;
+        init -> selectionMode = value
+    }
+    /// Gets or initializes the controlled selected item identifier in single-selection mode.
+    public prop SelectedId string? {
+        get -> selectedId;
+        init -> selectedId = value
+    }
+    /// Gets or initializes the controlled selected item identifiers. Takes precedence over SelectedId when supplied.
+    public prop SelectedIds IReadOnlyList[string]? {
+        get -> selectedIds;
+        init -> selectedIds = value
+    }
+    /// Gets or initializes the callback invoked with the newly selected item identifier.
+    public prop OnSelect Callback[string] {
+        get -> onSelect;
+        init -> onSelect = value
+    }
+    /// Gets or initializes the callback invoked with the ordered list of selected item identifiers.
+    public prop OnSelectionChange Callback[IReadOnlyList[string]] {
+        get -> onSelectionChange;
+        init -> onSelectionChange = value
+    }
+    /// Gets or initializes the callback invoked when an item is double-clicked or activated with Enter.
+    public prop OnInvoke Callback[string] {
+        get -> onInvoke;
+        init -> onInvoke = value
+    }
+    /// Gets or initializes a case-insensitive substring filter applied to item labels and captions.
+    public prop Query string? {
+        get -> query;
+        init -> query = value
+    }
+    /// Gets or initializes custom content displayed when no visible items match.
+    public prop EmptyContent Blob? {
+        get -> emptyContent;
+        init -> emptyContent = value
+    }
+    /// Gets or initializes the fixed virtual row height in logical pixels. Nil derives height from Density and captions.
+    public prop RowHeight float64? {
+        get -> rowHeight;
+        init -> rowHeight = value
+    }
+    /// Gets or initializes the spacing density applied to rows.
+    public prop Density Density {
+        get -> density;
+        init -> density = value
+    }
+    /// Gets or initializes whether the entire list rejects user interaction.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
+    /// Gets or initializes the accessible name override for the list. Nil defaults to "List".
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets or initializes additional style class names applied to the root container.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets or initializes a style override applied through BasedOn on the root container.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+    /// Gets or initializes a style override applied through BasedOn on each item row.
+    public prop RowStyle Style? {
+        get -> rowStyle;
+        init -> rowStyle = value
+    }
+
+    /// Mounts a stateful list view cell for these props.
+    public func Build() Blob -> Cell.Mount[ListView, ListViewCell](this, key)
+
+    /// Converts a list view into a Goo element tree.
+    public func operator implicit(widget ListView) Blob -> widget.Build()
 }
 
 internal data struct ListViewEntry {
-    var Id string
-    var Item ListViewItem
-    var Header string?
-    var PositionInSet int32
+    internal var VirtualKey string
+    internal var Id string
+    internal var Item ListViewItem
+    internal var Header string?
+    internal var IsHeader bool
+    internal var PositionInSet int32
 }
 
-/// A virtual list with controlled selection and one keyboard focus target.
-public open class ListView : Cell[ListViewInput] {
-    private let rootHandle ElementHandle = ElementHandle()
-    private let viewport ElementHandle = ElementHandle()
-    private let handles Dictionary[string, ElementHandle] = Dictionary[string, ElementHandle](StringComparer.Ordinal)
+internal class ListViewCell : Cell[ListView] {
+    private let defaultRootHandle ElementHandle = ElementHandle()
+    private let defaultViewportHandle ElementHandle = ElementHandle()
+    private let rowHandles Dictionary[string, ElementHandle] = Dictionary[string, ElementHandle](StringComparer.Ordinal)
     private let typeAhead TypeAhead = TypeAhead()
     private var entries List[ListViewEntry] = List[ListViewEntry]()
-    private var indices Dictionary[string, int32] = Dictionary[string, int32](StringComparer.Ordinal)
+    private var itemIndices Dictionary[string, int32] = Dictionary[string, int32](StringComparer.Ordinal)
+    private var keyPositions Dictionary[string, int32] = Dictionary[string, int32](StringComparer.Ordinal)
     private var selected HashSet[string] = HashSet[string](StringComparer.Ordinal)
-    private var prepared bool
-    private var hasCaption bool
-    private var searchable List[string] = List[string]()
-    private var input ListViewInput
-    private var theme Theme
     private var activeId string?
     private var anchorId string?
-    private var modifiers KeyModifiers
-    private var fromChild bool
-    private var presses int32
+    private var pointerModifiers KeyModifiers
+    private var pointerFromChild bool
+    private var pointerClickCount int32
+    private var version int64
 
-    protected override func Build(value ListViewInput) Blob {
-        let prepare = !prepared || !Object.ReferenceEquals(input.Items, value.Items) ||
-            !Object.ReferenceEquals(input.Sections, value.Sections) || input.Query != value.Query
-        theme = Theme.Read()
-        let height Length = 280
-        input = value with{
-            Width = value.Width ?? Percent(100),
-            Height = value.Height ?? height,
-            RowHeight = value.RowHeight ?? theme.ControlHeight,
-            AccessibilityName = value.AccessibilityName ?? theme.Text("List")
-        }
-        if !Double.IsFinite(input.RowHeight!!) || input.RowHeight!!<= 0 {
-            prepared = false
-            throw ArgumentOutOfRangeException("RowHeight")
-        }
-        selected = HashSet[string](input.SelectedIds ?? []string{}, StringComparer.Ordinal)
-        if prepare {
-            prepared = false
-            entries = List[ListViewEntry]()
-            indices = Dictionary[string, int32](StringComparer.Ordinal)
-            searchable = List[string]()
-            hasCaption = false
-            let ids = HashSet[string](StringComparer.Ordinal)
-            AddItems(input.Items ?? []ListViewItem{}, ids)
-            for section in input.Sections ?? []ListViewSection{} {
-                if String.IsNullOrEmpty(section.Id) || !ids.Add("\0" + section.Id) {
-                    throw ArgumentException("List section IDs must be nonempty and unique.")
-                }
-                let header = entries.Count
-                entries.Add(ListViewEntry{Id: "\0" + section.Id, Header: section.Label ?? section.Id})
-                AddItems(section.Items ?? []ListViewItem{}, ids)
-                if entries.Count == header + 1 {
-                    entries.RemoveAt(header)
-                }
+    public init() { }
+
+    protected override func Build() Blob {
+        let tokens = WidgetStyles.Read()
+        let props = Props
+        if let explicitHeight = props.RowHeight {
+            if !Double.IsFinite(explicitHeight) || explicitHeight <= 0.0 {
+                throw ArgumentOutOfRangeException("RowHeight", "Use a finite positive RowHeight.")
             }
-            for index in 0 ... entries.Count {
-                let entry = entries[index]
-                if entry.Header == nil {
-                    indices.Add(entry.Id, index)
-                    hasCaption = hasCaption || entry.Item.Caption != nil
-                    entries[index] = entry with{PositionInSet = indices.Count - 1}
-                    if !entry.Item.Disabled {
-                        searchable.Add(entry.Id)
+        }
+
+        let mode = resolveSelectionMode(props)
+        selected = HashSet[string](StringComparer.Ordinal)
+        if mode != SelectionMode.None {
+            if let ids = props.SelectedIds {
+                for i in 0 ... ids.Count {
+                    let id = ids[i]
+                    if !String.IsNullOrEmpty(id) {
+                        let _ = selected.Add(id)
                     }
                 }
+            } else if let selId = props.SelectedId {
+                let _ = selected.Add(selId)
             }
-            let removed = List[string]()
-            for pair in handles {
-                if !indices.ContainsKey(pair.Key) {
-                    removed.Add(pair.Key)
+        }
+
+        let filter = props.Query ?? ""
+        let nextEntries = List[ListViewEntry]()
+        let nextItemIndices = Dictionary[string, int32](StringComparer.Ordinal)
+        let nextKeyPositions = Dictionary[string, int32](StringComparer.Ordinal)
+        let searchable = List[string]()
+        let seenItemIds = HashSet[string](StringComparer.Ordinal)
+        let seenSectionIds = HashSet[string](StringComparer.Ordinal)
+        var hasCaption = false
+
+        if let flatItems = props.Items {
+            appendItems(flatItems, filter, seenItemIds, nextEntries)
+        }
+        if let sections = props.Sections {
+            for sIdx in 0 ... sections.Count {
+                let section = sections[sIdx]
+                let sectionId = section.Id
+                if String.IsNullOrEmpty(sectionId) || sectionId.Contains('\0') || !seenSectionIds.Add(sectionId) {
+                    throw ArgumentException("List section IDs must be nonempty and unique.")
+                }
+                let headerIndex = nextEntries.Count
+                nextEntries.Add(
+                    ListViewEntry{
+                        VirtualKey: "sec:" + sectionId,
+                        Id: sectionId,
+                        Header: section.Label ?? sectionId,
+                        IsHeader: true,
+                    }
+                )
+                if let sectionItems = section.Items {
+                    appendItems(sectionItems, filter, seenItemIds, nextEntries)
+                }
+                if nextEntries.Count == headerIndex + 1 {
+                    nextEntries.RemoveAt(headerIndex)
                 }
             }
-            for id in removed {
-                handles.Remove(id)
-            }
-            typeAhead.Items = searchable
-            prepared = true
         }
-        if value.RowHeight == nil && hasCaption {
-            input.RowHeight = Math.Max(
-                theme.ControlHeight,
-                (theme.FontSize + theme.CaptionFontSize) * theme.LineHeight + theme.Spacing
+
+        var itemCount = 0
+        for i in 0 ... nextEntries.Count {
+            let entry = nextEntries[i]
+            nextKeyPositions[entry.VirtualKey] = i
+            if !entry.IsHeader {
+                nextItemIndices[entry.Id] = i
+                if entry.Item.Caption != nil {
+                    hasCaption = true
+                }
+                nextEntries[i] = entry with{PositionInSet = itemCount}
+                itemCount++
+                if !entry.Item.Disabled {
+                    searchable.Add(entry.Id)
+                }
+            }
+        }
+
+        entries = nextEntries
+        itemIndices = nextItemIndices
+        keyPositions = nextKeyPositions
+        version++
+
+        let stale = List[string]()
+        for pair in rowHandles {
+            if !itemIndices.ContainsKey(pair.Key) {
+                stale.Add(pair.Key)
+            }
+        }
+        for i in 0 ... stale.Count {
+            let _ = rowHandles.Remove(stale[i])
+        }
+
+        if enabledIndex(activeId) < 0 {
+            var fallback string? = nil
+            for i in 0 ... searchable.Count {
+                if selected.Contains(searchable[i]) {
+                    fallback = searchable[i]
+                    break
+                }
+            }
+            if fallback == nil && searchable.Count > 0 {
+                fallback = searchable[0]
+            }
+            activeId = fallback
+        }
+
+        typeAhead.Items = searchable
+        typeAhead.TextForId = (id string) -> {
+            if itemIndices.TryGetValue(id, out var idx) {
+                return entries[idx].Item.Label ?? id
+            }
+            return id
+        }
+        typeAhead.OnMatch = (id string) -> activateItem(id)
+
+        let baseHeight = tokens.ControlHeightFor(props.Density)
+        var rowHeight = baseHeight
+        if let explicitHeight = props.RowHeight {
+            rowHeight = explicitHeight
+        } else if hasCaption {
+            rowHeight = Math.Max(
+                baseHeight,
+                (tokens.FontSize + tokens.CaptionFontSize) * tokens.LineHeight + tokens.Spacing * 3.5
             )
         }
-        if Index(input.ActiveId) >= 0 {
-            activeId = input.ActiveId
-        }
-        if Index(activeId) < 0 {
-            activeId = searchable.Count == 0 ? nil: searchable[0]
-        }
-        typeAhead.TextForId = (id string) -> {
-            let index = indices[id]
-            return entries[index].Item.Label ?? id
-        }
-        typeAhead.OnMatch = Activate
-        let snapshot = input
-        let key((ListViewEntry) -> string) = (entry ListViewEntry) -> entry.Id
-        let build((ListViewEntry) -> Blob) = (entry ListViewEntry) -> BuildRow(snapshot, entry)
-        let source = VirtualRowsSource[ListViewEntry](
-            entries,
-            virtualItemExtent(input.RowHeight!!, "RowHeight"),
-            key,
-            build,
+
+        let rootHandle = props.Handle ?? defaultRootHandle
+        let viewportHandle = props.ViewportHandle ?? defaultViewportHandle
+        let activeHandle ElementHandle? = if let active = activeId {
+            rowHandle(active)
+        } else {
             nil
+        }
+        let relationships = AccessibilityRelationships()
+        relationships.ActiveDescendant = activeHandle
+
+        let root = Column{
+            Handle: rootHandle,
+            DefaultStyle: tokens.ListViewRootDefault,
+            Class: WidgetStyles.MergeClass("panel", props.Class),
+            BasedOn: props.Style,
+            Focusable: !props.Disabled,
+            Disabled: props.Disabled,
+            FocusTarget: activeHandle,
+            OnKeyDown: (e KeyEvent) -> handleKeyDown(e),
+            OnBlur: (_ FocusEvent) -> handleBlur(),
+            Accessibility: Accessibility{
+                Role: AccessibilityRole.List,
+                Name: props.AccessibilityName ?? "List",
+                MultiSelectable: mode == SelectionMode.Multiple,
+                Relationships: relationships,
+            },
+        }
+
+        if entries.Count == 0 {
+            if let empty = props.EmptyContent {
+                root.Add(
+                    Column{
+                        Key: "empty",
+                        FlexGrow: 1.0,
+                        FlexBasis: 0.0,
+                        MinWidth: 0.0,
+                        MinHeight: 0.0,
+                        Width: Length.Percent(100.0),
+                        AlignItems: AlignItems.Center,
+                        JustifyContent: JustifyContent.Center,
+                        empty,
+                    }
+                )
+                return root
+            }
+        }
+        let entriesSnapshot = entries.ToArray()
+        let positionsSnapshot = keyPositions
+        let selectedSnapshot = HashSet[string](selected, StringComparer.Ordinal)
+        let totalItems = itemCount
+        let source = FixedRowVirtualSource(
+            entriesSnapshot.Length,
+            rowHeight,
+            version,
+            (i int32) -> entriesSnapshot[i].VirtualKey,
+            (i int32) -> buildRow(entriesSnapshot[i], totalItems, rowHeight, selectedSnapshot, props, tokens),
+            (k string) -> positionsSnapshot.TryGetValue(k, out var idx) ? idx : -1
         )
-        source.StableItems = true
-        let rows Virtual = Virtual{Source: source}
-        rows.Handle = viewport
-        rows.FlexGrow = 1
-        rows.MinHeight = 0
-        rows.OverflowY = Overflow.Scroll
-        rows.OverflowX = Overflow.Hidden
-        rows.ScrollbarY = theme.Scrollbar
-        var root = Container{
-            Width: input.Width!!,
-            Height: input.Height!!,
-            MinWidth: 0,
-            MinHeight: 0,
-            BackgroundColor: theme.PanelColor,
-            BorderRadius: theme.PanelRadius!!,
-            Padding: Edges{Right: theme.RowInset, Left: theme.RowInset},
-        }
-        if value.Height == nil {
-            root.FlexGrow = 1
-            root.FlexShrink = 1
-        }
-        root.Children.Clear()
-        root.Children.Add(rows)
-        if let configure = input.ConfigureRoot {
-            let originalAccessibilityMultiSelectable = root.Accessibility?.MultiSelectable
-            let originalAccessibilityName = (root.Accessibility?.Name ?? "")
-            let originalAccessibilityRole = (root.Accessibility?.Role ?? AccessibilityRole(0))
-            let originalDisabled = root.Disabled
-            let originalFocusTarget = root.FocusTarget
-            let originalFocusable = root.Focusable
-            let originalHandle = root.Handle
-            let originalOnBlur = root.OnBlur
-            let originalOnKeyDown = root.OnKeyDown
-            configure.Invoke(input, root)
-            if root.Accessibility?.MultiSelectable != originalAccessibilityMultiSelectable {
-                throw InvalidOperationException("ListView owns Accessibility.MultiSelectable; configure ListViewInput instead of changing it in ConfigureRoot")
+        root.Add(
+            Virtual{
+                Source: source,
+                Handle: viewportHandle,
+                Key: "viewport",
+                FlexGrow: 1.0,
+                FlexBasis: 0.0,
+                MinWidth: 0.0,
+                MinHeight: 0.0,
+                OverflowX: Overflow.Hidden,
+                OverflowY: Overflow.Scroll,
+                Accessibility: Accessibility{Role: AccessibilityRole.None},
             }
-            if (root.Accessibility?.Name ?? "") != originalAccessibilityName {
-                throw InvalidOperationException("ListView owns Accessibility.Name; set ListViewInput.AccessibilityName instead of changing it in ConfigureRoot")
-            }
-            if (root.Accessibility?.Role ?? AccessibilityRole(0)) != originalAccessibilityRole {
-                throw InvalidOperationException("ListView owns Accessibility.Role; configure ListViewInput instead of changing it in ConfigureRoot")
-            }
-            if root.Disabled != originalDisabled {
-                throw InvalidOperationException("ListView owns Disabled; set ListViewInput.Disabled instead of changing it in ConfigureRoot")
-            }
-            if root.FocusTarget != originalFocusTarget {
-                throw InvalidOperationException("ListView owns FocusTarget; configure ListViewInput instead of changing it in ConfigureRoot")
-            }
-            if root.Focusable != originalFocusable {
-                throw InvalidOperationException("ListView owns Focusable; configure ListViewInput instead of changing it in ConfigureRoot")
-            }
-            if root.Handle != originalHandle {
-                throw InvalidOperationException("ListView owns Handle; configure ListViewInput instead of changing it in ConfigureRoot")
-            }
-            if root.OnBlur != originalOnBlur {
-                throw InvalidOperationException("ListView owns OnBlur; configure ListViewInput instead of changing it in ConfigureRoot")
-            }
-            if root.OnKeyDown != originalOnKeyDown {
-                throw InvalidOperationException("ListView owns OnKeyDown; configure ListViewInput instead of changing it in ConfigureRoot")
-            }
-        }
-        root.Handle = rootHandle
-        root.Focusable = !input.Disabled
-        root.Disabled = input.Disabled
-        root.OnKeyDown = KeyDown
-        root.OnBlur = (e FocusEvent) -> typeAhead.Reset()
-        root.FocusTarget = activeId == nil ? nil: Handle(activeId!!)
-        let rootAccessibility = if let configured = root.Accessibility { Accessibility{...configured} } else { Accessibility{} }
-        rootAccessibility.Role = AccessibilityRole.List
-        rootAccessibility.Name = input.AccessibilityName!!
-        rootAccessibility.MultiSelectable = input.Multiple
-        let rootRelationships = if let configured = rootAccessibility.Relationships { AccessibilityRelationships{...configured} } else { AccessibilityRelationships{} }
-        rootRelationships.ActiveDescendant = activeId == nil ? nil: Handle(activeId!!)
-        rootAccessibility.Relationships = rootRelationships
-        root.Accessibility = rootAccessibility
+        )
+
         return root
     }
 
-    private func AddItems(items[]ListViewItem, ids HashSet[string]) {
-        for item in items {
-            if String.IsNullOrEmpty(item.Id) || item.Id!!.Contains('\0') || !ids.Add(item.Id!!) {
-                throw ArgumentException("List item IDs must be nonempty and unique.")
+    private func buildRow(
+        entry ListViewEntry,
+        totalItems int32,
+        rowHeight float64,
+        selectedSnapshot HashSet[string],
+        props ListView,
+        tokens WidgetTokens
+    ) Blob {
+        if entry.IsHeader {
+            let title = entry.Header ?? ""
+            return Container{
+                DefaultStyle: tokens.ListViewSectionHeaderDefault,
+                Height: rowHeight,
+                JustifyContent: JustifyContent.Center,
+                Overflow: Overflow.Hidden,
+                Accessibility: Accessibility{Role: AccessibilityRole.Heading, Name: title},
+                Text{Content: title, TextWrap: TextWrap.NoWrap, TextTrimming: TextTrimming.Ellipsis,},
             }
-            if !String.IsNullOrEmpty(input.Query) && !(item.Label ?? item.Id!!).Contains(
-                input.Query!!,
-                StringComparison.OrdinalIgnoreCase
-            ) &&
-                !(item.Caption ?? "").Contains(input.Query!!, StringComparison.OrdinalIgnoreCase) {
-                continue
+        }
+
+        let item = entry.Item
+        let id = entry.Id
+        let itemDisabled = props.Disabled || item.Disabled
+        let isSelected = selectedSnapshot.Contains(id)
+        let labelText = item.Label ?? id
+
+        let rowAccessibility = Accessibility{
+            Role: AccessibilityRole.ListItem,
+            Name: labelText,
+            Selected: isSelected,
+            PositionInSet: entry.PositionInSet,
+            SizeOfSet: totalItems,
+        }
+        if !itemDisabled {
+            rowAccessibility.Actions = []AccessibilityAction{
+                AccessibilityAction.Focus,
+                AccessibilityAction.Select,
+                AccessibilityAction.Activate,
             }
-            entries.Add(ListViewEntry{Id: item.Id!!, Item: item})
+            rowAccessibility.OnAction = (request AccessibilityActionRequest) -> handleRowAccessibilityAction(
+                id,
+                request
+            )
         }
+
+        let row = Row{
+            Handle: rowHandle(id),
+            DefaultStyle: tokens.ListRowDefault(isSelected),
+            Class: isSelected ? "row selected" : "row",
+            BasedOn: tokens.ListRowLayout(props.Density),
+            Height: rowHeight,
+            Overflow: Overflow.Hidden,
+            Disabled: itemDisabled,
+            Focusable: false,
+            TabStop: false,
+            Cursor: itemDisabled ? Cursor.Default : Cursor.Pointer,
+            OnPointerDown: itemDisabled
+            ? Callback[PointerEvent].Empty
+            : Callback[PointerEvent]((e PointerEvent) -> handleRowPointerDown(e)),
+            OnClick: itemDisabled ? Callback.Empty : Callback(() -> handleRowClick(id)),
+            Accessibility: rowAccessibility,
+        }
+        if let rs = props.RowStyle {
+            row.BasedOn = rs
+        }
+
+        if let leading = item.Leading {
+            row.Add(leading)
+        }
+
+        let titleText = Text{Content: labelText, TextWrap: TextWrap.NoWrap, TextTrimming: TextTrimming.Ellipsis,}
+        if item.Unread {
+            titleText.FontWeight = tokens.HeadingFontWeight
+        }
+        if item.Muted && !itemDisabled {
+            titleText.Color = tokens.MutedText
+        }
+
+        if let caption = item.Caption {
+            row.Add(
+                Column{
+                    FlexGrow: 1.0,
+                    FlexShrink: 1.0,
+                    MinWidth: 0.0,
+                    Gap: tokens.Spacing * 0.5,
+                    titleText,
+                    Text{
+                        Content: caption,
+                        DefaultStyle: tokens.MutedTextDefault,
+                        Class: "muted",
+                        TextWrap: TextWrap.NoWrap,
+                        TextTrimming: TextTrimming.Ellipsis,
+                    },
+                }
+            )
+        } else {
+            titleText.FlexGrow = 1.0
+            titleText.FlexShrink = 1.0
+            titleText.MinWidth = 0.0
+            row.Add(titleText)
+        }
+
+        if let trailing = item.Trailing {
+            row.Add(trailing)
+        } else if let count = item.Count {
+            row.Add(
+                Text{
+                    Content: count.ToString(),
+                    DefaultStyle: tokens.MutedTextDefault,
+                    Class: "muted",
+                    TextWrap: TextWrap.NoWrap,
+                    FlexShrink: 0.0,
+                }
+            )
+        }
+
+        if let actions = item.Actions {
+            row.Add(Row{AlignItems: AlignItems.Center, Gap: tokens.Spacing, FlexShrink: 0.0, actions})
+        }
+
+        return row
     }
 
-    private func Handle(id string) ElementHandle {
-        if !handles.ContainsKey(id) {
-            handles.Add(id, ElementHandle())
+    private func rowHandle(id string) ElementHandle {
+        if rowHandles.TryGetValue(id, out var existing) {
+            return existing
         }
-        return handles[id]
+        let created = ElementHandle()
+        rowHandles[id] = created
+        return created
     }
 
-    private func Index(id string?) int32 {
-        if id == nil || !indices.ContainsKey(id) {
-            return -1
-        }
-        let index = indices[id]
-        return entries[index].Item.Disabled ? -1: index
-    }
-
-    private func Next(index int32, key Key) int32 -> RovingFocus.Next[ListViewEntry](
-        entries,
-        index,
-        key,
-        AccessibilityOrientation.Vertical,
-        false,
-        (entry ListViewEntry) -> entry.Header != nil || entry.Item.Disabled
-    )
-
-    private func Activate(id string) {
-        if Index(id) < 0 || input.Disabled {
-            return
-        }
-        activeId = id
-        InvokeInputCallback(input.OnActiveChange, id)
-        rootHandle.Focus()
-        rootHandle.SetFocusTarget(Handle(id))
-        if !Handle(id).ScrollIntoView() {
-            viewport.ScrollToItem(id)
-        }
-    }
-
-    private func Select(id string, toggle bool, extend bool) {
-        let previous = activeId
-        Activate(id)
-        let values = HashSet[string](StringComparer.Ordinal)
-        if input.Multiple && toggle {
-            values.UnionWith(selected)
-        }
-        if input.Multiple && extend {
-            let anchor = Index(anchorId) >= 0 ? Index(anchorId): Math.Max(0, Index(previous))
-            let target = Index(id)
-            for index in Math.Min(anchor, target) ... Math.Max(anchor, target) + 1 {
-                let entry = entries[index]
-                if entry.Header == nil && !entry.Item.Disabled {
-                    values.Add(entry.Id)
+    private func enabledIndex(id string?) int32 {
+        if let targetId = id {
+            if itemIndices.TryGetValue(targetId, out var idx) {
+                if !entries[idx].Item.Disabled {
+                    return idx
                 }
             }
+        }
+        return -1
+    }
+
+    private func activateItem(id string) {
+        if Props.Disabled || enabledIndex(id) < 0 {
+            return
+        }
+        let changed = activeId != id
+        activeId = id
+        let rootHandle = Props.Handle ?? defaultRootHandle
+        let viewportHandle = Props.ViewportHandle ?? defaultViewportHandle
+        let targetHandle = rowHandle(id)
+        let _ = rootHandle.Focus()
+        let _ = rootHandle.SetFocusTarget(targetHandle)
+        if !targetHandle.ScrollIntoView() {
+            let _ = viewportHandle.ScrollToItem("item:" + id, ScrollAlignment.Nearest, true)
+        }
+        if changed {
+            Rebuild()
+        }
+    }
+
+    private func selectItem(id string, toggle bool, extend bool) {
+        let targetIdx = enabledIndex(id)
+        if Props.Disabled || targetIdx < 0 {
+            return
+        }
+        let previous = activeId
+        activateItem(id)
+        let mode = resolveSelectionMode(Props)
+        if mode == SelectionMode.None {
+            return
+        }
+        if mode == SelectionMode.Single {
+            anchorId = id
+            Props.OnSelect.Invoke(id)
+            if !Props.OnSelectionChange.IsEmpty {
+                Props.OnSelectionChange.Invoke([]string{id})
+            }
+            return
+        }
+
+        let next = HashSet[string](StringComparer.Ordinal)
+        if toggle {
+            next.UnionWith(selected)
+        }
+        if extend {
+            let existingAnchor = enabledIndex(anchorId)
+            let resolvedAnchor = existingAnchor >= 0 ? existingAnchor : Math.Max(0, enabledIndex(previous))
+            let lo = Math.Min(resolvedAnchor, targetIdx)
+            let hi = Math.Max(resolvedAnchor, targetIdx)
+            for i in lo ... hi + 1 {
+                let entry = entries[i]
+                if !entry.IsHeader && !entry.Item.Disabled {
+                    let _ = next.Add(entry.Id)
+                }
+            }
+            if existingAnchor < 0 {
+                anchorId = previous ?? id
+            }
         } else {
-            if !values.Add(id) {
-                values.Remove(id)
+            if toggle {
+                if !next.Add(id) {
+                    let _ = next.Remove(id)
+                }
+            } else {
+                let _ = next.Add(id)
             }
             anchorId = id
         }
+
         let ordered = List[string]()
-        for entry in entries {
-            if values.Contains(entry.Id) {
+        for i in 0 ... entries.Count {
+            let entry = entries[i]
+            if !entry.IsHeader && next.Contains(entry.Id) {
                 ordered.Add(entry.Id)
             }
         }
-        if let callback = input.OnSelectionChange {
-            InvokeInputCallback(callback, ordered.ToArray())
+        if !Props.OnSelectionChange.IsEmpty {
+            Props.OnSelectionChange.Invoke(ordered.ToArray())
+        }
+        if !Props.OnSelect.IsEmpty && next.Contains(id) {
+            Props.OnSelect.Invoke(id)
         }
     }
 
-    private func BuildRow(snapshot ListViewInput, entry ListViewEntry) Blob {
-        if let header = entry.Header {
-            return Container{
-                Height: snapshot.RowHeight!!,
-                Padding: theme.ControlPadding,
-                Accessibility: Accessibility{Role: AccessibilityRole.Heading, Name: header},
-                Text{Content: header, Color: theme.MutedTextColor, FontWeight: theme.LabelFontWeight}
-            }
-        }
-        let item = entry.Item
-        let id = entry.Id
-        var trailing = item.Trailing
-        if trailing == nil && item.Count != nil {
-            trailing = Text{Content: item.Count!!.ToString(), Color: theme.MutedTextColor}
-        }
-        var root = (
-            ListRow{
-                Title: item.Label ?? id,
-                Caption: item.Caption,
-                Leading: item.Leading,
-                Trailing: trailing,
-                Actions: item.Actions,
-                ShowActionsOnHover: false,
-                Selected: selected.Contains(id),
-                TitleFontWeight: item.Unread ? theme.HeadingFontWeight: theme.FontWeight,
-                TextColor: item.Muted ? theme.MutedTextColor: theme.TextColor,
-                MinHeight: snapshot.RowHeight,
-                PaddingVertical: 0,
-                Disabled: item.Disabled || snapshot.Disabled
-            }.Build() as Container
-        )!!
-        if let configure = snapshot.ConfigureRow {
-            let originalAccessibilityName = (root.Accessibility?.Name ?? "")
-            let originalAccessibilityOnAction = root.Accessibility?.OnAction
-            let originalAccessibilityPositionInSet = root.Accessibility?.PositionInSet
-            let originalAccessibilityRole = (root.Accessibility?.Role ?? AccessibilityRole(0))
-            let originalAccessibilitySelected = root.Accessibility?.Selected
-            let originalAccessibilitySizeOfSet = root.Accessibility?.SizeOfSet
-            let originalDisabled = root.Disabled
-            let originalFocusable = root.Focusable
-            let originalHandle = root.Handle
-            let originalOnClick = root.OnClick
-            let originalOnPointerDown = root.OnPointerDown
-            let originalTabStop = root.TabStop
-            configure.Invoke(snapshot, item, root)
-            if (root.Accessibility?.Name ?? "") != originalAccessibilityName {
-                throw InvalidOperationException("ListView owns Accessibility.Name; set ListViewInput.AccessibilityName instead of changing it in ConfigureRow")
-            }
-            if root.Accessibility?.OnAction != originalAccessibilityOnAction {
-                throw InvalidOperationException("ListView owns Accessibility.OnAction; configure ListViewInput instead of changing it in ConfigureRow")
-            }
-            if root.Accessibility?.PositionInSet != originalAccessibilityPositionInSet {
-                throw InvalidOperationException("ListView owns Accessibility.PositionInSet; configure ListViewInput instead of changing it in ConfigureRow")
-            }
-            if (root.Accessibility?.Role ?? AccessibilityRole(0)) != originalAccessibilityRole {
-                throw InvalidOperationException("ListView owns Accessibility.Role; configure ListViewInput instead of changing it in ConfigureRow")
-            }
-            if root.Accessibility?.Selected != originalAccessibilitySelected {
-                throw InvalidOperationException("ListView owns Accessibility.Selected; configure ListViewInput instead of changing it in ConfigureRow")
-            }
-            if root.Accessibility?.SizeOfSet != originalAccessibilitySizeOfSet {
-                throw InvalidOperationException("ListView owns Accessibility.SizeOfSet; configure ListViewInput instead of changing it in ConfigureRow")
-            }
-            if root.Disabled != originalDisabled {
-                throw InvalidOperationException("ListView owns Disabled; set ListViewInput.Disabled instead of changing it in ConfigureRow")
-            }
-            if root.Focusable != originalFocusable {
-                throw InvalidOperationException("ListView owns Focusable; configure ListViewInput instead of changing it in ConfigureRow")
-            }
-            if root.Handle != originalHandle {
-                throw InvalidOperationException("ListView owns Handle; configure ListViewInput instead of changing it in ConfigureRow")
-            }
-            if root.OnClick != originalOnClick {
-                throw InvalidOperationException("ListView owns OnClick; set ListViewInput.OnClick instead of changing it in ConfigureRow")
-            }
-            if root.OnPointerDown != originalOnPointerDown {
-                throw InvalidOperationException("ListView owns OnPointerDown; configure ListViewInput instead of changing it in ConfigureRow")
-            }
-            if root.TabStop != originalTabStop {
-                throw InvalidOperationException("ListView owns TabStop; configure ListViewInput instead of changing it in ConfigureRow")
-            }
-        }
-        root.Handle = Handle(id)
-        root.Height = snapshot.RowHeight!!
-        root.Focusable = false
-        root.TabStop = false
-        root.Disabled = item.Disabled || snapshot.Disabled
-        theme.ApplyInteraction(root, InteractionFamily.Row, selected.Contains(id))
-        root.OnPointerDown = (e PointerEvent) -> {
-            modifiers = e.Modifiers
-            fromChild = e.IsFromInteractiveChild
-            presses = e.ClickCount
-        }
-        root.OnClick = () -> {
-            if !fromChild {
-                Select(id, modifiers.HasPrimary, modifiers.Shift)
-                if presses == 2 {
-                    InvokeInputCallback(input.OnClick, id)
-                }
-            }
-        }
-        let rootAccessibility = if let configured = root.Accessibility { Accessibility{...configured} } else { Accessibility{} }
-        rootAccessibility.Role = AccessibilityRole.ListItem
-        rootAccessibility.Name = item.Label ?? id
-        rootAccessibility.Selected = selected.Contains(id)
-        rootAccessibility.PositionInSet = entry.PositionInSet
-        rootAccessibility.SizeOfSet = indices.Count
-        rootAccessibility.Actions = []AccessibilityAction{
-                AccessibilityAction.Focus,
-                AccessibilityAction.Select,
-                AccessibilityAction.Activate
-            }
-        rootAccessibility.OnAction = (request AccessibilityActionRequest) -> {
-                if item.Disabled || snapshot.Disabled {
-                    return false
-                }
-                if request.Action == AccessibilityAction.Focus {
-                    Activate(id)
-                } else if request.Action == AccessibilityAction.Select {
-                    Select(id, false, false)
-                } else if request.Action == AccessibilityAction.Activate {
-                    InvokeInputCallback(input.OnClick, id)
-                } else {
-                    return false
-                }
-                return true
-            }
-        root.Accessibility = rootAccessibility
-        return root
+    private func handleRowPointerDown(e PointerEvent) {
+        pointerModifiers = e.Modifiers
+        pointerFromChild = e.IsFromInteractiveChild
+        pointerClickCount = e.ClickCount
+        SkipRebuild()
     }
 
-    private func KeyDown(e KeyEvent) {
-        if input.Disabled || Index(activeId) < 0 {
+    private func handleRowClick(id string) {
+        SkipRebuild()
+        if pointerFromChild || Props.Disabled || enabledIndex(id) < 0 {
             return
         }
-        let primary = e.Modifiers.HasPrimary
-        if primary && e.Key == Key.A && input.Multiple {
-            let ids = List[string]()
-            for entry in entries {
-                if entry.Header == nil && !entry.Item.Disabled {
-                    ids.Add(entry.Id)
+        let toggle = pointerModifiers.HasCtrl || pointerModifiers.HasPrimary
+        selectItem(id, toggle, pointerModifiers.HasShift)
+        if pointerClickCount >= 2 {
+            Props.OnInvoke.Invoke(id)
+        }
+    }
+
+    private func handleRowAccessibilityAction(id string, request AccessibilityActionRequest) bool {
+        if Props.Disabled || enabledIndex(id) < 0 {
+            return false
+        }
+        if request.Action == AccessibilityAction.Focus {
+            activateItem(id)
+            return true
+        }
+        if request.Action == AccessibilityAction.Select {
+            selectItem(id, false, false)
+            return true
+        }
+        if request.Action == AccessibilityAction.Activate {
+            if resolveSelectionMode(Props) == SelectionMode.Single {
+                selectItem(id, false, false)
+            } else {
+                activateItem(id)
+            }
+            Props.OnInvoke.Invoke(id)
+            return true
+        }
+        return false
+    }
+
+    private func handleBlur() {
+        typeAhead.Reset()
+        SkipRebuild()
+    }
+
+    private func handleKeyDown(e KeyEvent) bool {
+        if Props.Disabled {
+            return false
+        }
+        let currentIdx = enabledIndex(activeId)
+        if currentIdx < 0 {
+            return false
+        }
+        let currentId = entries[currentIdx].Id
+        let primary = e.Modifiers.HasCtrl || e.Modifiers.HasPrimary
+        let shift = e.Modifiers.HasShift
+        let mode = resolveSelectionMode(Props)
+
+        if primary && !e.Modifiers.HasAlt && e.Key == Key.A && mode == SelectionMode.Multiple {
+            let allIds = List[string]()
+            for i in 0 ... entries.Count {
+                let entry = entries[i]
+                if !entry.IsHeader && !entry.Item.Disabled {
+                    allIds.Add(entry.Id)
                 }
             }
-            if let callback = input.OnSelectionChange {
-                InvokeInputCallback(callback, ids.ToArray())
+            if !Props.OnSelectionChange.IsEmpty {
+                Props.OnSelectionChange.Invoke(allIds.ToArray())
             }
-        } else if e.Key == Key.Up || e.Key == Key.Down || e.Key == Key.Home || e.Key == Key.End {
-            let next = Next(Index(activeId), e.Key)
-            if next >= 0 {
-                if primary && !e.Modifiers.Shift {
-                    Activate(entries[next].Id)
+            e.PreventDefault()
+            e.StopPropagation()
+            return true
+        }
+
+        if e.Key == Key.Up || e.Key == Key.Down || e.Key == Key.Home || e.Key == Key.End {
+            let nextIdx = RovingFocus.Next[ListViewEntry](
+                entries,
+                currentIdx,
+                e.Key,
+                AccessibilityOrientation.Vertical,
+                false,
+                (entry ListViewEntry) -> entry.IsHeader || entry.Item.Disabled
+            )
+            if nextIdx >= 0 {
+                let nextId = entries[nextIdx].Id
+                if mode == SelectionMode.None || (primary && !shift) {
+                    activateItem(nextId)
                 } else {
-                    Select(entries[next].Id, primary, e.Modifiers.Shift)
+                    selectItem(nextId, primary, shift)
                 }
             }
-        } else if e.Key == Key.Space {
-            Select(activeId!!, primary, e.Modifiers.Shift)
-        } else if e.Key == Key.Enter {
-            InvokeInputCallback(input.OnClick, activeId!!)
-        } else {
-            typeAhead.ActiveId = activeId
-            typeAhead.HandleKey(e)
-            return
+            e.PreventDefault()
+            e.StopPropagation()
+            return true
         }
-        e.PreventDefault()
-        e.StopPropagation()
+
+        if e.Key == Key.Enter || e.Key == Key.KeypadEnter {
+            if mode == SelectionMode.Single {
+                selectItem(currentId, false, false)
+            }
+            Props.OnInvoke.Invoke(currentId)
+            e.PreventDefault()
+            e.StopPropagation()
+            return true
+        }
+
+        typeAhead.ActiveId = currentId
+        if typeAhead.HandleKey(e) {
+            return true
+        }
+
+        if e.Key == Key.Space {
+            selectItem(currentId, primary, shift)
+            e.PreventDefault()
+            e.StopPropagation()
+            return true
+        }
+
+        return false
+    }
+
+    shared {
+        private func resolveSelectionMode(props ListView) SelectionMode {
+            if let explicit = props.SelectionMode {
+                return explicit
+            }
+            if props.SelectedIds != nil || !props.OnSelectionChange.IsEmpty {
+                return SelectionMode.Multiple
+            }
+            return SelectionMode.Single
+        }
+
+        private func appendItems(
+            source IReadOnlyList[ListViewItem],
+            filter string,
+            seenIds HashSet[string],
+            destination List[ListViewEntry]
+        ) {
+            for i in 0 ... source.Count {
+                let item = source[i]
+                let id = item.Id
+                if String.IsNullOrEmpty(id) || id.Contains('\0') || !seenIds.Add(id) {
+                    throw ArgumentException("List item IDs must be nonempty and unique.")
+                }
+                if filter.Length > 0 {
+                    let labelMatches = (item.Label ?? id).Contains(filter, StringComparison.OrdinalIgnoreCase)
+                    let captionMatches = (item.Caption ?? "").Contains(filter, StringComparison.OrdinalIgnoreCase)
+                    if !labelMatches && !captionMatches {
+                        continue
+                    }
+                }
+                destination.Add(ListViewEntry{VirtualKey: "item:" + id, Id: id, Item: item})
+            }
+        }
     }
 }

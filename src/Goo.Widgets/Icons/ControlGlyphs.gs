@@ -77,6 +77,21 @@ internal shared class ControlGlyphs {
         24.0,
         24.0
     )
+    internal let Clock VectorPath = VectorPath.Parse(
+        "M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7V7z",
+        24.0,
+        24.0
+    )
+    internal let ArrowUp VectorPath = VectorPath.Parse(
+        "M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z",
+        24.0,
+        24.0
+    )
+    internal let ArrowDown VectorPath = VectorPath.Parse(
+        "M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z",
+        24.0,
+        24.0
+    )
 
     internal func Icon(path VectorPath, size float64 = 16.0, color Color? = nil) Shape -> Shape{
         Path: path,

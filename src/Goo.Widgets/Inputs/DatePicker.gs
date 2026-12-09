@@ -1,593 +1,645 @@
-package Goo.Widgets.Inputs
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
-import Goo.Widgets.Icons
-import Goo.Widgets.Layout
 import System
 import System.Globalization
 
-/// Controlled civil-date input; typing is a draft until Enter or blur commits it.
-/// Configure callbacks edit only the supplied fresh element. Create callbacks return a fresh element or the supplied default.
-/// Changing a widget-owned scalar throws. Set its input value instead.
-/// Root configuration targets the returned outermost layout element.
-public data struct DatePickerInput {
-    /// Controlled selected civil date. Nil means no date is selected.
-    var Value DateOnly?
-    /// Receives the committed civil date after valid input or calendar selection. A permitted clear emits nil. Nil ignores the request.
-    var OnChange Action[DateOnly?]?
-    /// Rejects user interaction and applies disabled presentation. False permits interaction.
-    var Disabled bool
-    /// Preserves focus, selection and copy while preventing edits and calendar opening.
-    var ReadOnly bool
-    /// Nil defaults to true. Empty input commits nil; false treats empty input as invalid.
-    var AllowEmpty bool?
-    /// Inclusive earliest selectable civil date. Nil imposes no lower bound.
-    var Minimum DateOnly?
-    /// Inclusive latest selectable civil date. Nil imposes no upper bound.
-    var Maximum DateOnly?
-    /// Tests whether a date is unavailable. Nil imposes no extra restriction.
-    /// Hosts must not change state in this callback.
-    var IsDateDisabled Func[DateOnly, bool]?
-    /// Culture for date labels and formatting. Nil uses the nearest theme locale. The calendar must be Gregorian.
-    var Culture CultureInfo?
-    /// First weekday column. Nil uses the selected culture calendar settings.
-    var FirstDayOfWeek DayOfWeek?
-    /// Current civil date for the calendar marker. Nil uses the local date.
-    var Today DateOnly?
-    /// Formats a civil date for display. Nil uses the selected culture short-date format.
-    /// Hosts must not change state in this callback.
-    var Format Func[DateOnly, string]?
-    /// Nil result means invalid nonempty input; empty input follows AllowEmpty.
-    /// Hosts must not change state in this callback.
-    var Parse Func[string, DateOnly?]?
-    /// Invalid submissions retain the draft and committed value, and call this hook.
-    var OnInvalid Action[string]?
-    /// Parse-failure message. Nil uses localized invalid-date text.
-    var InvalidMessage string?
-    /// Hint shown while the entry is empty. Nil uses the widget default text.
-    var Placeholder string?
-    /// Accessible name override. Nil uses the widget label or localized default.
-    var AccessibilityName string?
-    /// Optional mounted collision viewport. Presentation uses the Window's Portal overlay.
-    var OverlayHost ElementHandle?
-    /// Controlled calendar visibility. Nil lets the widget own opening, initially closed.
-    var Open bool?
-    /// Receives the requested open state after user interaction. Nil ignores the request.
-    var OnOpenChange Action[bool]?
-    /// Editor layout width. Nil uses 280 logical pixels.
-    var Width Length?
-    /// Finite calendar-popup width in logical pixels, greater than 40. Nil uses 300. The popup is at least as wide as the field.
-    var PopupWidth float64?
-    /// Popup stacking order. Zero uses layer 20.
-    var ZIndex int32
-    /// Configures the fresh input before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Accessibility.Invalid, Accessibility.Name, Accessibility.ReadOnly, Accessibility.Relationships.Controls, Accessibility.Relationships.ErrorMessage, Accessibility.Required, Accessibility.Role, Controlled, Disabled, Focusable, Handle, Key, OnBlur, OnChange, OnKeyDown, OnSubmit, ReadOnly, Value.
-    var ConfigureInput Action[DatePickerInput, TextEntry]?
-    /// Configures the fresh button before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Accessibility.Expanded, Accessibility.HasPopup, Accessibility.Name, Accessibility.Relationships.Controls, Accessibility.Role, Disabled, Focusable, Key, KeyBindings (required entries), OnClick.
-    var ConfigureButton Action[DatePickerInput, Button]?
-    /// Receives the widget input and the CalendarInput value, and returns the replacement CalendarInput. Nil uses the default composition.
-    /// Hosts must not change state in this callback.
-    var CreateCalendar Func[DatePickerInput, CalendarInput, CalendarInput]?
-    /// Configures the fresh popup before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Handle, Key.
-    var ConfigurePopup Action[DatePickerInput, Container]?
-    /// Configures the fresh root before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// The widget does not replace configured metadata or children.
-    var ConfigureRoot Action[DatePickerInput, Container]?
+/// Displays a framed civil-date text field paired with an anchored Calendar popover.
+public data struct DatePicker {
+    private var key string?
+    private var handle ElementHandle?
+    private var value DateOnly?
+    private var onChange Callback[DateOnly?]
+    private var minimum DateOnly?
+    private var maximum DateOnly?
+    private var isDateDisabled Func[DateOnly, bool]?
+    private var today DateOnly?
+    private var culture CultureInfo?
+    private var firstDayOfWeek DayOfWeek?
+    private var format Func[DateOnly, string]?
+    private var parse Func[string, DateOnly?]?
+    private var allowEmpty bool?
+    private var placeholder string?
+    private var invalidMessage string?
+    private var onInvalid Callback[string]
+    private var isOpen bool?
+    private var onOpenChange Callback[bool]
+    private var placement PortalPlacement?
+    private var label string?
+    private var description string?
+    private var error string?
+    private var required bool
+    private var invalid bool
+    private var clearable bool
+    private var density Density
+    private var readOnly bool
+    private var disabled bool
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
+    private var popupStyle Style?
+    private var calendarStyle Style?
+
+    /// Creates an empty date picker with no selected date.
+    public init() { }
+
+    /// Creates a date picker with an optional selected date, change callback, and placeholder text.
+    public init(
+        value DateOnly?,
+        onChange Callback[DateOnly?] = default(Callback[DateOnly?]),
+        placeholder string? = nil
+    ) {
+        this.value = value
+        this.onChange = onChange
+        this.placeholder = placeholder
+    }
+
+    /// Gets the reconciliation key for the mounted date picker cell.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets the element handle bound to the inner date text entry.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets the controlled selected civil date. Nil represents an empty date.
+    public prop Value DateOnly? {
+        get -> value;
+        init -> this.value = value
+    }
+    /// Gets the callback invoked when a valid date is committed or cleared.
+    public prop OnChange Callback[DateOnly?] {
+        get -> onChange;
+        init -> onChange = value
+    }
+    /// Gets the inclusive earliest selectable civil date.
+    public prop Minimum DateOnly? {
+        get -> minimum;
+        init -> minimum = value
+    }
+    /// Gets the inclusive latest selectable civil date.
+    public prop Maximum DateOnly? {
+        get -> maximum;
+        init -> maximum = value
+    }
+    /// Gets an optional predicate identifying unavailable dates.
+    public prop IsDateDisabled Func[DateOnly, bool]? {
+        get -> isDateDisabled;
+        init -> isDateDisabled = value
+    }
+    /// Gets the civil date highlighted as today in the calendar popup.
+    public prop Today DateOnly? {
+        get -> today;
+        init -> today = value
+    }
+    /// Gets the Gregorian culture used to format and parse dates.
+    public prop Culture CultureInfo? {
+        get -> culture;
+        init -> culture = value
+    }
+    /// Gets the first weekday column in the calendar popup.
+    public prop FirstDayOfWeek DayOfWeek? {
+        get -> firstDayOfWeek;
+        init -> firstDayOfWeek = value
+    }
+    /// Gets an optional formatter converting a civil date to input text.
+    public prop Format Func[DateOnly, string]? {
+        get -> format;
+        init -> format = value
+    }
+    /// Gets an optional parser converting draft text to a civil date, or nil to reject it.
+    public prop Parse Func[string, DateOnly?]? {
+        get -> parse;
+        init -> parse = value
+    }
+    /// Gets whether empty input commits nil instead of reporting a validation error. Nil defaults to true.
+    public prop AllowEmpty bool? {
+        get -> allowEmpty;
+        init -> allowEmpty = value
+    }
+    /// Gets the placeholder text shown when the date field is empty.
+    public prop Placeholder string? {
+        get -> placeholder;
+        init -> placeholder = value
+    }
+    /// Gets the validation message shown when draft text cannot be parsed or is disallowed.
+    public prop InvalidMessage string? {
+        get -> invalidMessage;
+        init -> invalidMessage = value
+    }
+    /// Gets the callback invoked with the rejected draft string after invalid submission.
+    public prop OnInvalid Callback[string] {
+        get -> onInvalid;
+        init -> onInvalid = value
+    }
+    /// Gets the controlled calendar popup open state. Nil lets the widget manage open state locally.
+    public prop Open bool? {
+        get -> isOpen;
+        init -> isOpen = value
+    }
+    /// Gets the callback invoked when the calendar popup open state changes.
+    public prop OnOpenChange Callback[bool] {
+        get -> onOpenChange;
+        init -> onOpenChange = value
+    }
+    /// Gets the preferred anchor-relative placement for the calendar popup.
+    public prop Placement PortalPlacement? {
+        get -> placement;
+        init -> placement = value
+    }
+    /// Gets the optional visible field label.
+    public prop Label string? {
+        get -> label;
+        init -> label = value
+    }
+    /// Gets optional supporting description text shown below the field.
+    public prop Description string? {
+        get -> description;
+        init -> description = value
+    }
+    /// Gets optional external validation error text shown below the field.
+    public prop Error string? {
+        get -> error;
+        init -> error = value
+    }
+    /// Gets whether the field is marked as required.
+    public prop Required bool {
+        get -> required;
+        init -> required = value
+    }
+    /// Gets whether the field renders in an invalid state even without an error message.
+    public prop Invalid bool {
+        get -> invalid;
+        init -> invalid = value
+    }
+    /// Gets whether an inline clear button is shown when a date or draft is present and AllowEmpty is enabled.
+    public prop Clearable bool {
+        get -> clearable;
+        init -> clearable = value
+    }
+    /// Gets the control height and padding density preset.
+    public prop Density Density {
+        get -> density;
+        init -> density = value
+    }
+    /// Gets whether edits and calendar opening are prevented while keeping focus and selection.
+    public prop ReadOnly bool {
+        get -> readOnly;
+        init -> readOnly = value
+    }
+    /// Gets whether user interaction is rejected and disabled styling is applied.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
+    /// Gets the accessible name override for the date input.
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets additional style classes applied to the root element.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets an optional style override applied through BasedOn on the root element.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+    /// Gets an optional style override applied through BasedOn on the popover panel.
+    public prop PopupStyle Style? {
+        get -> popupStyle;
+        init -> popupStyle = value
+    }
+    /// Gets an optional style override applied through BasedOn on the hosted calendar.
+    public prop CalendarStyle Style? {
+        get -> calendarStyle;
+        init -> calendarStyle = value
+    }
+
+    /// Mounts a stateful date picker cell for these props.
+    public func Build() Blob -> Cell.Mount[DatePicker, DatePickerCell](this, Key)
+
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget DatePicker) Blob -> widget.Build()
 }
 
-/// Composes an editable date field, Calendar, and the shared anchored Popover lifecycle.
-public open class DatePicker : Cell[DatePickerInput], IDisposable {
-    private var current DatePickerInput
-    private var theme Theme
+internal class DatePickerCell : Cell[DatePicker], IDisposable {
     private let entryHandle ElementHandle = ElementHandle()
     private let fieldHandle ElementHandle = ElementHandle()
     private let calendarHandle ElementHandle = ElementHandle()
     private let issueHandle ElementHandle = ElementHandle()
-    private var overlay ElementHandle?
-    private var overlayBox ElementRect
+    private var resolvedCulture CultureInfo = CultureInfo.CurrentCulture
     private var fieldWidth float64
     private var draft string = ""
     private var lastValue DateOnly?
     private var initialized bool
     private var dirty bool
-    private var invalid bool
+    private var parseInvalid bool
     private var ownedOpen bool
-    private var disposed bool
     private var focused bool
+    private var disposed bool
 
-    /// Subscribes to field geometry changes.
     public init() {
-        fieldHandle.MetricsChanged += FieldMetrics
+        fieldHandle.MetricsChanged += onFieldMetrics
     }
 
-    /// Releases geometry subscriptions.
     public func Dispose() {
         if disposed {
             return
         }
         disposed = true
-        fieldHandle.MetricsChanged -= FieldMetrics
-        BindOverlay(nil)
+        fieldHandle.MetricsChanged -= onFieldMetrics
     }
 
-    protected override func Build(input DatePickerInput) Blob {
-        theme = Theme.Read()
-        let defaultWidth Length = 280.0
-        current = input with{
-            AllowEmpty = input.AllowEmpty ?? true,
-            Culture = input.Culture ?? theme.Locale,
-            Width = input.Width ?? defaultWidth,
-            PopupWidth = input.PopupWidth ?? 300.0,
-            ZIndex = input.ZIndex == 0 ? 20: input.ZIndex,
-            AccessibilityName = input.AccessibilityName ?? theme.Text("Date"),
-            Placeholder = input.Placeholder ?? theme.Text("Choose a date")
+    protected override func Build() Blob {
+        let tokens = WidgetStyles.Read()
+        let props = Props
+
+        if let min = props.Minimum {
+            if let max = props.Maximum {
+                if min > max {
+                    throw ArgumentOutOfRangeException("Minimum", "DatePicker minimum must not exceed maximum.")
+                }
+            }
         }
-        if (current.Width!!.HasMagnitude && !current.Width!!.IsPercent && (!Double.IsFinite(current.Width!!.Magnitude) || current.Width!!.Magnitude <= 40.0)) || !Double.IsFinite(current.PopupWidth!!) ||
-            current.PopupWidth!! <= 40.0 {
-            throw ArgumentOutOfRangeException("DatePicker dimensions")
+        if let firstDay = props.FirstDayOfWeek {
+            if !Enum.IsDefined(firstDay) {
+                throw ArgumentOutOfRangeException("FirstDayOfWeek")
+            }
         }
-        if input.Minimum != nil && input.Maximum != nil && input.Minimum!!> input.Maximum!! {
-            throw ArgumentException("DatePicker minimum must not exceed maximum")
+        if let placement = props.Placement {
+            if !Enum.IsDefined(placement) {
+                throw ArgumentOutOfRangeException("Placement")
+            }
         }
-        if !(current.Culture!!.DateTimeFormat.Calendar is GregorianCalendar) {
-            throw ArgumentException("DatePicker requires a culture using the Gregorian calendar")
+        resolvedCulture = props.Culture ?? CultureInfo.CurrentCulture
+        if !(resolvedCulture.DateTimeFormat.Calendar is GregorianCalendar) {
+            throw ArgumentException("DatePicker requires a culture using the Gregorian calendar.")
         }
-        if !initialized || input.Value != lastValue {
-            draft = Display(input.Value)
+
+        let valueDisallowed = if let selected = props.Value {
+            !isAllowed(selected)
+        } else {
+            false
+        }
+        if !initialized || props.Value != lastValue {
+            draft = display(props.Value)
             dirty = false
-            invalid = input.Value != nil && !Allowed(input.Value!!)
+            parseInvalid = valueDisallowed
             initialized = true
         } else if !dirty {
-            draft = Display(input.Value)
-            invalid = input.Value != nil && !Allowed(input.Value!!)
+            draft = display(props.Value)
+            parseInvalid = valueDisallowed
         }
-        lastValue = input.Value
-        BindOverlay(input.OverlayHost)
-        let requestedOpen = !input.Disabled && !input.ReadOnly && (input.Open ?? ownedOpen)
-        let isOpen = requestedOpen && (overlay?.IsMounted ?? true)
-        var entry = TextEntry{
-            Height: theme.ControlHeight,
-            MinWidth: 0.0,
-            Padding: Edges{Right: theme.ControlPadding, Left: theme.ControlPadding},
-            FlexGrow: 1.0,
-            FlexBasis: 0.0,
-            BackgroundColor: Color.Transparent,
-            Color: theme.TextColor,
-            FontFamily: theme.FontFamily,
-            FontSize: theme.FontSize,
-            FontWeight: theme.FontWeight,
-            SelectionColor: theme.AccentColor.WithAlpha(0.35),
-            PlaceholderColor: theme.PlaceholderColor,
-            Cursor: Cursor.Text,
-            TransitionMs: theme.TransitionMs,
-            TransitionEasing: Easing.EaseOut,
-            TransitionProperties: theme.InteractionTransitions,
+        lastValue = props.Value
+
+        let allowEmpty = props.AllowEmpty ?? true
+        let isOpen = !props.Disabled && !props.ReadOnly && (props.Open ?? ownedOpen)
+        let effectiveHandle = props.Handle ?? entryHandle
+        let hasFormField = props.Label != nil || props.Description != nil || props.Error != nil
+        let internalError string? = parseInvalid ? (props.InvalidMessage ?? "Enter a valid date.") : nil
+        let effectiveError = props.Error ?? internalError
+        let hasError = props.Invalid || effectiveError != nil
+        let accessibilityName = props.AccessibilityName ?? props.Label ?? "Date"
+
+        let entry = TextEntry{
+            Key: "entry",
+            Handle: effectiveHandle,
+            Value: draft,
+            Placeholder: props.Placeholder ?? "Choose a date",
+            DefaultStyle: tokens.TextEntryDefault(hasError),
+            BasedOn: tokens.EmbeddedEntryReset(props.Density),
+            Disabled: props.Disabled,
+            ReadOnly: props.ReadOnly,
+            Focusable: !props.Disabled,
+            OnChange: props.Disabled || props.ReadOnly
+            ? Callback[string].Empty
+            : Callback[string]((text string) -> onEdited(text)),
+            OnSubmit: props.Disabled || props.ReadOnly
+            ? Callback[string].Empty
+            : Callback[string]((_ string) -> submit()),
+            OnFocus: (_ FocusEvent) -> onFocus(),
+            OnBlur: (_ FocusEvent) -> onBlur(),
+            OnKeyDown: (e KeyEvent) -> handleInputKey(e),
+            Accessibility: Accessibility{
+                Role: AccessibilityRole.TextInput,
+                Name: accessibilityName,
+                Invalid: hasError,
+                Required: props.Required || !allowEmpty,
+                ReadOnly: props.ReadOnly,
+                Relationships: AccessibilityRelationships{
+                    Controls: []ElementHandle{calendarHandle},
+                    ErrorMessage: !hasFormField && internalError != nil
+                    ? []ElementHandle{issueHandle}
+                    : []ElementHandle{},
+                },
+            },
         }
-        if let configure = current.ConfigureInput {
-            let originalAccessibilityInvalid = entry.Accessibility?.Invalid
-            let originalAccessibilityName = (entry.Accessibility?.Name ?? "")
-            let originalAccessibilityReadOnly = entry.Accessibility?.ReadOnly
-            let originalAccessibilityRequired = entry.Accessibility?.Required
-            let originalAccessibilityRole = (entry.Accessibility?.Role ?? AccessibilityRole(0))
-            let originalControlled = entry.Controlled
-            let originalDisabled = entry.Disabled
-            let originalFocusable = entry.Focusable
-            let originalHandle = entry.Handle
-            let originalKey = entry.Key
-            let originalOnBlur = entry.OnBlur
-            let originalOnChange = entry.OnChange
-            let originalOnKeyDown = entry.OnKeyDown
-            let originalOnSubmit = entry.OnSubmit
-            let originalReadOnly = entry.ReadOnly
-            let originalValue = entry.Value
-            configure.Invoke(current, entry)
-            if entry.Accessibility?.Invalid != originalAccessibilityInvalid {
-                throw InvalidOperationException("DatePicker owns Accessibility.Invalid; configure DatePickerInput instead of changing it in ConfigureInput")
-            }
-            if (entry.Accessibility?.Name ?? "") != originalAccessibilityName {
-                throw InvalidOperationException("DatePicker owns Accessibility.Name; set DatePickerInput.AccessibilityName instead of changing it in ConfigureInput")
-            }
-            if entry.Accessibility?.ReadOnly != originalAccessibilityReadOnly {
-                throw InvalidOperationException("DatePicker owns Accessibility.ReadOnly; set DatePickerInput.ReadOnly instead of changing it in ConfigureInput")
-            }
-            if entry.Accessibility?.Required != originalAccessibilityRequired {
-                throw InvalidOperationException("DatePicker owns Accessibility.Required; configure DatePickerInput instead of changing it in ConfigureInput")
-            }
-            if (entry.Accessibility?.Role ?? AccessibilityRole(0)) != originalAccessibilityRole {
-                throw InvalidOperationException("DatePicker owns Accessibility.Role; configure DatePickerInput instead of changing it in ConfigureInput")
-            }
-            if entry.Controlled != originalControlled {
-                throw InvalidOperationException("DatePicker owns Controlled; configure DatePickerInput instead of changing it in ConfigureInput")
-            }
-            if entry.Disabled != originalDisabled {
-                throw InvalidOperationException("DatePicker owns Disabled; set DatePickerInput.Disabled instead of changing it in ConfigureInput")
-            }
-            if entry.Focusable != originalFocusable {
-                throw InvalidOperationException("DatePicker owns Focusable; configure DatePickerInput instead of changing it in ConfigureInput")
-            }
-            if entry.Handle != originalHandle {
-                throw InvalidOperationException("DatePicker owns Handle; configure DatePickerInput instead of changing it in ConfigureInput")
-            }
-            if entry.Key != originalKey {
-                throw InvalidOperationException("DatePicker owns Key; configure DatePickerInput instead of changing it in ConfigureInput")
-            }
-            if entry.OnBlur != originalOnBlur {
-                throw InvalidOperationException("DatePicker owns OnBlur; configure DatePickerInput instead of changing it in ConfigureInput")
-            }
-            if entry.OnChange != originalOnChange {
-                throw InvalidOperationException("DatePicker owns OnChange; set DatePickerInput.OnChange instead of changing it in ConfigureInput")
-            }
-            if entry.OnKeyDown != originalOnKeyDown {
-                throw InvalidOperationException("DatePicker owns OnKeyDown; configure DatePickerInput instead of changing it in ConfigureInput")
-            }
-            if entry.OnSubmit != originalOnSubmit {
-                throw InvalidOperationException("DatePicker owns OnSubmit; configure DatePickerInput instead of changing it in ConfigureInput")
-            }
-            if entry.ReadOnly != originalReadOnly {
-                throw InvalidOperationException("DatePicker owns ReadOnly; set DatePickerInput.ReadOnly instead of changing it in ConfigureInput")
-            }
-            if entry.Value != originalValue {
-                throw InvalidOperationException("DatePicker owns Value; set DatePickerInput.Value instead of changing it in ConfigureInput")
-            }
-        }
-        theme.ApplyInteraction(entry, InteractionFamily.Field)
-        entry.FocusStyle = Style{BasedOn: entry.FocusStyle, OutlineWidth: 0}
-        let priorFocus = entry.OnFocus
-        entry.OnFocus = event -> {
-            focused = true
-            Rebuild()
-            priorFocus?.Invoke(event)
-        }
-        entry.Key = "entry"
-        entry.Handle = entryHandle
-        entry.Value = draft
-        entry.Controlled = true
-        entry.Placeholder = current.Placeholder!!
-        entry.Disabled = current.Disabled
-        entry.ReadOnly = current.ReadOnly
-        entry.Focusable = !current.Disabled
-        entry.OnChange = Edited
-        entry.OnSubmit = (value string) -> Submit()
-        entry.OnBlur = (event FocusEvent) -> {
-            focused = false
-            Rebuild()
-            if !(current.Open ?? ownedOpen) {
-                Submit()
-            }
-        }
-        entry.OnKeyDown = InputKey
-        let entryAccessibility = if let configured = entry.Accessibility { Accessibility{...configured} } else { Accessibility{} }
-        entryAccessibility.Role = AccessibilityRole.TextInput
-        entryAccessibility.Name = current.AccessibilityName!!
-        entryAccessibility.Invalid = invalid
-        entryAccessibility.Required = !current.AllowEmpty!!
-        entryAccessibility.ReadOnly = current.ReadOnly
-        let entryRelationships = if let configured = entryAccessibility.Relationships { AccessibilityRelationships{...configured} } else { AccessibilityRelationships{} }
-        entryRelationships.Controls = []ElementHandle{calendarHandle}
-        entryRelationships.ErrorMessage = invalid ? []ElementHandle{issueHandle}: []ElementHandle{}
-        entryAccessibility.Relationships = entryRelationships
-        entry.Accessibility = entryAccessibility
-        let radius = Math.Max(0, theme.ControlRadius!! - theme.BorderWidth)
-        var button = Button{
-            Width: theme.ControlHeight,
-            Height: theme.ControlHeight,
-            Padding: theme.Spacing * 2.0,
-            BorderTopLeftRadius: theme.RightToLeft ? radius: 0,
-            BorderBottomLeftRadius: theme.RightToLeft ? radius: 0,
-            BorderTopRightRadius: theme.RightToLeft ? 0: radius,
-            BorderBottomRightRadius: theme.RightToLeft ? 0: radius,
-            FocusStyle: Style{BasedOn: theme.FocusStyle, OutlineOffset: -theme.FocusRingWidth},
-            BackgroundColor: Color.Transparent,
-            TransitionMs: theme.TransitionMs,
-            TransitionEasing: Easing.EaseOut,
-            TransitionProperties: theme.InteractionTransitions,
-            DisabledStyle: Style{BackgroundColor: Color.Transparent},
-        }
-        button.Children.Clear()
-        button.Children.Add(ControlIcons.Create(ControlIcon.CalendarMonth, 18.0, current.Disabled || current.ReadOnly ? theme.DisabledTextColor: theme.AccentColor))
-        if let configure = current.ConfigureButton {
-            let originalAccessibilityExpanded = button.Accessibility?.Expanded
-            let originalAccessibilityHasPopup = button.Accessibility?.HasPopup
-            let originalAccessibilityName = (button.Accessibility?.Name ?? "")
-            let originalAccessibilityRole = (button.Accessibility?.Role ?? AccessibilityRole(0))
-            let originalDisabled = button.Disabled
-            let originalFocusable = button.Focusable
-            let originalKey = button.Key
-            let originalOnClick = button.OnClick
-            configure.Invoke(current, button)
-            if button.Accessibility?.Expanded != originalAccessibilityExpanded {
-                throw InvalidOperationException("DatePicker owns Accessibility.Expanded; configure DatePickerInput instead of changing it in ConfigureButton")
-            }
-            if button.Accessibility?.HasPopup != originalAccessibilityHasPopup {
-                throw InvalidOperationException("DatePicker owns Accessibility.HasPopup; configure DatePickerInput instead of changing it in ConfigureButton")
-            }
-            if (button.Accessibility?.Name ?? "") != originalAccessibilityName {
-                throw InvalidOperationException("DatePicker owns Accessibility.Name; set DatePickerInput.AccessibilityName instead of changing it in ConfigureButton")
-            }
-            if (button.Accessibility?.Role ?? AccessibilityRole(0)) != originalAccessibilityRole {
-                throw InvalidOperationException("DatePicker owns Accessibility.Role; configure DatePickerInput instead of changing it in ConfigureButton")
-            }
-            if button.Disabled != originalDisabled {
-                throw InvalidOperationException("DatePicker owns Disabled; set DatePickerInput.Disabled instead of changing it in ConfigureButton")
-            }
-            if button.Focusable != originalFocusable {
-                throw InvalidOperationException("DatePicker owns Focusable; configure DatePickerInput instead of changing it in ConfigureButton")
-            }
-            if button.Key != originalKey {
-                throw InvalidOperationException("DatePicker owns Key; configure DatePickerInput instead of changing it in ConfigureButton")
-            }
-            if button.OnClick != originalOnClick {
-                throw InvalidOperationException("DatePicker owns OnClick; configure DatePickerInput instead of changing it in ConfigureButton")
-            }
-        }
-        theme.ApplyInteraction(button, InteractionFamily.Button)
-        button.Key = "open"
-        button.Disabled = current.Disabled || current.ReadOnly
-        button.Focusable = !current.Disabled && !current.ReadOnly
-        button.OnClick = () -> SetOpen(!isOpen)
-        WidgetKeyBindings.BindActivation(button)
-        let buttonAccessibility = if let configured = button.Accessibility { Accessibility{...configured} } else { Accessibility{} }
-        buttonAccessibility.Role = AccessibilityRole.Button
-        buttonAccessibility.Name = current.AccessibilityName!!+ " calendar"
-        buttonAccessibility.HasPopup = true
-        buttonAccessibility.Expanded = isOpen
-        let buttonRelationships = if let configured = buttonAccessibility.Relationships { AccessibilityRelationships{...configured} } else { AccessibilityRelationships{} }
-        buttonRelationships.Controls = []ElementHandle{calendarHandle}
-        buttonAccessibility.Relationships = buttonRelationships
-        button.Accessibility = buttonAccessibility
-        let field = Container{
-            BasedOn: focused && !current.Disabled ? theme.FieldFocusStyle: nil,
+
+        let field = Row{
             Key: "field",
             Handle: fieldHandle,
-            Direction: theme.Direction,
-            FlexDirection: FlexDirection.Row,
-            AlignItems: AlignItems.Center,
-            BackgroundColor: theme.FieldColor,
-            BorderColor: invalid ? theme.DangerColor: theme.InputBorderColor,
-            BorderWidth: theme.BorderWidth,
-            BorderRadius: theme.ControlRadius!!,
+            DefaultStyle: tokens.FieldFrameDefault(focused, hasError, props.Disabled),
+            Height: tokens.ControlHeightFor(props.Density),
             entry,
-            button
         }
-        let root = Container{
-            Width: current.Width!!,
-            MinWidth: 0.0,
-            Gap: theme.ControlGap,
-            Overflow: Overflow.Visible,
-            LineHeight: theme.LineHeight,
-        }
-        root.Children.Clear()
-        root.Children.Add(field)
-        if invalid {
-            root.Children.Add(
-                Text{
-                    Key: "issue",
-                    Handle: issueHandle,
-                    Content: current.InvalidMessage ?? "Enter a valid date.",
-                    Color: theme.DangerColor,
-                    FontFamily: theme.FontFamily,
-                    FontSize: theme.CaptionFontSize,
-                    FontWeight: theme.CaptionFontWeight,
-                    Accessibility: Accessibility{
-                        Role: AccessibilityRole.Alert,
-                        Name: current.InvalidMessage ?? "Enter a valid date.",
-                        Live: AccessibilityLive.Polite
-                    }
+
+        if props.Clearable
+        && allowEmpty
+        && !props.Disabled
+        && !props.ReadOnly
+        && (props.Value != nil || draft.Length > 0) {
+            field.Add(
+                Button{
+                    Key: "clear",
+                    DefaultStyle: tokens.FieldInlineButtonDefault,
+                    Class: "ghost",
+                    BasedOn: tokens.FieldInlineButtonLayout,
+                    TabStop: false,
+                    Cursor: Cursor.Pointer,
+                    OnClick: () -> clearValue(),
+                    Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: "Clear"},
+                    ControlGlyphs.Icon(ControlGlyphs.Close, 14.0),
                 }
             )
         }
-        var calendar = CalendarInput{}
-        if let create = current.CreateCalendar {
-            calendar = create(current, calendar)
+
+        let triggerDisabled = props.Disabled || props.ReadOnly
+        field.Add(
+            Button{
+                Key: "open",
+                DefaultStyle: tokens.FieldInlineButtonDefault,
+                Class: "ghost",
+                BasedOn: tokens.FieldInlineButtonLayout,
+                Disabled: triggerDisabled,
+                Focusable: !triggerDisabled,
+                Cursor: triggerDisabled ? Cursor.Default : Cursor.Pointer,
+                OnClick: triggerDisabled ? Callback.Empty : Callback(() -> setOpen(!isOpen)),
+                Accessibility: Accessibility{
+                    Role: AccessibilityRole.Button,
+                    Name: "Open calendar",
+                    HasPopup: true,
+                    Expanded: isOpen,
+                    Relationships: AccessibilityRelationships{Controls: []ElementHandle{calendarHandle}},
+                },
+                ControlGlyphs.Icon(ControlGlyphs.Calendar, 16.0, triggerDisabled ? tokens.DisabledText : nil),
+            }
+        )
+
+        let calendar = Calendar{
+            Key: "calendar",
+            Handle: calendarHandle,
+            Value: props.Value,
+            OnChange: Callback[DateOnly]((date DateOnly) -> onCalendarSelected(date)),
+            Minimum: props.Minimum,
+            Maximum: props.Maximum,
+            IsDateDisabled: props.IsDateDisabled,
+            Today: props.Today,
+            Culture: resolvedCulture,
+            FirstDayOfWeek: props.FirstDayOfWeek,
+            Density: props.Density,
+            ReadOnly: props.ReadOnly,
+            Disabled: props.Disabled,
+            OnEscape: Callback(() -> escape()),
+            AccessibilityName: "${accessibilityName} calendar",
+            Style: props.CalendarStyle ?? Style{BorderWidth: 0.0},
+        }.Build()
+
+        let popupPanelStyle Style? = if let customPopup = props.PopupStyle {
+            customPopup
+        } else if fieldWidth > 0.0 {
+            Style{MinWidth: fieldWidth}
+        } else {
+            nil
         }
-        calendar = calendar with{
-            Value = current.Value,
-            OnChange = Selected,
-            Minimum = current.Minimum,
-            Maximum = current.Maximum,
-            IsDateDisabled = current.IsDateDisabled,
-            Disabled = current.Disabled,
-            Culture = current.Culture,
-            Today = current.Today,
-            FirstDayOfWeek = current.FirstDayOfWeek,
-            Handle = calendarHandle,
-            Width = Percent(100),
-            OnEscape = Escape,
-            AccessibilityName = current.AccessibilityName!!+ " calendar"
-        }
-        var popup = PopoverInput{
+
+        let popover = Popover{
+            Key: "popup",
             Open: isOpen,
             Anchor: fieldHandle,
-            Width: Math.Max(current.PopupWidth!!, fieldWidth),
-            Content: Cell.Mount[CalendarInput, Calendar]("calendar", calendar),
-            Padding: 0.0,
-            AccessibilityName: current.AccessibilityName!!+ " popup",
+            Placement: props.Placement ?? PortalPlacement.BottomStart,
             InitialFocus: calendarHandle,
-            OnDismiss: Dismiss,
-            ConfigurePanel: PopupPanel,
-            ZIndex: current.ZIndex,
+            OnDismiss: Callback[PopupDismissReason]((reason PopupDismissReason) -> onDismiss(reason)),
+            AccessibilityName: "${accessibilityName} calendar",
+            Style: popupPanelStyle,
+            Content: calendar,
+        }.Build()
+
+        if hasFormField {
+            return FormField{
+                Label: props.Label,
+                Description: props.Description,
+                Error: effectiveError,
+                Required: props.Required,
+                Invalid: hasError,
+                LabelFor: effectiveHandle,
+                Class: props.Class,
+                Style: props.Style,
+                Content: Column{Width: Length.Percent(100.0), MinWidth: 0.0, field, popover},
+            }.Build()
         }
-        if isOpen && overlay != nil {
-            popup.Viewport = overlayBox
+
+        let root = Column{
+            Width: Length.Percent(100.0),
+            MinWidth: 0.0,
+            Gap: tokens.Spacing * 1.5,
+            Class: props.Class,
+            BasedOn: props.Style,
+            field,
         }
-        root.Children.Add(Cell.Mount[PopoverInput, Popover]("popup", popup))
-        current.ConfigureRoot?.Invoke(current, root)
+        if let alertMessage = internalError {
+            root.Add(
+                Text{
+                    Key: "issue",
+                    Handle: issueHandle,
+                    Content: alertMessage,
+                    DefaultStyle: tokens.ErrorTextDefault,
+                    Accessibility: Accessibility{
+                        Role: AccessibilityRole.Alert,
+                        Name: alertMessage,
+                        Live: AccessibilityLive.Polite,
+                    },
+                }
+            )
+        }
+        root.Add(popover)
         return root
     }
 
-    private func Display(value DateOnly?) string {
-        if value == nil {
+    private func display(value DateOnly?) string {
+        guard let date = value else {
             return ""
         }
-        return if let format = current.Format {
-            format(value)
-        } else {
-            value.ToString("d", current.Culture!!)
+        if let formatter = Props.Format {
+            return formatter.Invoke(date)
         }
+        return date.ToString("d", resolvedCulture)
     }
 
-    private func Allowed(date DateOnly) bool -> (current.Minimum == nil || date >= current.Minimum!!)
-    && (current.Maximum == nil || date <= current.Maximum!!) && !(current.IsDateDisabled?.Invoke(date) ?? false)
+    private func isAllowed(date DateOnly) bool {
+        if let min = Props.Minimum {
+            if date < min {
+                return false
+            }
+        }
+        if let max = Props.Maximum {
+            if date > max {
+                return false
+            }
+        }
+        if let predicate = Props.IsDateDisabled {
+            if predicate.Invoke(date) {
+                return false
+            }
+        }
+        return true
+    }
 
-    private func Edited(value string) {
-        draft = value
+    private func onEdited(text string) {
+        draft = text ?? ""
         dirty = true
-        invalid = false
+        parseInvalid = false
         Rebuild()
     }
 
-    private func Submit() {
-        if current.Disabled || current.ReadOnly || !dirty {
+    private func onFocus() {
+        if focused {
+            SkipRebuild()
             return
         }
+        focused = true
+    }
+
+    private func onBlur() {
+        focused = false
+        if !(Props.Open ?? ownedOpen) {
+            submit()
+        } else {
+            Rebuild()
+        }
+    }
+
+    private func submit() {
+        if Props.Disabled || Props.ReadOnly || !dirty {
+            Rebuild()
+            return
+        }
+        let allowEmpty = Props.AllowEmpty ?? true
         var parsed DateOnly?
         if String.IsNullOrWhiteSpace(draft) {
-            if !current.AllowEmpty!! {
-                Reject()
+            if !allowEmpty {
+                reject()
                 return
             }
         } else {
-            if let parse = current.Parse {
-                parsed = parse(draft)
-            } else if DateOnly.TryParse(draft, current.Culture!!, DateTimeStyles.None, out var date) {
+            if let parser = Props.Parse {
+                parsed = parser.Invoke(draft)
+            } else if DateOnly.TryParse(draft, resolvedCulture, DateTimeStyles.None, out var date) {
                 parsed = date
             }
-            if parsed == nil || !Allowed(parsed) {
-                Reject()
+            if let validDate = parsed {
+                if !isAllowed(validDate) {
+                    reject()
+                    return
+                }
+            } else {
+                reject()
                 return
             }
         }
-        Apply(parsed)
+        applyValue(parsed)
     }
 
-    private func Reject() {
-        invalid = true
-        InvokeInputCallback(current.OnInvalid, draft)
+    private func reject() {
+        parseInvalid = true
+        Props.OnInvalid.Invoke(draft)
         Rebuild()
     }
 
-    private func Apply(value DateOnly?) {
-        draft = Display(value)
+    private func applyValue(next DateOnly?) {
+        draft = display(next)
         dirty = false
-        invalid = false
-        if value != current.Value {
-            InvokeInputCallback(current.OnChange, value)
+        parseInvalid = false
+        if next != Props.Value {
+            Props.OnChange.Invoke(next)
         }
         Rebuild()
     }
 
-    private func Selected(date DateOnly) {
-        if current.Disabled || current.ReadOnly || !Allowed(date) {
+    private func clearValue() {
+        if Props.Disabled || Props.ReadOnly || !(Props.AllowEmpty ?? true) {
             return
         }
-        Apply(date)
-        SetOpen(false)
+        applyValue(nil)
+        let focusTarget = Props.Handle ?? entryHandle
+        let _ = focusTarget.Focus()
     }
 
-    private func SetOpen(value bool) {
-        if current.Disabled || current.ReadOnly {
+    private func onCalendarSelected(date DateOnly) {
+        if Props.Disabled || Props.ReadOnly || !isAllowed(date) {
             return
         }
-        ownedOpen = value
-        InvokeInputCallback(current.OnOpenChange, value)
+        applyValue(date)
+        setOpen(false)
+    }
+
+    private func setOpen(next bool) {
+        if next && (Props.Disabled || Props.ReadOnly) {
+            return
+        }
+        if Props.Open == nil {
+            ownedOpen = next
+        }
+        Props.OnOpenChange.Invoke(next)
         Rebuild()
     }
 
-    private func Escape() {
-        draft = Display(current.Value)
+    private func escape() {
+        draft = display(Props.Value)
         dirty = false
-        invalid = false
-        SetOpen(false)
+        parseInvalid = false
+        setOpen(false)
     }
 
-    private func Dismiss(reason PopoverDismissReason) {
-        if reason == PopoverDismissReason.Escape {
-            Escape()
+    private func onDismiss(reason PopupDismissReason) {
+        if reason == PopupDismissReason.Escape {
+            escape()
         } else {
-            SetOpen(false)
+            setOpen(false)
         }
     }
 
-    private func InputKey(event KeyEvent) {
-        if current.Disabled || current.ReadOnly {
-            return
+    private func handleInputKey(e KeyEvent) bool {
+        if Props.Disabled || Props.ReadOnly {
+            return false
         }
-        if event.Key == Key.Escape {
-            event.PreventDefault()
-            event.StopPropagation()
-            if !event.Repeat {
-                Escape()
+        if e.Key == Key.Escape {
+            e.PreventDefault()
+            e.StopPropagation()
+            if !e.Repeat {
+                escape()
             }
-        } else if event.Key == Key.F4 || (event.Key == Key.Down && event.Modifiers.Alt) {
-            event.PreventDefault()
-            event.StopPropagation()
-            SetOpen(true)
+            return true
         }
+        if e.Key == Key.F4 || (e.Key == Key.Down && e.Modifiers.HasAlt) {
+            e.PreventDefault()
+            e.StopPropagation()
+            setOpen(true)
+            return true
+        }
+        return false
     }
 
-    private func PopupPanel(input PopoverInput, bounds ElementRect, content Blob, prepared Container) {
-        prepared.BasedOn = theme.OverlayStyle
-        prepared.BackgroundColor = theme.PanelColor
-        prepared.BorderColor = theme.InputBorderColor
-        prepared.BorderWidth = theme.BorderWidth
-        prepared.BorderRadius = theme.PanelRadius!!
-        prepared.ScrollbarY = nil
-        if let configure = current.ConfigurePopup {
-            let originalHandle = prepared.Handle
-            let originalKey = prepared.Key
-            configure.Invoke(current, prepared)
-            if prepared.Handle != originalHandle {
-                throw InvalidOperationException("DatePicker owns Handle; configure DatePickerInput instead of changing it in ConfigurePopup")
-            }
-            if prepared.Key != originalKey {
-                throw InvalidOperationException("DatePicker owns Key; configure DatePickerInput instead of changing it in ConfigurePopup")
-            }
-        }
-    }
-
-    private func FieldMetrics(metrics ElementMetrics) {
+    private func onFieldMetrics(metrics ElementMetrics) {
         if disposed || !metrics.IsMounted || fieldWidth == metrics.BorderBox.Width {
             return
         }
         fieldWidth = metrics.BorderBox.Width
-        if current.Open ?? ownedOpen {
-            Rebuild()
-        }
-    }
-
-    private func BindOverlay(next ElementHandle?) {
-        if overlay == next {
-            return
-        }
-        if let previous = overlay {
-            previous.MetricsChanged -= OverlayMetrics
-        }
-        overlay = next
-        if let handle = overlay {
-            overlayBox = handle.BorderBox
-            handle.MetricsChanged += OverlayMetrics
-        }
-    }
-
-    private func OverlayMetrics(metrics ElementMetrics) {
-        if disposed {
-            return
-        }
-        if !metrics.IsMounted {
-            if current.Open ?? ownedOpen {
-                SetOpen(false)
-            }
-            return
-        }
-        if overlayBox != metrics.BorderBox {
-            overlayBox = metrics.BorderBox
+        if Props.Open ?? ownedOpen {
             Rebuild()
         }
     }
