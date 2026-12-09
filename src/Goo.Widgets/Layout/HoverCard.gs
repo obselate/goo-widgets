@@ -1,147 +1,249 @@
-package Goo.Widgets.Layout
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
 import System
 
-/// Interactive card shown for a target.
-public data struct HoverCardInput {
-    /// Control that opens and anchors the card. It keeps its own input handlers and Handle.
-    var Target Blob?
-    /// Card content. It can hold buttons and links.
-    var Content Blob?
-    /// Hover delay before opening. Nil uses 500. Zero opens at once.
-    var OpenDelayMs float64?
-    /// Delay after the pointer and focus leave the target and card. Nil uses 300.
-    var CloseDelayMs float64?
-    /// Preferred anchor-relative placement. Collision handling can move the popup into view.
-    var Placement PopoverPlacement
-    /// Nil fits the content, up to the Popover readable width.
-    var Width Length?
-    /// Accessible name override. Nil uses the widget label or localized default.
-    var AccessibilityName string?
+/// Displays a rich interactive card anchored to a target element on hover, focus, or touch press.
+public data struct HoverCard {
+    private var key string?
+    private var target Blob?
+    private var content Blob?
+    private var placement PortalPlacement?
+    private var openDelayMs float64?
+    private var closeDelayMs float64?
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
+
+    /// Creates an empty hover card.
+    public init() { }
+
+    /// Creates a hover card with a target element and card content.
+    public init(target Blob, content Blob) {
+        this.target = target
+        this.content = content
+    }
+
+    /// Gets the reconciliation key for the mounted hover card cell.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets the target element that triggers and anchors the hover card.
+    public prop Target Blob? {
+        get -> target;
+        init -> target = value
+    }
+    /// Gets the rich content rendered inside the hover card popup.
+    public prop Content Blob? {
+        get -> content;
+        init -> content = value
+    }
+    /// Gets the preferred anchor-relative placement. Nil defaults to BottomStart.
+    public prop Placement PortalPlacement? {
+        get -> placement;
+        init -> placement = value
+    }
+    /// Gets the hover delay in milliseconds before opening. Nil defaults to 500. Zero opens immediately.
+    public prop OpenDelayMs float64? {
+        get -> openDelayMs;
+        init -> openDelayMs = value
+    }
+    /// Gets the delay in milliseconds after leaving both target and card before closing. Nil defaults to 300.
+    public prop CloseDelayMs float64? {
+        get -> closeDelayMs;
+        init -> closeDelayMs = value
+    }
+    /// Gets the accessible name for the card panel.
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets additional theme class names merged onto the card panel.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets an optional style override applied through BasedOn on the card panel.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+
+    /// Mounts a stateful hover card cell for these props.
+    public func Build() Blob -> Cell.Mount[HoverCard, HoverCardCell](this, Key)
+
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget HoverCard) Blob -> widget.Build()
 }
 
-/// Opens a Group card on hover, focus or press without moving focus. Tab reaches the card content.
-/// It stays open while the pointer or focus is on the target or the card. Escape closes it.
-/// A touch press keeps it open until an outside press.
-public open class HoverCard : Cell[HoverCardInput], IDisposable {
-    private let anchor ElementHandle = ElementHandle()
-    private let pointerEnter Action[PointerEvent]
-    private let pointerLeave Action[PointerEvent]
-    private let pointerUp Action[PointerEvent]
-    private let focus Action[FocusEvent]
-    private let blur Action[FocusEvent]
-    private let dismiss Action[PopoverDismissReason]
-    private let show Action
-    private let hide Action
-    private var current HoverCardInput
-    private var window Window?
-    private var pending WindowTimer?
-    private var hovered bool
-    private var focused bool
-    private var shown bool
+internal class HoverCardCell : Cell[HoverCard], IDisposable {
+    private let anchorHandle ElementHandle = ElementHandle()
+    private var timer WindowTimer?
+    private var isOpen bool
     private var pinned bool
+    private var targetHover bool
+    private var cardHover bool
+    private var targetFocus bool
+    private var cardFocus bool
+    private var disposed bool
 
-    /// Creates a retained hover card with stable input callbacks.
-    public init() {
-        pointerEnter = (event PointerEvent) -> {
-            hovered = true
-            Update()
-        }
-        pointerLeave = (event PointerEvent) -> {
-            hovered = false
-            Update()
-        }
-        pointerUp = (event PointerEvent) -> {
-            Cancel()
-            pinned = event.Device == PointerDevice.Touch
-            shown = true
-            Rebuild()
-        }
-        focus = (event FocusEvent) -> {
-            focused = true
-            Update()
-        }
-        blur = (event FocusEvent) -> {
-            focused = false
-            Update()
-        }
-        dismiss = (reason PopoverDismissReason) -> {
-            pinned = false
-            Show(false)
-        }
-        show = () -> Show(true)
-        hide = () -> Show(false)
-    }
+    public init() { }
 
-    /// Cancels a pending open or close when this Cell unmounts.
     public func Dispose() {
-        Cancel()
+        disposed = true
+        cancelTimer()
     }
 
-    protected override func Build(input HoverCardInput) Blob {
-        if input.Target == nil || input.Content == nil {
-            throw ArgumentException("HoverCard requires Target and Content")
+    protected override func Build() Blob {
+        guard let target = Props.Target, let content = Props.Content else {
+            throw ArgumentException("HoverCard requires Target and Content.")
         }
-        let openDelay = input.OpenDelayMs ?? 500.0
-        let closeDelay = input.CloseDelayMs ?? 300.0
-        if !Double.IsFinite(openDelay) || openDelay < 0.0 || !Double.IsFinite(closeDelay) || closeDelay < 0.0 {
-            throw ArgumentOutOfRangeException("input", "HoverCard delays must be finite and nonnegative")
+        let openDelay = Props.OpenDelayMs ?? 500.0
+        let closeDelay = Props.CloseDelayMs ?? 300.0
+        if !Double.IsFinite(openDelay) || openDelay < 0.0 {
+            throw ArgumentOutOfRangeException("OpenDelayMs", "HoverCard OpenDelayMs must be finite and nonnegative.")
         }
-        current = input with{OpenDelayMs = openDelay, CloseDelayMs = closeDelay}
-        window = Theme.Key.Window
-        let target = input.Target!!
+        if !Double.IsFinite(closeDelay) || closeDelay < 0.0 {
+            throw ArgumentOutOfRangeException("CloseDelayMs", "HoverCard CloseDelayMs must be finite and nonnegative.")
+        }
+        if let placement = Props.Placement && !Enum.IsDefined(placement) {
+            throw ArgumentOutOfRangeException("Placement")
+        }
+
         return Container{
-            Handle: anchor,
+            Handle: anchorHandle,
             HitTestSelf: false,
-            OnPointerEnter: pointerEnter,
-            OnPointerLeave: pointerLeave,
-            OnPointerUp: pointerUp,
-            OnFocus: focus,
-            OnBlur: blur,
+            OnPointerEnter: (_ PointerEvent) -> targetEnter(),
+            OnPointerLeave: (_ PointerEvent) -> targetLeave(),
+            OnPointerUp: (e PointerEvent) -> targetPointerUp(e),
+            OnFocus: (_ FocusEvent) -> targetFocusIn(),
+            OnBlur: (_ FocusEvent) -> targetFocusOut(),
             target,
-            Cell.Mount[PopoverInput, Popover](
-                "card",
-                PopoverInput{
-                    Open: shown,
-                    Anchor: target.Handle ?? anchor,
-                    Placement: input.Placement,
-                    Width: input.Width,
-                    TakeFocus: false,
-                    DismissOnOutsideClick: pinned,
-                    AccessibilityName: input.AccessibilityName,
-                    OnDismiss: dismiss,
-                    Content: input.Content,
-                }
-            ),
+            Popover{
+                Key: "card",
+                Open: isOpen,
+                Anchor: anchorHandle,
+                Placement: Props.Placement ?? PortalPlacement.BottomStart,
+                DismissOnOutsideClick: pinned,
+                TakeFocus: false,
+                AccessibilityName: Props.AccessibilityName,
+                Class: Props.Class,
+                Style: Props.Style,
+                OnOpenChange: Callback[bool]((next bool) -> onPopoverOpenChange(next)),
+                Content: Container{
+                    OnPointerEnter: (_ PointerEvent) -> cardEnter(),
+                    OnPointerLeave: (_ PointerEvent) -> cardLeave(),
+                    OnFocus: (_ FocusEvent) -> cardFocusIn(),
+                    OnBlur: (_ FocusEvent) -> cardFocusOut(),
+                    content,
+                },
+            }.Build(),
         }
     }
 
-    private func Update() {
-        Cancel()
-        if pinned || (hovered || focused) == shown {
+    private func targetEnter() {
+        targetHover = true
+        updateState()
+    }
+
+    private func targetLeave() {
+        targetHover = false
+        updateState()
+    }
+
+    private func cardEnter() {
+        cardHover = true
+        updateState()
+    }
+
+    private func cardLeave() {
+        cardHover = false
+        updateState()
+    }
+
+    private func targetFocusIn() {
+        targetFocus = true
+        updateState()
+    }
+
+    private func targetFocusOut() {
+        targetFocus = false
+        updateState()
+    }
+
+    private func cardFocusIn() {
+        cardFocus = true
+        updateState()
+    }
+
+    private func cardFocusOut() {
+        cardFocus = false
+        updateState()
+    }
+
+    private func targetPointerUp(e PointerEvent) {
+        if e.Device != PointerDevice.Touch {
             return
         }
-        if shown {
-            pending = window!!.After(current.CloseDelayMs!!, hide)
-        } else if focused || current.OpenDelayMs!!== 0.0 {
-            Show(true)
-        } else {
-            pending = window!!.After(current.OpenDelayMs!!, show)
-        }
+        cancelTimer()
+        pinned = true
+        isOpen = true
+        Rebuild()
     }
 
-    private func Show(value bool) {
-        Cancel()
-        if shown != value {
-            shown = value
+    private func onPopoverOpenChange(next bool) {
+        if !next {
+            cancelTimer()
+            isOpen = false
+            pinned = false
+            cardHover = false
+            cardFocus = false
             Rebuild()
         }
     }
 
-    private func Cancel() {
-        pending?.Dispose()
-        pending = nil
+    private func updateState() {
+        cancelTimer()
+        if disposed || pinned {
+            return
+        }
+        let active = targetHover || cardHover || targetFocus || cardFocus
+        if active == isOpen {
+            return
+        }
+        if active {
+            let openDelay = Props.OpenDelayMs ?? 500.0
+            if targetFocus || cardFocus || openDelay == 0.0 {
+                setOpen(true)
+            } else {
+                timer = After(openDelay, () -> setOpen(true))
+            }
+        } else {
+            let closeDelay = Props.CloseDelayMs ?? 300.0
+            if closeDelay == 0.0 {
+                setOpen(false)
+            } else {
+                timer = After(closeDelay, () -> setOpen(false))
+            }
+        }
+    }
+
+    private func setOpen(next bool) {
+        timer = nil
+        if disposed || isOpen == next {
+            return
+        }
+        isOpen = next
+        if !next {
+            cardHover = false
+            cardFocus = false
+        }
+        Rebuild()
+    }
+
+    private func cancelTimer() {
+        timer?.Dispose()
+        timer = nil
     }
 }

@@ -1,127 +1,138 @@
-package Goo.Widgets.Layout
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
 import System
 
-/// Passive hover and keyboard-focus label shown in the Window overlay.
-/// Configure callbacks edit only the supplied fresh element. Create callbacks return a fresh element or the supplied default.
-/// Changing a widget-owned scalar throws. Set its input value instead.
-public data struct TooltipInput {
-    /// Open window that schedules the hover delay.
-    var Window Window?
-    /// Existing control to label without changing its input handlers.
-    var Target Blob?
-    /// Custom label content. It and its descendants must be passive so the overlay passes pointer input through.
-    var Content Blob?
-    /// Simple label used when Content is absent.
-    var Text string?
-    /// Hover delay in milliseconds; nil uses 500 and zero shows immediately.
-    var DelayMs float64?
-    /// Preferred anchored position. Nil uses Top. Goo flips it at the viewport edge.
-    var Placement PortalPlacement?
-    /// Space around the label; nil uses the theme's gap.
-    var Gap float64?
-    /// Overlay order; zero uses 30.
-    var ZIndex int32
-    /// Optional layout style for the target wrapper.
-    var RootStyle Style?
-    /// Optional replacement style for the default label panel.
-    var BubbleStyle Style?
-    /// Configures the fresh bubble before required behavior is applied.
-    /// Replace its children for custom content. Edit only the supplied element.
-    /// Widget-owned fields: Accessibility.Hidden, Accessibility.Role, Focusable, HitTestSelf, TabStop.
-    var ConfigureBubble Action[TooltipInput, Blob, Container]?
+/// Wraps a target element with a passive hover and keyboard-focus tooltip bubble.
+public data struct Tooltip {
+    private var key string?
+    private var text string?
+    private var content Blob?
+    private var target Blob?
+    private var placement PortalPlacement?
+    private var delayMs float64?
+    private var className string?
+    private var style Style?
+    private var bubbleStyle Style?
+
+    /// Creates an empty tooltip.
+    public init() { }
+
+    /// Creates a tooltip with plain label text and a target element.
+    public init(text string, target Blob) {
+        this.text = text
+        this.target = target
+    }
+
+    /// Gets the reconciliation key for the mounted tooltip cell.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets the plain tooltip text used when Content is nil.
+    public prop Text string? {
+        get -> text;
+        init -> text = value
+    }
+    /// Gets custom passive content rendered inside the tooltip bubble.
+    public prop Content Blob? {
+        get -> content;
+        init -> content = value
+    }
+    /// Gets the target element that triggers the tooltip on hover or keyboard focus.
+    public prop Target Blob? {
+        get -> target;
+        init -> target = value
+    }
+    /// Gets the preferred anchor placement for the bubble. Nil defaults to Top.
+    public prop Placement PortalPlacement? {
+        get -> placement;
+        init -> placement = value
+    }
+    /// Gets the hover delay in milliseconds before showing. Nil defaults to 500. Zero shows immediately.
+    public prop DelayMs float64? {
+        get -> delayMs;
+        init -> delayMs = value
+    }
+    /// Gets additional theme class names applied to the target wrapper container.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets an optional style override applied through BasedOn on the target wrapper container.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+    /// Gets an optional style override applied through BasedOn on the tooltip bubble container.
+    public prop BubbleStyle Style? {
+        get -> bubbleStyle;
+        init -> bubbleStyle = value
+    }
+
+    /// Mounts a stateful tooltip cell for these props.
+    public func Build() Blob -> Cell.Mount[Tooltip, TooltipCell](this, Key)
+
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget Tooltip) Blob -> widget.Build()
 }
 
-/// Wraps a control with a delayed, anchored label that never takes focus.
-public open class Tooltip : Cell[TooltipInput], IDisposable {
-    private let anchor ElementHandle = ElementHandle()
-    private let pointerEnter Action[PointerEvent]
-    private let pointerLeave Action[PointerEvent]
-    private let pointerDown Action[PointerEvent]
-    private let focus Action[FocusEvent]
-    private let blur Action[FocusEvent]
-    private let previewKeyPressed Func[Key, KeyModifiers, bool]
-    private var current TooltipInput
-    private var pending WindowTimer?
+internal class TooltipCell : Cell[Tooltip], IDisposable {
+    private let anchorHandle ElementHandle = ElementHandle()
+    private let previewKey Func[Key, KeyModifiers, bool]
+    private var previewWindow Window?
+    private var timer WindowTimer?
     private var hovered bool
     private var focused bool
     private var visible bool
     private var suppressed bool
     private var disposed bool
 
-    /// Creates a retained tooltip with stable input callbacks.
     public init() {
-        pointerEnter = (event PointerEvent) -> PointerEntered()
-        pointerLeave = (event PointerEvent) -> PointerLeft()
-        pointerDown = (event PointerEvent) -> Dismiss()
-        focus = (event FocusEvent) -> FocusEntered()
-        blur = (event FocusEvent) -> FocusLeft()
-        previewKeyPressed = (key Key, modifiers KeyModifiers) -> {
-            if key != Key.Escape || !visible {
-                return false
-            }
-            Dismiss()
-            return true
-        }
+        previewKey = (key Key, _ KeyModifiers) -> handlePreviewKey(key)
     }
 
-    /// Cancels a pending label when this Cell unmounts.
     public func Dispose() {
         if disposed {
             return
         }
         disposed = true
-        CancelPending()
-        if let window = current.Window {
-            window.PreviewKeyPressed -= previewKeyPressed
-        }
+        cancelTimer()
+        bindPreview(nil)
     }
 
-    protected override func Build(input TooltipInput) Blob {
-        let theme = Theme.Read()
-        if input.Window == nil || input.Target == nil {
-            throw ArgumentException("Tooltip requires Window and Target")
+    protected override func Build() Blob {
+        guard let target = Props.Target else {
+            throw ArgumentException("Tooltip requires Target.")
         }
-        if input.Content == nil && String.IsNullOrWhiteSpace(input.Text) {
-            throw ArgumentException("Tooltip requires Content or Text")
+        if Props.Content == nil && String.IsNullOrWhiteSpace(Props.Text) {
+            throw ArgumentException("Tooltip requires Content or Text.")
         }
-        let delay = input.DelayMs ?? 500.0
-        let gap = input.Gap ?? theme.ControlGap
-        if !Double.IsFinite(delay) || delay < 0.0 || !Double.IsFinite(gap) || gap < 0.0 {
-            throw ArgumentOutOfRangeException("input", "Tooltip delay and gap must be finite and nonnegative")
+        let delay = Props.DelayMs ?? 500.0
+        if !Double.IsFinite(delay) || delay < 0.0 {
+            throw ArgumentOutOfRangeException("DelayMs", "Tooltip DelayMs must be finite and nonnegative.")
         }
-        if input.Placement != nil && !Enum.IsDefined(input.Placement!!) {
+        if let placement = Props.Placement && !Enum.IsDefined(placement) {
             throw ArgumentOutOfRangeException("Placement")
         }
-        if current.Window != input.Window {
-            CancelPending()
-            if let window = current.Window {
-                window.PreviewKeyPressed -= previewKeyPressed
-            }
-            input.Window!!.PreviewKeyPressed += previewKeyPressed
-            hovered = false
-            focused = false
-            visible = false
-            suppressed = false
-        }
-        current = input with{DelayMs = delay, Gap = gap, ZIndex = input.ZIndex == 0 ? 30: input.ZIndex, Placement = input.Placement ?? PortalPlacement.Top}
+
+        bindPreview(visible ? Host : nil)
+        let tokens = WidgetStyles.Read()
+
         let root = Container{
-            LineHeight: theme.LineHeight,
-            BasedOn: current.RootStyle,
-            Handle: anchor,
+            Handle: anchorHandle,
             Position: PositionType.Relative,
-            HitTestSelf: false,
-            OnPointerEnter: pointerEnter,
-            OnPointerLeave: pointerLeave,
-            OnPointerDown: pointerDown,
-            OnFocus: focus,
-            OnBlur: blur,
-            input.Target!!,
+            Class: Props.Class,
+            BasedOn: Props.Style,
+            OnPointerEnter: (_ PointerEvent) -> onPointerEnter(),
+            OnPointerLeave: (_ PointerEvent) -> onPointerLeave(),
+            OnPointerDown: (_ PointerEvent) -> onPointerDown(),
+            OnFocus: (_ FocusEvent) -> onFocus(),
+            OnBlur: (_ FocusEvent) -> onBlur(),
+            target,
         }
-        if input.Target!!.Disabled {
-            root.Children.Add(
+        if let element = target as Element? && element.Disabled {
+            root.Add(
                 Container{
                     Position: PositionType.Absolute,
                     Left: 0.0,
@@ -136,119 +147,114 @@ public open class Tooltip : Cell[TooltipInput], IDisposable {
             )
         }
         if visible {
-            let content = current.Content ??
-            Text{
-                Content: current.Text!!,
-                FontFamily: theme.FontFamily,
-                FontSize: theme.CaptionFontSize,
-                FontWeight: theme.CaptionFontWeight,
-                Color: theme.TextColor,
-            }
-            let bubble = Container{
-                    Padding: Edges(theme.Spacing * 1.5, theme.ControlPadding),
-                    MaxWidth: 32.5 * theme.CaptionFontSize * theme.PlatformTextScaleFactor,
-                    BackgroundColor: theme.OverlayColor,
-                    BorderColor: theme.BorderColor,
-                    BorderWidth: theme.BorderWidth,
-                    BorderRadius: theme.PanelRadius!!,
-                    BasedOn: current.BubbleStyle ?? theme.OverlayStyle,
-                    content,
-                }
-            if let configure = current.ConfigureBubble {
-                let originalAccessibilityHidden = (bubble.Accessibility?.Hidden ?? false)
-                let originalAccessibilityRole = (bubble.Accessibility?.Role ?? AccessibilityRole(0))
-                let originalFocusable = bubble.Focusable
-                let originalHitTestSelf = bubble.HitTestSelf
-                let originalTabStop = bubble.TabStop
-                configure.Invoke(current, content, bubble)
-                if (bubble.Accessibility?.Hidden ?? false) != originalAccessibilityHidden {
-                    throw InvalidOperationException("Tooltip owns Accessibility.Hidden; configure TooltipInput instead of changing it in ConfigureBubble")
-                }
-                if (bubble.Accessibility?.Role ?? AccessibilityRole(0)) != originalAccessibilityRole {
-                    throw InvalidOperationException("Tooltip owns Accessibility.Role; configure TooltipInput instead of changing it in ConfigureBubble")
-                }
-                if bubble.Focusable != originalFocusable {
-                    throw InvalidOperationException("Tooltip owns Focusable; configure TooltipInput instead of changing it in ConfigureBubble")
-                }
-                if bubble.HitTestSelf != originalHitTestSelf {
-                    throw InvalidOperationException("Tooltip owns HitTestSelf; configure TooltipInput instead of changing it in ConfigureBubble")
-                }
-                if bubble.TabStop != originalTabStop {
-                    throw InvalidOperationException("Tooltip owns TabStop; configure TooltipInput instead of changing it in ConfigureBubble")
-                }
-            }
-            bubble.HitTestSelf = false
-            bubble.Focusable = false
-            bubble.TabStop = false
-            let bubbleAccessibility = if let configured = bubble.Accessibility { Accessibility{...configured} } else { Accessibility{} }
-            bubbleAccessibility.Role = AccessibilityRole.None
-            bubbleAccessibility.Hidden = true
-            bubble.Accessibility = bubbleAccessibility
-            root.Children.Add(
-                Portal{Anchor: anchor, Placement: current.Placement!!, ZIndex: current.ZIndex, Padding: gap, bubble,}
+            let placement = Props.Placement ?? PortalPlacement.Top
+            let bubbleStyle = Props.BubbleStyle
+            let bubbleContent = Props.Content ?? Text{Content: Props.Text ?? ""}
+            root.Add(
+                tokens.PassThroughPortal(
+                    () -> Portal{
+                        Anchor: anchorHandle,
+                        Placement: placement,
+                        ZIndex: 30,
+                        HitTestSelf: false,
+                        Container{
+                            DefaultStyle: tokens.TooltipBubbleDefault,
+                            Class: "overlay",
+                            BasedOn: bubbleStyle,
+                            HitTestSelf: false,
+                            Focusable: false,
+                            TabStop: false,
+                            Accessibility: Accessibility{Role: AccessibilityRole.Tooltip, Name: Props.Text ?? ""},
+                            bubbleContent,
+                        },
+                    }
+                )
             )
         }
         return root
     }
 
-    private func PointerEntered() {
+    private func bindPreview(next Window?) {
+        if previewWindow == next {
+            return
+        }
+        if let previous = previewWindow {
+            previous.PreviewKeyPressed -= previewKey
+        }
+        previewWindow = next
+        if let window = next {
+            window.PreviewKeyPressed += previewKey
+        }
+    }
+
+    private func onPointerEnter() {
         hovered = true
         if suppressed {
             return
         }
         if focused || visible {
-            Show()
+            show()
             return
         }
-        CancelPending()
-        if current.DelayMs!!== 0.0 {
-            Show()
+        cancelTimer()
+        let delay = Props.DelayMs ?? 500.0
+        if delay == 0.0 {
+            show()
         } else {
-            pending = current.Window!!.After(current.DelayMs!!, () -> Show())
+            timer = After(delay, () -> show())
         }
     }
 
-    private func PointerLeft() {
+    private func onPointerLeave() {
         hovered = false
         suppressed = false
-        CancelPending()
+        cancelTimer()
         if !focused {
-            Hide()
+            hide()
         }
     }
 
-    private func FocusEntered() {
+    private func onPointerDown() {
+        suppressed = true
+        hide()
+    }
+
+    private func onFocus() {
         focused = true
-        CancelPending()
+        cancelTimer()
         if !suppressed {
-            Show()
+            show()
         }
     }
 
-    private func FocusLeft() {
+    private func onBlur() {
         focused = false
         suppressed = false
         if !hovered {
-            Hide()
+            hide()
         }
     }
 
-    private func Dismiss() {
+    private func handlePreviewKey(key Key) bool {
+        if disposed || !visible || key != Key.Escape {
+            return false
+        }
         suppressed = true
-        Hide()
+        hide()
+        return true
     }
 
-    private func Show() {
-        pending = nil
-        if disposed || visible || suppressed || !anchor.IsMounted || (!hovered && !focused) {
+    private func show() {
+        timer = nil
+        if disposed || visible || suppressed || !anchorHandle.IsMounted || (!hovered && !focused) {
             return
         }
         visible = true
         Rebuild()
     }
 
-    private func Hide() {
-        CancelPending()
+    private func hide() {
+        cancelTimer()
         if !visible {
             return
         }
@@ -256,8 +262,8 @@ public open class Tooltip : Cell[TooltipInput], IDisposable {
         Rebuild()
     }
 
-    private func CancelPending() {
-        pending?.Dispose()
-        pending = nil
+    private func cancelTimer() {
+        timer?.Dispose()
+        timer = nil
     }
 }

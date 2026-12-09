@@ -1,179 +1,153 @@
-package Goo.Widgets.Layout
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
 
-/// An animated slide-over container panel docked to the start or end edge of its viewport.
-/// Supports caller-owned content, custom container factories, and direction-aware transitions.
+/// Presents a slide-over side panel docked to the start or end edge, inline or as a modal overlay.
 public data struct Drawer {
-    /// Hosted child element placed directly in the drawer container when non-nil.
-    var Content Blob?
-    /// Whether the drawer is visible and expanded. Build does not invert or mutate this state.
-    var Open bool
-    /// Whether the open drawer isolates input and contains focus in the window overlay.
-    var Modal bool
-    /// Requests Open = false when Escape or the modal scrim dismisses the drawer.
-    var OnOpenChange Action[bool]?
-    /// Whether the drawer docks to and slides from the end edge instead of the start edge.
-    var FromEnd bool
-    /// Accessible name for the group container. Nil resolves to "Drawer".
-    var AccessibilityName string?
-    /// Drawer width. Nil resolves to 320.0.
-    var Width Length?
-    /// Drawer height. Nil resolves to Percent(100.0).
-    var Height Length?
-    /// Background color of the drawer panel. Nil uses the nearest theme.
-    var BackgroundColor Color?
-    /// Border color of the drawer panel. Nil uses the nearest theme.
-    var BorderColor Color?
-    /// Horizontal padding. Explicit zero is preserved.
-    var PaddingHorizontal float64?
-    /// Vertical padding. Explicit zero is preserved.
-    var PaddingVertical float64?
-    /// Border stroke width. Nil resolves to 1.0; explicit zero is preserved.
-    var BorderWidth float64?
-    /// Corner radius of the drawer panel. Nil resolves to 12.0; explicit zero is preserved.
-    var BorderRadius float64?
-    /// Panel opacity when Open is true. Nil resolves to 1.0; explicit zero is preserved.
-    var OpenOpacity float64?
-    /// Panel opacity when Open is false. Nil resolves to 0.0; explicit zero is preserved.
-    var ClosedOpacity float64?
-    /// Transition duration in milliseconds. Nil uses theme motion. Explicit zero is preserved.
-    var TransitionMs float64?
-    /// Transition easing curve. Nil resolves to Easing.EaseOut.
-    var TransitionEasing Easing?
-    /// Optional authored shadow. Nil leaves the panel unshadowed.
-    var BoxShadow BoxShadow?
-    /// Transform applied when Open is true. Nil resolves to the identity transform.
-    var OpenTransform PanelTransform?
-    /// Closed transform. Nil slides out without scaling.
-    var ClosedTransform PanelTransform?
-    /// Custom factory for the root Container. Receives resolved props and caller Content.
-    /// Return a fresh element or the supplied default.
-    var CreateRoot Func[Drawer, Blob?, Container]?
+    private var key string?
+    private var handle ElementHandle?
+    private var isOpen bool
+    private var fromEnd bool
+    private var modal bool
+    private var content Blob?
+    private var onOpenChange Callback[bool]
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
 
-    /// Builds a fresh Goo element tree after resolving props and factories.
-    public func Build() Blob {
-        let theme = Theme.Read()
-        let createRoot = CreateRoot
-        let defaultClosedTransform = if FromEnd != theme.RightToLeft {
-            PanelTransform{TranslateX: Percent(100.0)}
-        } else {
-            PanelTransform{TranslateX: Percent(-100.0)}
-        }
+    /// Creates an empty drawer.
+    public init() { }
 
-        let defaultWidth Length = 320.0
-        let resolved = this with{
-            AccessibilityName = AccessibilityName ?? theme.Text("Drawer"),
-            Width = Width ?? defaultWidth,
-            Height = Height ?? Percent(100.0),
-            BackgroundColor = BackgroundColor ?? theme.PanelColor,
-            BorderColor = BorderColor ?? theme.BorderColor,
-            PaddingHorizontal = PaddingHorizontal ?? theme.PanelPadding,
-            PaddingVertical = PaddingVertical ?? theme.PanelPadding,
-            BorderWidth = BorderWidth ?? theme.BorderWidth,
-            BorderRadius = BorderRadius ?? theme.PanelRadius!!,
-            OpenOpacity = OpenOpacity ?? 1.0,
-            ClosedOpacity = ClosedOpacity ?? 0.0,
-            TransitionMs = TransitionMs ?? theme.TransitionMs,
-            TransitionEasing = TransitionEasing ?? Easing.EaseOut,
-            BoxShadow = BoxShadow ?? Goo.BoxShadow{},
-            OpenTransform = OpenTransform ?? PanelTransform{},
-            ClosedTransform = ClosedTransform ?? defaultClosedTransform,
-            CreateRoot = nil,
-        }
-
-        let opacity = if resolved.Open {
-            resolved.OpenOpacity!!
-        } else {
-            resolved.ClosedOpacity!!
-        }
-        let transform = if resolved.Open {
-            resolved.OpenTransform!!
-        } else {
-            resolved.ClosedTransform!!
-        }
-
-        let root = if let createRoot = createRoot {
-            createRoot(resolved, Content)
-        } else {
-            let panel = Container{
-                Position: PositionType.Absolute,
-                Top: 0.0,
-                Direction: theme.Direction,
-                Width: resolved.Width!!,
-                Height: resolved.Height!!,
-                Padding: Edges(resolved.PaddingVertical!!, resolved.PaddingHorizontal!!),
-                BackgroundColor: resolved.BackgroundColor!!,
-                BorderColor: resolved.BorderColor!!,
-                BorderWidth: resolved.BorderWidth!!,
-                BorderRadius: resolved.BorderRadius!!,
-                BoxShadow: resolved.BoxShadow!!,
-                Opacity: opacity,
-                Transform: transform,
-                TransitionMs: resolved.TransitionMs!!,
-                TransitionEasing: resolved.TransitionEasing!!,
-                Overflow: Overflow.Hidden,
-                Disabled: !resolved.Open,
-                Accessibility: Accessibility{
-                    Role: AccessibilityRole.Group,
-                    Name: resolved.AccessibilityName!!,
-                    Hidden: !resolved.Open,
-                },
-            }
-            if resolved.FromEnd {
-                panel.End = 0.0
-            } else {
-                panel.Start = 0.0
-            }
-            if let content = Content {
-                panel.Children.Add(content)
-            }
-            panel
-        }
-        if Modal {
-            return Cell.Mount[ModalDialog, ModalDialogHost](
-                nil,
-                ModalDialog{
-                    Open: Open,
-                    AccessibilityName: resolved.AccessibilityName,
-                    OnOpenChange: OnOpenChange,
-                    Fullscreen: true,
-                    Padding: 0.0,
-                    Gap: 0.0,
-                    BackgroundColor: Color.Transparent,
-                    BorderWidth: 0.0,
-                    BorderRadius: 0.0,
-                    Content: root,
-                    Footer: Container{},
-                    ConfigureRoot: (dialog, backdrop, panel, prepared Container) -> {
-                        panel.Position = PositionType.Absolute
-                        panel.Top = 0.0
-                        panel.Width = resolved.Width!!
-                        panel.Height = resolved.Height!!
-                        if resolved.FromEnd {
-                            panel.End = 0.0
-                        } else {
-                            panel.Start = 0.0
-                        }
-                                            prepared.Position = PositionType.Absolute
-                    prepared.Left = 0.0
-                    prepared.Right = 0.0
-                    prepared.Top = 0.0
-                    prepared.Bottom = 0.0
-                    prepared.Direction = theme.Direction
-                    prepared.ZIndex = dialog.ZIndex
-                    prepared.Children.Clear()
-                    prepared.Children.Add(backdrop)
-                    prepared.Children.Add(panel)
-},
-                }
-            )
-        }
-
-        return root
+    /// Creates a drawer with open state, content, optional open-change callback, and edge side.
+    public init(
+        isOpen bool,
+        content Blob,
+        onOpenChange Callback[bool] = default(Callback[bool]),
+        fromEnd bool = false
+    ) {
+        this.isOpen = isOpen
+        this.content = content
+        this.onOpenChange = onOpenChange
+        this.fromEnd = fromEnd
     }
-}
 
-/// Builds a fresh Goo tree for a Blob slot.
-public func operator implicit (w Drawer) Blob -> w.Build()
+    /// Gets the reconciliation key for the root drawer element.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets the element handle bound to the drawer surface column.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets whether the drawer is open and visible.
+    public prop Open bool {
+        get -> isOpen;
+        init -> isOpen = value
+    }
+    /// Gets whether the drawer docks to the end edge instead of the start edge.
+    public prop FromEnd bool {
+        get -> fromEnd;
+        init -> fromEnd = value
+    }
+    /// Gets whether the drawer presents inside a modal portal with a scrim and focus containment.
+    public prop Modal bool {
+        get -> modal;
+        init -> modal = value
+    }
+    /// Gets the content rendered inside the drawer surface.
+    public prop Content Blob? {
+        get -> content;
+        init -> content = value
+    }
+    /// Gets the callback invoked with false when a modal drawer is dismissed.
+    public prop OnOpenChange Callback[bool] {
+        get -> onOpenChange;
+        init -> onOpenChange = value
+    }
+    /// Gets the accessible name for the drawer. Nil defaults to "Drawer".
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets additional theme class names merged onto the drawer surface.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets an optional style override applied through BasedOn on the drawer surface.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+
+    /// Builds a fresh Goo element tree for this drawer.
+    public func Build() Blob {
+        let tokens = WidgetStyles.Read()
+        if modal && !isOpen {
+            return Container{Key: key, Display: Display.None, Accessibility: Accessibility{Hidden: true}}
+        }
+
+        let surface = Column{
+            DefaultStyle: tokens.DrawerSurfaceDefault,
+            BorderWidth: fromEnd
+            ? Edges(0.0, 0.0, 0.0, tokens.BorderWidth)
+            : Edges(0.0, tokens.BorderWidth, 0.0, 0.0),
+            Class: WidgetStyles.MergeClass(modal ? "overlay" : "panel", className),
+            BasedOn: style,
+        }
+        if let body = content {
+            surface.Add(body)
+        }
+
+        if modal {
+            surface.Handle = handle
+            surface.Accessibility = Accessibility{
+                Role: AccessibilityRole.Dialog,
+                Modal: true,
+                Name: accessibilityName ?? "Drawer",
+            }
+            let cb = onOpenChange
+            return Portal{
+                Key: key,
+                DefaultStyle: tokens.ModalPortalDefault,
+                Padding: 0.0,
+                ZIndex: 35,
+                FlexDirection: FlexDirection.Row,
+                AlignItems: AlignItems.Stretch,
+                JustifyContent: fromEnd ? JustifyContent.End : JustifyContent.Start,
+                FocusScope: FocusScopeOptions(true, true, nil),
+                OnDismiss: cb.IsEmpty
+                ? Callback[PopupDismissReason].Empty
+                : Callback[PopupDismissReason]((_ PopupDismissReason) -> cb.Invoke(false)),
+                surface,
+            }
+        }
+
+        surface.Key = key
+        surface.Handle = handle
+        surface.Position = PositionType.Absolute
+        surface.Top = 0.0
+        surface.Bottom = 0.0
+        if fromEnd {
+            surface.End = 0.0
+        } else {
+            surface.Start = 0.0
+        }
+        surface.Disabled = !isOpen
+        surface.Opacity = isOpen ? 1.0 : 0.0
+        surface.Transform = isOpen
+        ? Transform{}
+        : Transform{TranslateX: (fromEnd != tokens.RightToLeft) ? Length.Percent(100.0) : Length.Percent(-100.0)}
+        surface.Accessibility = Accessibility{
+            Role: AccessibilityRole.Group,
+            Name: accessibilityName ?? "Drawer",
+            Hidden: !isOpen,
+        }
+        return surface
+    }
+
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget Drawer) Blob -> widget.Build()
+}

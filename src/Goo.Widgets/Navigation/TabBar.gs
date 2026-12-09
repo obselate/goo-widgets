@@ -1,563 +1,664 @@
-package Goo.Widgets.Navigation
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
-import Goo.Widgets.Actions
 import System
 import System.Collections.Generic
 
-/// Whether arrow-key focus also requests selection, or Enter/Space must activate.
+/// Selects whether arrow-key focus immediately activates a tab or waits for explicit activation.
 public enum TabActivation {
     /// Selects a tab as keyboard focus moves to it.
     Automatic;
-    /// Selects the focused tab only on explicit activation.
+    /// Moves focus without selecting until the user explicitly activates the tab.
     Manual
 }
 
-/// Panel edge that contains the tabs. Start and End follow the theme direction. The indicator faces the panel.
+/// Selects the edge of the content area where tabs are placed.
 public enum TabPlacement {
-    /// Places tabs above the associated content.
+    /// Places horizontal tabs above the associated content.
     Top;
-    /// Places tabs below the associated content.
+    /// Places horizontal tabs below the associated content.
     Bottom;
-    /// Places tabs at the content start edge.
+    /// Places vertical tabs along the start edge of the associated content.
     Start;
-    /// Places tabs at the content end edge.
+    /// Places vertical tabs along the end edge of the associated content.
     End
 }
 
-/// Controlled peer navigation. The host owns panel content and lifetime.
-/// Configure callbacks edit only the supplied fresh element. Create callbacks return a fresh element or the supplied default.
-/// Changing a widget-owned scalar throws. Set its input value instead.
-/// Root configuration targets the returned outermost layout element.
-public data struct TabBarInput {
-    /// Ordered entries with unique, nonempty IDs. Nil resolves to an empty list.
-    var Items[]?NavigationItem
-    /// Controlled selected ID.
-    var SelectedId string?
-    /// Receives enabled tab activation requests.
-    var OnSelect Action[string]?
-    /// Automatic selection on arrow-key navigation is the default.
-    var Activation TabActivation
-    /// Panel edge containing the tabs. Start and End follow the theme direction. Top is the default.
-    var Placement TabPlacement
-    /// Uses vertical tab layout. Placement at Start or End also selects vertical layout.
-    var Vertical bool
-    /// Shows the selected-tab indicator. Nil means true.
-    var ShowIndicator bool?
-    /// Badge text indexed by tab ID. Nil supplies no badges.
-    var Badges Dictionary[string, string]?
-    /// Receives the tab ID when its close action is activated. Nil hides close actions.
-    var OnClose Action[string]?
-    /// Requests a new tab when the add action is activated. Nil hides the add action.
-    var OnAdd Action?
-    /// IDs of tabs with pinned presentation and no close action. Nil pins no tabs.
-    var PinnedIds[]?string
-    /// IDs of tabs with unsaved-change indicators. Nil marks no tabs as dirty.
-    var DirtyIds[]?string
-    /// ID of the temporary preview tab. Nil marks no tab as preview.
-    var PreviewId string?
-    /// Ctrl+Shift and the directional arrow request a new index.
-    var OnReorder Action[string, int32]?
-    /// Moves overflowing whole horizontal tabs into a menu instead of clipping them.
-    var OverflowMenu bool
-    /// Accessible tab-list name. Nil resolves to Tabs.
-    var AccessibilityName string?
-    /// Root width. Nil resolves to 100%.
-    var Width Length?
-    /// Root height. Nil keeps natural height.
-    var Height Length?
-    /// Minimum tab height. Nil uses the theme's control height.
-    var ItemHeight float64?
-    /// Configures the fresh item before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Accessibility.Name, Accessibility.Role, Accessibility.Selected, Disabled, Focusable, Handle, Key, KeyBindings (required entries), OnBlur, OnClick, OnFocus, OnKeyDown, TabStop.
-    var ConfigureItem Action[TabBarInput, NavigationItem, Button]?
-    /// Configures the fresh root before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Accessibility.Name, Accessibility.Orientation, Accessibility.Role, Layout.
-    var ConfigureRoot Action[TabBarInput, Container]?
-}
+/// Describes a keyboard-requested tab reorder target.
+public data struct TabReorder {
+    private var id string = ""
+    private var index int32
 
-/// Tabs with one Tab stop and disabled-aware arrow navigation. With OverflowMenu, horizontal tabs show only whole tabs.
-public open class TabBar : Cell[TabBarInput] {
-    private let handles Dictionary[string, ElementHandle] = Dictionary[string, ElementHandle](StringComparer.Ordinal)
-    private var input TabBarInput
-    private var items[]NavigationItem = []NavigationItem{}
-    private var focusedId string?
-    private var hasFocus bool
-    private var overflowOpen bool
-    private var rightToLeft bool
+    /// Creates an empty tab reorder event payload.
+    public init() { }
 
-    protected override func Build(value TabBarInput) Blob {
-        let theme = Theme.Read()
-        rightToLeft = theme.RightToLeft
-        items = value.Items ?? []NavigationItem{}
-        input = value with{
-            Items = items,
-            Vertical = value.Vertical || value.Placement == TabPlacement.Start || value.Placement == TabPlacement.End,
-            PinnedIds = value.PinnedIds ?? []string{},
-            DirtyIds = value.DirtyIds ?? []string{},
-            AccessibilityName = value.AccessibilityName ?? theme.Text("Tabs"),
-            Width = value.Width ?? Percent(100),
-            ItemHeight = value.ItemHeight ?? theme.ControlHeight
-        }
-        if !Double.IsFinite(input.ItemHeight!!) || input.ItemHeight!!< 0.0 {
-            throw ArgumentOutOfRangeException("ItemHeight")
-        }
-        let ids = HashSet[string](StringComparer.Ordinal)
-        var first string?
-        for item in items {
-            if String.IsNullOrEmpty(item.Id) || !ids.Add(item.Id!!) {
-                throw ArgumentException("Tab IDs must be nonempty and unique")
-            }
-            if !handles.ContainsKey(item.Id!!) {
-                handles.Add(item.Id!!, ElementHandle())
-            }
-            if first == nil && !item.Disabled {
-                first = item.Id
-            }
-        }
-        let removed = List[string]()
-        for entry in handles {
-            if !ids.Contains(entry.Key) {
-                removed.Add(entry.Key)
-            }
-        }
-        for id in removed {
-            handles.Remove(id)
-        }
-        let focused = Enabled(focusedId)
-        let selected = Enabled(input.SelectedId)
-        let tabStop = hasFocus && focused ? focusedId: selected ? input.SelectedId: first
-        let buttons = List[Blob](items.Length)
-        for source in items {
-            let id = source.Id!!
-            let item = source with{
-                Label = source.Label ?? id,
-                AccessibilityName = source.AccessibilityName ?? source.Label ?? id
-            }
-            let active = id == input.SelectedId
-            var button = Button{
-                Cursor: item.Disabled ? Cursor.Default: Cursor.Pointer,
-                MinHeight: input.ItemHeight!!,
-                Padding: Edges{Right: theme.ControlPadding, Left: theme.ControlPadding},
-                FlexShrink: 0,
-                MaxWidth: Percent(100),
-                BorderWidth: theme.HighContrast ? theme.BorderWidth: 0,
-                BorderColor: Color.Transparent,
-                Color: active ? theme.TextColor: theme.ChromeTextColor,
-                FontStyle: id == input.PreviewId ? FontStyle.Italic: FontStyle.Normal,
-                BackgroundColor: active ? theme.ActiveColor: theme.ChromeColor,
-                TransitionMs: theme.TransitionMs,
-                TransitionEasing: Easing.EaseOut,
-                TransitionProperties: theme.InteractionTransitions,
-                FocusStyle: Style{BasedOn: theme.FocusStyle, OutlineOffset: -theme.FocusRingWidth},
-                FlexDirection: FlexDirection.Row,
-                AlignItems: AlignItems.Center,
-                JustifyContent: input.Vertical ? JustifyContent.FlexStart: JustifyContent.Center,
-                Gap: theme.ControlGap,
-                item.Content ??
-                    Text{
-                    Content: item.Label!!,
-                    TextWrap: TextWrap.NoWrap,
-                    TextTrimming: TextTrimming.Ellipsis,
-                    MinWidth: 0,
-                    FlexShrink: 1,
-                    FontFamily: theme.FontFamily,
-                    FontSize: theme.FontSize,
-                    FontWeight: theme.LabelFontWeight,
-                },
-            }
-            if item.Content != nil {
-                button.Children[0] = theme.DisabledSlot(item.Content!!, theme.TextColor, item.Disabled)
-            }
-            if let configure = input.ConfigureItem {
-                let originalAccessibilityName = (button.Accessibility?.Name ?? "")
-                let originalAccessibilityRole = (button.Accessibility?.Role ?? AccessibilityRole(0))
-                let originalAccessibilitySelected = button.Accessibility?.Selected
-                let originalDisabled = button.Disabled
-                let originalFocusable = button.Focusable
-                let originalHandle = button.Handle
-                let originalKey = button.Key
-                let originalOnBlur = button.OnBlur
-                let originalOnClick = button.OnClick
-                let originalOnFocus = button.OnFocus
-                let originalOnKeyDown = button.OnKeyDown
-                let originalTabStop = button.TabStop
-                configure.Invoke(input, item, button)
-                if (button.Accessibility?.Name ?? "") != originalAccessibilityName {
-                    throw InvalidOperationException("TabBar owns Accessibility.Name; set TabBarInput.AccessibilityName instead of changing it in ConfigureItem")
-                }
-                if (button.Accessibility?.Role ?? AccessibilityRole(0)) != originalAccessibilityRole {
-                    throw InvalidOperationException("TabBar owns Accessibility.Role; configure TabBarInput instead of changing it in ConfigureItem")
-                }
-                if button.Accessibility?.Selected != originalAccessibilitySelected {
-                    throw InvalidOperationException("TabBar owns Accessibility.Selected; configure TabBarInput instead of changing it in ConfigureItem")
-                }
-                if button.Disabled != originalDisabled {
-                    throw InvalidOperationException("TabBar owns Disabled; configure TabBarInput instead of changing it in ConfigureItem")
-                }
-                if button.Focusable != originalFocusable {
-                    throw InvalidOperationException("TabBar owns Focusable; configure TabBarInput instead of changing it in ConfigureItem")
-                }
-                if button.Handle != originalHandle {
-                    throw InvalidOperationException("TabBar owns Handle; configure TabBarInput instead of changing it in ConfigureItem")
-                }
-                if button.Key != originalKey {
-                    throw InvalidOperationException("TabBar owns Key; configure TabBarInput instead of changing it in ConfigureItem")
-                }
-                if button.OnBlur != originalOnBlur {
-                    throw InvalidOperationException("TabBar owns OnBlur; configure TabBarInput instead of changing it in ConfigureItem")
-                }
-                if button.OnClick != originalOnClick {
-                    throw InvalidOperationException("TabBar owns OnClick; configure TabBarInput instead of changing it in ConfigureItem")
-                }
-                if button.OnFocus != originalOnFocus {
-                    throw InvalidOperationException("TabBar owns OnFocus; configure TabBarInput instead of changing it in ConfigureItem")
-                }
-                if button.OnKeyDown != originalOnKeyDown {
-                    throw InvalidOperationException("TabBar owns OnKeyDown; configure TabBarInput instead of changing it in ConfigureItem")
-                }
-                if button.TabStop != originalTabStop {
-                    throw InvalidOperationException("TabBar owns TabStop; configure TabBarInput instead of changing it in ConfigureItem")
-                }
-            }
-            theme.ApplyInteraction(button, InteractionFamily.Tab, active)
-            button.Key = id
-            button.Handle = handles[id]
-            button.Disabled = item.Disabled
-            button.Focusable = !item.Disabled
-            button.TabStop = id == tabStop
-            button.OnClick = () -> Select(id)
-            WidgetKeyBindings.BindActivation(button)
-            button.OnFocus = (e FocusEvent) -> {
-                focusedId = id
-                hasFocus = true
-                Rebuild()
-            }
-            button.OnBlur = (e FocusEvent) -> {
-                hasFocus = false
-                Rebuild()
-            }
-            button.OnKeyDown = (e KeyEvent) -> KeyDown(id, e)
-            let buttonAccessibility = if let configured = button.Accessibility { Accessibility{...configured} } else { Accessibility{} }
-            buttonAccessibility.Role = AccessibilityRole.Tab
-            buttonAccessibility.Name = item.AccessibilityName!!
-            buttonAccessibility.Selected = active
-            button.Accessibility = buttonAccessibility
-            buttons.Add(button)
-            let pinned = Array.IndexOf(input.PinnedIds!!, id) >= 0
-            let dirty = Array.IndexOf(input.DirtyIds!!, id) >= 0
-            var name = item.AccessibilityName!!
-            if dirty {
-                button.Children.Add(Container{Width: 6, Height: 6, BorderRadius: 3, BackgroundColor: theme.ChromeTextColor})
-            }
-            if input.Badges != nil && input.Badges!!.TryGetValue(id, out var badge) {
-                button.Children.Add(Text{Content: badge, FontSize: theme.CaptionFontSize})
-                name += ", " + badge
-            }
-            button.Accessibility!!.Name = name + (dirty ? ", unsaved": "") + (pinned ? ", pinned": "")
-            var indicator Container? = nil
-            if active && (input.ShowIndicator ?? true) {
-                let marker = Container{
-                    Position: PositionType.Absolute,
-                    BackgroundColor: theme.AccentColor,
-                    HitTestSelf: false
-                }
-                if input.Vertical {
-                    marker.Width = 2
-                    marker.Top = 0
-                    marker.Bottom = 0
-                    if input.Placement == TabPlacement.Start {
-                        marker.End = 0
-                    } else {
-                        marker.Start = 0
-                    }
-                } else {
-                    marker.Height = 2
-                    marker.Left = 0
-                    marker.Right = 0
-                    if input.Placement == TabPlacement.Bottom {
-                        marker.Top = 0
-                    } else {
-                        marker.Bottom = 0
-                    }
-                }
-                indicator = marker
-            }
-            if input.OnClose != nil && !pinned {
-                button.PaddingEnd = theme.Spacing
-                button.FlexShrink = 1
-                button.BackgroundColor = Color.Transparent
-                button.HoverStyle = Style{}
-                button.ActiveStyle = Style{BackgroundColor: Color.Transparent}
-                button.DisabledStyle = Style{BackgroundColor: Color.Transparent, Color: theme.DisabledTextColor}
-                let tab = Container{
-                    Key: id,
-                    FlexDirection: FlexDirection.Row,
-                    FlexShrink: 0,
-                    MaxWidth: Percent(100),
-                    AlignItems: AlignItems.Center,
-                    PaddingEnd: theme.Spacing * 2,
-                    BackgroundColor: active ? theme.ActiveColor: theme.ChromeColor,
-                    HoverStyle: Style{BackgroundColor: active ? theme.ActiveColor: theme.HoverColor},
-                    Disabled: item.Disabled,
-                    DisabledStyle: Style{Color: theme.DisabledTextColor},
-                    button
-                }
-                let close = Button{
-                    Key: "close-" + id,
-                    Width: 20,
-                    Height: 20,
-                    BorderRadius: theme.RadiusSm!!,
-                    AlignItems: AlignItems.Center,
-                    JustifyContent: JustifyContent.Center,
-                    Color: theme.ChromeTextColor,
-                    DisabledStyle: Style{BackgroundColor: Color.Transparent},
-                    Disabled: item.Disabled,
-                    Focusable: !item.Disabled,
-                    TabStop: false,
-                    OnClick: () -> InvokeInputCallback(input.OnClose, id),
-                    Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: theme.Text("Close {0}", item.Label!!)},
-                    TransitionMs: theme.TransitionMs,
-                    TransitionEasing: Easing.EaseOut,
-                    TransitionProperties: theme.InteractionTransitions,
-                    Text{Content: "×", FontSize: theme.FontSize},
-                }
-                theme.ApplyInteraction(close, InteractionFamily.Button)
-                WidgetKeyBindings.BindActivation(close)
-                tab.Children.Add(close)
-                if let marker = indicator {
-                    tab.Children.Add(marker)
-                }
-                buttons[buttons.Count - 1] = tab
-            } else if let marker = indicator {
-                button.Children.Add(marker)
-            }
-        }
-        var root = Container{
-            LineHeight: theme.LineHeight,
-            Width: input.Width!!,
-            Height: input.Height ?? Length.Auto,
-            MinHeight: 0,
-            MinWidth: 0,
-            Gap: theme.Spacing / 2.0,
-            BackgroundColor: theme.ChromeColor,
-            ScrollbarX: theme.Scrollbar,
-        }
-        root.Children.Clear()
-        for button in buttons {
-            root.Children.Add(button)
-        }
-        if let configure = input.ConfigureRoot {
-            let originalAccessibilityName = (root.Accessibility?.Name ?? "")
-            let originalAccessibilityOrientation = (root.Accessibility?.Orientation ?? AccessibilityOrientation(0))
-            let originalAccessibilityRole = (root.Accessibility?.Role ?? AccessibilityRole(0))
-            let originalLayout = root.Layout
-            configure.Invoke(input, root)
-            if (root.Accessibility?.Name ?? "") != originalAccessibilityName {
-                throw InvalidOperationException("TabBar owns Accessibility.Name; set TabBarInput.AccessibilityName instead of changing it in ConfigureRoot")
-            }
-            if (root.Accessibility?.Orientation ?? AccessibilityOrientation(0)) != originalAccessibilityOrientation {
-                throw InvalidOperationException("TabBar owns Accessibility.Orientation; configure TabBarInput instead of changing it in ConfigureRoot")
-            }
-            if (root.Accessibility?.Role ?? AccessibilityRole(0)) != originalAccessibilityRole {
-                throw InvalidOperationException("TabBar owns Accessibility.Role; configure TabBarInput instead of changing it in ConfigureRoot")
-            }
-            if root.Layout != originalLayout {
-                throw InvalidOperationException("TabBar owns Layout; configure TabBarInput instead of changing it in ConfigureRoot")
-            }
-        }
-        root.Direction = theme.Direction
-        root.FlexDirection = input.Vertical ? FlexDirection.Column: FlexDirection.Row
-        root.OverflowX = input.Vertical || input.OverflowMenu ? Overflow.Hidden: Overflow.Scroll
-        root.OverflowY = input.Vertical ? Overflow.Scroll: Overflow.Hidden
-        if !input.Vertical && input.OverflowMenu {
-            var visible = -1
-            let shown = hasFocus && focused ? focusedId: input.SelectedId
-            for index in 0 ... items.Length {
-                if items[index].Id == shown {
-                    visible = index
-                }
-            }
-            root.Layout = WholeTabsLayout(visible, theme.Spacing / 2.0, rightToLeft)
-        }
-        root.ScrollbarY = theme.Scrollbar
-        let rootAccessibility = if let configured = root.Accessibility { Accessibility{...configured} } else { Accessibility{} }
-        rootAccessibility.Role = AccessibilityRole.TabList
-        rootAccessibility.Name = input.AccessibilityName!!
-        rootAccessibility.Orientation = input.Vertical ? AccessibilityOrientation.Vertical: AccessibilityOrientation.Horizontal
-        root.Accessibility = rootAccessibility
-        if !input.OverflowMenu && input.OnAdd == nil {
-            return root
-        }
-        root.Width = input.Vertical ? Percent(100): Length.Auto
-        root.FlexGrow = 1
-        root.FlexShrink = 1
-        root.FlexBasis = 0
-        let outer = Container{
-            Direction: theme.Direction,
-            Width: input.Width!!,
-            Height: input.Height ?? Length.Auto,
-            MinHeight: 0,
-            MinWidth: 0,
-            FlexDirection: input.Vertical ? FlexDirection.Column: FlexDirection.Row,
-            root,
-        }
-        if input.OnAdd != nil {
-            outer.Children.Add(
-                ActionButton{Content: "+", AccessibilityName: theme.Text("Add tab"), MinWidth: 32, OnClick: () -> InvokeInputCallback(input.OnAdd)}.Build()
-            )
-        }
-        if input.OverflowMenu {
-            let entries = [items.Length]MenuItem
-            for index in 0 ... items.Length {
-                entries[index] = MenuItem{
-                    Id: items[index].Id,
-                    Label: items[index].Label,
-                    Disabled: items[index].Disabled
-                }
-            }
-            outer.Children.Add(
-                Cell.Mount[MenuButtonInput, MenuButton](
-                    "overflow",
-                    MenuButtonInput{
-                        Button: ActionButton{AccessibilityName: theme.Text("All tabs"), MinWidth: 32},
-                        Open: overflowOpen,
-                        Items: entries,
-                        OnClick: Select,
-                        OnOpenChange: (isOpen bool) -> {
-                            overflowOpen = isOpen
-                            Rebuild()
-                        },
-                    }
-                )
-            )
-        }
-        return outer
+    /// Creates a tab reorder payload with the moved tab identifier and target index.
+    public init(id string, index int32) {
+        this.id = id
+        this.index = index
     }
 
-    private func Enabled(id string?) bool {
-        if id == nil {
+    /// Gets the identifier of the tab being moved.
+    public prop Id string {
+        get -> id;
+        init -> id = value
+    }
+    /// Gets the requested zero-based destination index in the tab list.
+    public prop Index int32 {
+        get -> index;
+        init -> index = value
+    }
+}
+
+/// Displays a controlled peer-navigation tab strip with roving focus, optional close and add actions, and overflow menu support.
+public data struct TabBar {
+    private var key string?
+    private var handle ElementHandle?
+    private var items IReadOnlyList[NavigationItem]?
+    private var selectedId string?
+    private var onSelect Callback[string]
+    private var activation TabActivation
+    private var placement TabPlacement
+    private var pinnedIds IReadOnlyList[string]?
+    private var dirtyIds IReadOnlyList[string]?
+    private var previewId string?
+    private var overflowMenu bool
+    private var density Density
+    private var disabled bool
+    private var onClose Callback[string]
+    private var onAdd Callback
+    private var onReorder Callback[TabReorder]
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
+    private var tabStyle Style?
+
+    /// Creates an empty tab bar.
+    public init() { }
+
+    /// Creates a tab bar with items, a selected identifier, and an optional selection callback.
+    public init(
+        items IReadOnlyList[NavigationItem],
+        selectedId string?,
+        onSelect Callback[string] = default(Callback[string])
+    ) {
+        this.items = items
+        this.selectedId = selectedId
+        this.onSelect = onSelect
+    }
+
+    /// Gets the reconciliation key for the mounted tab bar cell.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets the element handle bound to the root tab list container.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets the ordered tabs with unique, nonempty identifiers. Nil resolves to an empty list.
+    public prop Items IReadOnlyList[NavigationItem]? {
+        get -> items;
+        init -> items = value
+    }
+    /// Gets the controlled selected tab identifier.
+    public prop SelectedId string? {
+        get -> selectedId;
+        init -> selectedId = value
+    }
+    /// Gets the callback invoked with the identifier of an activated tab.
+    public prop OnSelect Callback[string] {
+        get -> onSelect;
+        init -> onSelect = value
+    }
+    /// Gets whether arrow-key navigation selects tabs automatically or requires explicit activation.
+    public prop Activation TabActivation {
+        get -> activation;
+        init -> activation = value
+    }
+    /// Gets the edge placement and orientation of the tab strip.
+    public prop Placement TabPlacement {
+        get -> placement;
+        init -> placement = value
+    }
+    /// Gets tab identifiers that are pinned and omit close actions.
+    public prop PinnedIds IReadOnlyList[string]? {
+        get -> pinnedIds;
+        init -> pinnedIds = value
+    }
+    /// Gets tab identifiers that display an unsaved dirty indicator dot.
+    public prop DirtyIds IReadOnlyList[string]? {
+        get -> dirtyIds;
+        init -> dirtyIds = value
+    }
+    /// Gets the identifier of the temporary preview tab rendered in italic text.
+    public prop PreviewId string? {
+        get -> previewId;
+        init -> previewId = value
+    }
+    /// Gets whether horizontal tabs show only whole tabs with a trailing overflow menu button.
+    public prop OverflowMenu bool {
+        get -> overflowMenu;
+        init -> overflowMenu = value
+    }
+    /// Gets the spacing and target-size density applied to tab controls.
+    public prop Density Density {
+        get -> density;
+        init -> density = value
+    }
+    /// Gets whether all tabs and chrome actions reject user interaction.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
+    /// Gets the callback invoked when an unpinned tab close action is triggered. Empty hides close buttons.
+    public prop OnClose Callback[string] {
+        get -> onClose;
+        init -> onClose = value
+    }
+    /// Gets the callback invoked when the add-tab button is activated. Empty hides the add button.
+    public prop OnAdd Callback {
+        get -> onAdd;
+        init -> onAdd = value
+    }
+    /// Gets the callback invoked when Ctrl+Shift+Arrow requests moving a tab to a new index.
+    public prop OnReorder Callback[TabReorder] {
+        get -> onReorder;
+        init -> onReorder = value
+    }
+    /// Gets the accessible name for the tab list. Nil uses "Tabs".
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets additional style classes merged onto the root container.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets an optional style override applied through BasedOn on the root container.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+    /// Gets an optional style override applied through BasedOn on each tab button.
+    public prop TabStyle Style? {
+        get -> tabStyle;
+        init -> tabStyle = value
+    }
+
+    /// Mounts a stateful tab bar cell for these props.
+    public func Build() Blob -> Cell.Mount[TabBar, TabBarCell](this, Key)
+
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget TabBar) Blob -> widget.Build()
+}
+
+internal class TabBarCell : Cell[TabBar] {
+    private let handles Dictionary[string, ElementHandle] = Dictionary[string, ElementHandle](StringComparer.Ordinal)
+    private var focusedId string?
+    private var hasFocus bool
+    private var rightToLeft bool
+
+    public init() { }
+
+    protected override func Build() Blob {
+        let tokens = WidgetStyles.Read()
+        let props = Props
+        rightToLeft = tokens.RightToLeft
+
+        let items IReadOnlyList[NavigationItem] = props.Items ?? []NavigationItem{}
+        let vertical = props.Placement == TabPlacement.Start || props.Placement == TabPlacement.End
+        let seen = HashSet[string](StringComparer.Ordinal)
+        var firstEnabled string?
+        var selectedEnabled string?
+        var focusedEnabled string?
+
+        for index in 0 ... items.Count {
+            let item = items[index]
+            let id = item.Id
+            if String.IsNullOrEmpty(id) || !seen.Add(id) {
+                throw ArgumentException("Tab IDs must be nonempty and unique")
+            }
+            if !handles.ContainsKey(id) {
+                handles.Add(id, ElementHandle())
+            }
+            if !props.Disabled && !item.Disabled {
+                if firstEnabled == nil {
+                    firstEnabled = id
+                }
+                if selectedEnabled == nil && id == props.SelectedId {
+                    selectedEnabled = id
+                }
+                if hasFocus && id == focusedId {
+                    focusedEnabled = id
+                }
+            }
+        }
+
+        if handles.Count > seen.Count {
+            var stale List[string]?
+            for entry in handles {
+                if !seen.Contains(entry.Key) {
+                    if stale == nil {
+                        stale = List[string]()
+                    }
+                    stale.Add(entry.Key)
+                }
+            }
+            if let removed = stale {
+                for id in removed {
+                    handles.Remove(id)
+                }
+            }
+        }
+
+        let tabStop = focusedEnabled ?? selectedEnabled ?? firstEnabled
+        let showOverflow = props.OverflowMenu && !vertical
+        let hasTrailingControls = showOverflow || !props.OnAdd.IsEmpty
+        let placementIndex = int32(props.Placement)
+
+        let tabStrip = Container{
+            Key: hasTrailingControls ? "strip" : nil,
+            FlexDirection: vertical ? FlexDirection.Column : FlexDirection.Row,
+            AlignItems: vertical ? AlignItems.Stretch : AlignItems.Center,
+            Gap: tokens.Spacing * 0.5,
+            MinWidth: 0.0,
+            MinHeight: 0.0,
+            OverflowX: vertical || showOverflow ? Overflow.Hidden : Overflow.Scroll,
+            OverflowY: vertical ? Overflow.Scroll : Overflow.Hidden,
+        }
+
+        var visibleIndex int32 = -1
+        let activeForLayout = focusedEnabled ?? props.SelectedId
+        for index in 0 ... items.Count {
+            let item = items[index]
+            let id = item.Id
+            if id == activeForLayout {
+                visibleIndex = index
+            }
+            let label = item.Label ?? id
+            let selected = id == props.SelectedId
+            let pinned = containsId(props.PinnedIds, id)
+            let dirty = containsId(props.DirtyIds, id)
+            let tabDisabled = props.Disabled || item.Disabled
+            let showClose = !props.OnClose.IsEmpty && !pinned && !tabDisabled
+
+            let btn = Button{
+                Key: "tab",
+                Handle: handles[id],
+                DefaultStyle: tokens.TabItemDefault(selected, placementIndex),
+                Class: WidgetStyles.MergeClass("ghost", selected ? "selected" : nil),
+                BasedOn: tokens.TabItemLayout(vertical, props.Density),
+                FlexGrow: vertical ? 1.0 : 0.0,
+                FlexShrink: vertical ? 1.0 : 0.0,
+                Disabled: tabDisabled,
+                Focusable: !tabDisabled,
+                TabStop: id == tabStop,
+                Cursor: tabDisabled ? Cursor.Default : Cursor.Pointer,
+                OnClick: tabDisabled ? Callback.Empty : Callback(() -> selectTab(id)),
+                OnFocus: (_ FocusEvent) -> onTabFocus(id),
+                OnBlur: (_ FocusEvent) -> onTabBlur(id),
+                OnKeyDown: (e KeyEvent) -> handleTabKey(id, e),
+                Accessibility: Accessibility{
+                    Role: AccessibilityRole.Tab,
+                    Name: item.AccessibilityName ?? item.Label ?? id,
+                    Selected: selected,
+                },
+            }
+            if let ts = props.TabStyle {
+                btn.BasedOn = ts
+            }
+            if let icon = item.Icon {
+                btn.Add(icon)
+            }
+            btn.Add(
+                Text{
+                    Content: label,
+                    FontStyle: id == props.PreviewId ? FontStyle.Italic : FontStyle.Normal,
+                    TextWrap: TextWrap.NoWrap,
+                    TextTrimming: TextTrimming.Ellipsis,
+                    MinWidth: 0.0,
+                    FlexShrink: 1.0,
+                }
+            )
+            if dirty {
+                btn.Add(
+                    Container{
+                        Key: "dirty",
+                        Width: 6.0,
+                        Height: 6.0,
+                        BorderRadius: 3.0,
+                        BackgroundColor: tokens.Accent,
+                        FlexShrink: 0.0,
+                        Accessibility: Accessibility{Hidden: true},
+                    }
+                )
+            }
+            if let badgeText = item.Badge && !String.IsNullOrEmpty(badgeText) {
+                btn.Add(Badge(badgeText).Build())
+            }
+
+            let wrapper = Row{
+                Key: id,
+                Position: PositionType.Relative,
+                AlignItems: AlignItems.Center,
+                FlexShrink: 0.0,
+                Width: vertical ? Length.Percent(100.0) : Length.Auto,
+                MinWidth: 0.0,
+                btn,
+            }
+            if showClose {
+                wrapper.Add(
+                    Button{
+                        Key: "close",
+                        DefaultStyle: tokens.TabCloseButtonDefault,
+                        Class: "ghost",
+                        BasedOn: tokens.TabCloseButtonLayout,
+                        TabStop: false,
+                        Cursor: Cursor.Pointer,
+                        OnClick: Callback(() -> Props.OnClose.Invoke(id)),
+                        Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: "Close ${label}"},
+                        ControlGlyphs.Icon(ControlGlyphs.Close, 12.0),
+                    }
+                )
+            }
+            if selected {
+                let marker = Container{
+                    Key: "indicator",
+                    Position: PositionType.Absolute,
+                    BackgroundColor: tokens.Accent,
+                    HitTestSelf: false,
+                    Accessibility: Accessibility{Hidden: true},
+                }
+                if vertical {
+                    marker.Width = 2.0
+                    marker.Top = 0.0
+                    marker.Bottom = 0.0
+                    if props.Placement == TabPlacement.Start {
+                        marker.End = 0.0
+                    } else {
+                        marker.Start = 0.0
+                    }
+                } else {
+                    marker.Height = 2.0
+                    marker.Left = 0.0
+                    marker.Right = 0.0
+                    if props.Placement == TabPlacement.Bottom {
+                        marker.Top = 0.0
+                    } else {
+                        marker.Bottom = 0.0
+                    }
+                }
+                wrapper.Add(marker)
+            }
+            tabStrip.Add(wrapper)
+        }
+
+        let rootAccessibility = Accessibility{
+            Role: AccessibilityRole.TabList,
+            Name: props.AccessibilityName ?? "Tabs",
+            Orientation: vertical ? AccessibilityOrientation.Vertical : AccessibilityOrientation.Horizontal,
+        }
+
+        if !hasTrailingControls {
+            tabStrip.Handle = props.Handle
+            tabStrip.DefaultStyle = tokens.TabBarRootDefault(vertical)
+            tabStrip.Class = props.Class
+            if let s = props.Style {
+                tabStrip.BasedOn = s
+            }
+            tabStrip.Accessibility = rootAccessibility
+            return tabStrip
+        }
+
+        tabStrip.FlexGrow = 1.0
+        tabStrip.FlexShrink = 1.0
+        tabStrip.FlexBasis = 0.0
+        if showOverflow {
+            tabStrip.Layout = WholeTabsLayout(visibleIndex, tokens.Spacing * 0.5, rightToLeft)
+        }
+
+        let root = Container{
+            Handle: props.Handle,
+            DefaultStyle: tokens.TabBarRootDefault(vertical),
+            Class: props.Class,
+            BasedOn: props.Style,
+            FlexDirection: vertical ? FlexDirection.Column : FlexDirection.Row,
+            AlignItems: vertical ? AlignItems.Stretch : AlignItems.Center,
+            Accessibility: rootAccessibility,
+            tabStrip,
+        }
+
+        if !props.OnAdd.IsEmpty {
+            root.Add(
+                IconButton{
+                    Key: "add",
+                    Icon: ControlGlyphs.Icon(ControlGlyphs.Plus, 16.0),
+                    Variant: ButtonVariant.Ghost,
+                    Density: props.Density,
+                    Disabled: props.Disabled,
+                    AccessibilityName: "Add tab",
+                    OnClick: props.OnAdd,
+                }.Build()
+            )
+        }
+
+        if showOverflow {
+            let overflowEntries = [items.Count]MenuItem
+            for index in 0 ... items.Count {
+                let item = items[index]
+                overflowEntries[index] = MenuItem{
+                    Id: item.Id,
+                    Label: item.Label ?? item.Id,
+                    Leading: item.Icon,
+                    Checked: item.Id == props.SelectedId ? true : nil,
+                    Disabled: props.Disabled || item.Disabled,
+                }
+            }
+            let overflowSize = tokens.ControlHeightFor(props.Density)
+            root.Add(
+                MenuButton{
+                    Key: "overflow",
+                    Trigger: ControlGlyphs.Icon(ControlGlyphs.MoreHorizontal, 16.0),
+                    Class: "ghost",
+                    Style: Style{
+                        BasedOn: tokens.IconButtonDefault(int32(ButtonVariant.Ghost), false),
+                        Width: overflowSize,
+                        Height: overflowSize,
+                    },
+                    Density: props.Density,
+                    Disabled: props.Disabled || items.Count == 0,
+                    Items: overflowEntries,
+                    OnSelect: Callback[string]((id string) -> selectTab(id)),
+                    AccessibilityName: "More tabs",
+                }.Build()
+            )
+        }
+
+        return root
+    }
+
+    private func isEnabled(id string) bool {
+        if Props.Disabled {
             return false
         }
-        for item in items {
-            if item.Id == id {
-                return !item.Disabled
+        guard let items = Props.Items else {
+            return false
+        }
+        for index in 0 ... items.Count {
+            if items[index].Id == id {
+                return !items[index].Disabled
             }
         }
         return false
     }
 
-    private func Select(id string) {
-        if Enabled(id) {
-            handles[id].ScrollIntoView()
-            InvokeInputCallback(input.OnSelect, id)
-        }
-    }
-
-    private func KeyDown(id string, e KeyEvent) {
-        if !Enabled(id) {
+    private func selectTab(id string) {
+        if !isEnabled(id) {
             return
         }
+        if handles.TryGetValue(id, out var handle) {
+            let _ = handle.ScrollIntoView()
+        }
+        Props.OnSelect.Invoke(id)
+    }
+
+    private func handleTabKey(id string, e KeyEvent) bool {
+        if !isEnabled(id) {
+            return false
+        }
         if e.Key == Key.Delete || (e.Key == Key.W && e.Modifiers.HasPrimary) {
-            if input.OnClose != nil && Array.IndexOf(input.PinnedIds!!, id) < 0 {
+            if !Props.OnClose.IsEmpty && !containsId(Props.PinnedIds, id) {
                 e.PreventDefault()
                 e.StopPropagation()
                 if !e.Repeat {
-                    InvokeInputCallback(input.OnClose, id)
+                    Props.OnClose.Invoke(id)
                 }
+                return true
             }
-            return
+            return false
         }
-        var index = -1
-        for i in 0 ... items.Length {
-            if items[i].Id == id {
-                index = i
+        guard let items = Props.Items else {
+            return false
+        }
+        var current = -1
+        for index in 0 ... items.Count {
+            if items[index].Id == id {
+                current = index
                 break
             }
         }
+        if current < 0 {
+            return false
+        }
+        let vertical = Props.Placement == TabPlacement.Start || Props.Placement == TabPlacement.End
         let next = RovingFocus.Next[NavigationItem](
             items,
-            index,
+            current,
             e.Key,
-            input.Vertical ? AccessibilityOrientation.Vertical: AccessibilityOrientation.Horizontal,
+            vertical ? AccessibilityOrientation.Vertical : AccessibilityOrientation.Horizontal,
             true,
             (item NavigationItem) -> item.Disabled,
             rightToLeft
         )
         if next < 0 {
-            return
+            return false
+        }
+        if e.Modifiers.HasCtrl || e.Modifiers.HasAlt || e.Modifiers.HasSuper {
+            if e.Modifiers.HasCtrl && e.Modifiers.HasShift && !e.Modifiers.HasAlt && !e.Modifiers.HasSuper
+            && !Props.OnReorder.IsEmpty {
+                e.PreventDefault()
+                e.StopPropagation()
+                if !e.Repeat {
+                    Props.OnReorder.Invoke(TabReorder(id, next))
+                }
+                return true
+            }
+            return false
         }
         e.PreventDefault()
         e.StopPropagation()
-        if e.Modifiers.Ctrl && e.Modifiers.Shift && input.OnReorder != nil {
-            if !e.Repeat {
-                InvokeInputCallback(input.OnReorder, id, next)
-            }
+        let nextId = items[next].Id
+        if handles.TryGetValue(nextId, out var handle) {
+            let _ = handle.Focus()
+            let _ = handle.ScrollIntoView()
+        }
+        if Props.Activation == TabActivation.Automatic {
+            selectTab(nextId)
+        }
+        return true
+    }
+
+    private func onTabFocus(id string) {
+        if hasFocus && focusedId == id {
+            SkipRebuild()
             return
         }
-        let item = items[next]
-        let handle = handles[item.Id!!]
-        handle.Focus()
-        handle.ScrollIntoView()
-        if input.Activation == TabActivation.Automatic {
-            Select(item.Id!!)
+        focusedId = id
+        hasFocus = true
+    }
+
+    private func onTabBlur(id string) {
+        if !hasFocus || focusedId != id {
+            SkipRebuild()
+            return
+        }
+        hasFocus = false
+    }
+
+    shared {
+        private func containsId(ids IReadOnlyList[string]?, target string) bool {
+            guard let list = ids else {
+                return false
+            }
+            for index in 0 ... list.Count {
+                if list[index] == target {
+                    return true
+                }
+            }
+            return false
         }
     }
 }
 
-internal class WholeTabsLayout(Visible int32, Gap float64, RightToLeft bool) : LayoutAlgorithm {
+internal class WholeTabsLayout : LayoutAlgorithm {
+    private let visible int32
+    private let gap float64
+    private let rightToLeft bool
+
+    internal init(visible int32, gap float64, rightToLeft bool) {
+        this.visible = visible
+        this.gap = gap
+        this.rightToLeft = rightToLeft
+    }
+
     public func Measure(context LayoutContext, available LayoutSize) LayoutSize {
         var width = 0.0
         var height = 0.0
         for index in 0 ... context.ChildCount {
-            let size = context.MeasureChild(index, LayoutSize{Width: Double.PositiveInfinity, Height: available.Height})
-            width += size.Width + (index > 0 ? Gap: 0.0)
+            let size = context.MeasureChild(index, LayoutSize(Double.PositiveInfinity, available.Height))
+            width += size.Width + (index > 0 ? gap : 0.0)
             height = Math.Max(height, size.Height)
         }
-        return LayoutSize{Width: Math.Min(available.Width, width), Height: height}
+        let measuredWidth = Double.IsFinite(available.Width) ? Math.Min(available.Width, width) : width
+        return LayoutSize(measuredWidth, height)
     }
 
     public func Arrange(context LayoutContext, finalSize LayoutSize) {
-        let widths = [context.ChildCount]float64
-        for index in 0 ... widths.Length {
-            widths[index] = context.MeasureChild(
-                index,
-                LayoutSize{Width: Double.PositiveInfinity, Height: finalSize.Height}
-            ).Width
+        let count = context.ChildCount
+        let widths = [count]float64
+        for index in 0 ... count {
+            widths[index] = context.MeasureChild(index, LayoutSize(Double.PositiveInfinity, finalSize.Height)).Width
         }
         var start int32 = 0
-        var end = End(widths, start, finalSize.Width)
-        while Visible >= end && start < Visible {
+        var end = findEnd(widths, start, finalSize.Width)
+        while visible >= end && start < visible {
             start++
-            end = End(widths, start, finalSize.Width)
+            end = findEnd(widths, start, finalSize.Width)
         }
         var x = 0.0
-        for index in 0 ... widths.Length {
+        for index in 0 ... count {
             if index >= start && index < end {
-                let x0 = RightToLeft ? finalSize.Width - x - widths[index]: x
-                context.ArrangeChild(index, ElementRect{X: x0, Width: widths[index], Height: finalSize.Height})
-                x += widths[index] + Gap
+                let x0 = rightToLeft ? finalSize.Width - x - widths[index] : x
+                context.ArrangeChild(index, ElementRect{X: x0, Y: 0.0, Width: widths[index], Height: finalSize.Height})
+                x += widths[index] + gap
             } else {
+                let offX = rightToLeft ? -widths[index] - gap : finalSize.Width + gap
                 context.ArrangeChild(
                     index,
-                    ElementRect{
-                        X: RightToLeft ? -widths[index] - Gap: finalSize.Width + Gap,
-                        Width: widths[index],
-                        Height: finalSize.Height
-                    }
+                    ElementRect{X: offX, Y: 0.0, Width: widths[index], Height: finalSize.Height}
                 )
             }
         }
     }
 
-    private func End(widths[]float64, start int32, width float64) int32 {
+    private func findEnd(widths[]float64, start int32, width float64) int32 {
         var x = 0.0
         var index = start
         while index < widths.Length && (index == start || x + widths[index] <= width) {
-            x += widths[index] + Gap
+            x += widths[index] + gap
             index++
         }
         return index

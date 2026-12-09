@@ -1,373 +1,493 @@
-package Goo.Widgets.Navigation
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
 import System
 import System.Collections.Generic
 
-/// One stable path segment. The last segment is the current location.
+/// Describes one path segment in a Breadcrumb trail. The last segment is the current location.
 public data struct BreadcrumbItem {
-    /// Stable, nonempty identity. Keep it unique within the collection.
-    var Id string?
-    /// Visible and accessible label. Nil uses the item ID.
-    var Label string?
-    /// Leading visual indicator. Nil leaves this slot empty.
-    var Icon Blob?
+    private var id string = ""
+    private var label string?
+    private var icon Blob?
+
+    /// Creates an empty breadcrumb item.
+    public init() { }
+
+    /// Creates a breadcrumb item with a stable identifier, visible label, and optional icon.
+    public init(id string, label string, icon Blob? = nil) {
+        this.id = id
+        this.label = label
+        this.icon = icon
+    }
+
+    /// Gets the stable, nonempty segment identifier unique within the breadcrumb trail.
+    public prop Id string {
+        get -> id;
+        init -> id = value
+    }
+    /// Gets the visible and accessible label text. Nil falls back to Id.
+    public prop Label string? {
+        get -> label;
+        init -> label = value
+    }
+    /// Gets optional leading icon content rendered before the label.
+    public prop Icon Blob? {
+        get -> icon;
+        init -> icon = value
+    }
 }
 
-/// Path segments, navigation callback, and optional sibling locations.
-public data struct BreadcrumbInput {
-    /// Path segments from root to current location. Nil supplies no segments. IDs must be stable and unique.
-    var Items[]?BreadcrumbItem
-    /// Receives the selected item ID after user selection. Nil ignores the request.
-    var OnSelect Action[string]?
-    /// Leading segments retained during overflow. Zero uses 1.
-    var KeepStart int32
-    /// Trailing segments retained during overflow. Zero uses 1.
-    var KeepEnd int32
-    /// Returns sibling destinations for a segment ID. Nil supplies no sibling menu.
-    /// Hosts must not change state in this callback.
-    var SiblingItems Func[string, []BreadcrumbItem]?
-    /// Accessible name override. Nil uses the widget label or localized default.
-    var AccessibilityName string?
-    /// Receives the widget input, the path segment, and the prepared content, and returns the replacement content. Nil uses the default composition.
-    /// Hosts must not change state in this callback.
-    /// Return a fresh element or the supplied default.
-    var CreateItem Func[BreadcrumbInput, BreadcrumbItem, Blob, Blob]?
+/// Displays a keyboard-navigable path trail that collapses overflowing middle segments into a menu and supports optional sibling menus.
+public data struct Breadcrumb {
+    private var key string?
+    private var handle ElementHandle?
+    private var items IReadOnlyList[BreadcrumbItem]?
+    private var onSelect Callback[string]
+    private var keepStart int32?
+    private var keepEnd int32?
+    private var siblingItems Func[string, IReadOnlyList[BreadcrumbItem]]?
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
+    private var itemStyle Style?
+
+    /// Creates an empty breadcrumb trail.
+    public init() { }
+
+    /// Creates a breadcrumb trail with path items and an optional selection callback.
+    public init(items IReadOnlyList[BreadcrumbItem], onSelect Callback[string] = default(Callback[string])) {
+        this.items = items
+        this.onSelect = onSelect
+    }
+
+    /// Gets the reconciliation key for the mounted breadcrumb cell.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets the element handle bound to the root row container.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets the ordered path segments from root to current location. IDs must be nonempty and unique.
+    public prop Items IReadOnlyList[BreadcrumbItem]? {
+        get -> items;
+        init -> items = value
+    }
+    /// Gets the callback invoked with the identifier of a selected ancestor or sibling segment.
+    public prop OnSelect Callback[string] {
+        get -> onSelect;
+        init -> onSelect = value
+    }
+    /// Gets the number of leading segments kept visible when collapsing overflow. Nil uses 1.
+    public prop KeepStart int32? {
+        get -> keepStart;
+        init -> keepStart = value
+    }
+    /// Gets the number of trailing segments kept visible when collapsing overflow. Nil uses 2.
+    public prop KeepEnd int32? {
+        get -> keepEnd;
+        init -> keepEnd = value
+    }
+    /// Gets an optional callback returning sibling destinations for a segment identifier.
+    public prop SiblingItems Func[string, IReadOnlyList[BreadcrumbItem]]? {
+        get -> siblingItems;
+        init -> siblingItems = value
+    }
+    /// Gets the accessible name for the breadcrumb group. Nil uses "Breadcrumb".
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets additional style classes merged onto the root row.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets an optional style override applied through BasedOn on the root row.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+    /// Gets an optional style override applied through BasedOn on each interactive segment button.
+    public prop ItemStyle Style? {
+        get -> itemStyle;
+        init -> itemStyle = value
+    }
+
+    /// Mounts a stateful breadcrumb cell for these props.
+    public func Build() Blob -> Cell.Mount[Breadcrumb, BreadcrumbCell](this, Key)
+
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget Breadcrumb) Blob -> widget.Build()
 }
 
-/// A keyboard-navigable path that moves hidden middle segments into a menu.
-public open class Breadcrumb : Cell[BreadcrumbInput], IDisposable {
-    private let rootHandle ElementHandle = ElementHandle()
-    private let overflowHandle ElementHandle = ElementHandle()
-    private let separatorHandle ElementHandle = ElementHandle()
+internal class BreadcrumbCell : Cell[Breadcrumb], IDisposable {
+    private let internalRootHandle ElementHandle = ElementHandle()
     private let handles Dictionary[string, ElementHandle] = Dictionary[string, ElementHandle](StringComparer.Ordinal)
     private let widths Dictionary[string, float64] = Dictionary[string, float64](StringComparer.Ordinal)
-    private var items[]BreadcrumbItem = []BreadcrumbItem{}
-    private var input BreadcrumbInput
-    private var theme Theme
+    private let orderedIds List[string] = List[string]()
+    private let visibleLinkIds List[string] = List[string]()
+    private var attachedRootHandle ElementHandle?
     private var firstHidden int32 = -1
     private var lastHidden int32 = -1
-    private var active string?
-    private var overflowId string = "overflow"
-    private var menuOpen bool
-    private var menuItems[]MenuItem = []MenuItem{}
-    private var menuAnchor ElementHandle?
+    private var focusedId string?
+    private var hasFocus bool
+    private var rightToLeft bool
+    private var cachedSpacing float64 = 4.0
+    private var cachedFontSize float64 = 14.0
+    private var cachedControlPadding float64 = 12.0
 
-    /// Subscribes to path geometry to measure overflow. Dispose the breadcrumb to release measurement subscriptions.
-    public init() {
-        rootHandle.MetricsChanged += Measure
-        overflowHandle.MetricsChanged += Measure
-        separatorHandle.MetricsChanged += Measure
+    public init() { }
+
+    protected override func Unmounting() {
+        Dispose()
     }
 
-    /// Releases path measurement subscriptions.
     public func Dispose() {
-        rootHandle.MetricsChanged -= Measure
-        overflowHandle.MetricsChanged -= Measure
-        separatorHandle.MetricsChanged -= Measure
+        if let prev = attachedRootHandle {
+            prev.MetricsChanged -= onMetricsChanged
+            attachedRootHandle = nil
+        }
         for handle in handles.Values {
-            handle.MetricsChanged -= Measure
+            handle.MetricsChanged -= onMetricsChanged
         }
     }
 
-    protected open override func Build(value BreadcrumbInput) Blob {
-        let nextTheme = Theme.Read()
-        let remeasure = nextTheme.FontSize != theme.FontSize ||
-            nextTheme.FontFamily != theme.FontFamily ||
-            nextTheme.ControlHeight != theme.ControlHeight ||
-            nextTheme.ControlPadding != theme.ControlPadding ||
-            nextTheme.Spacing != theme.Spacing ||
-            !Object.Equals(input.CreateItem, value.CreateItem)
-        input = value with{
-            KeepStart = value.KeepStart == 0 ? 1: value.KeepStart,
-            KeepEnd = value.KeepEnd == 0 ? 1: value.KeepEnd
-        }
-        theme = nextTheme
-        let next = value.Items ?? []BreadcrumbItem{}
-        if !Object.ReferenceEquals(items, next) || remeasure {
-            items = next
+    protected override func Build() Blob {
+        let tokens = WidgetStyles.Read()
+        let props = Props
+        rightToLeft = tokens.RightToLeft
+
+        let effectiveRoot = props.Handle ?? internalRootHandle
+        attachRootHandle(effectiveRoot)
+
+        let metricsChanged = tokens.FontSize != cachedFontSize
+        || tokens.Spacing != cachedSpacing
+        || tokens.ControlPadding != cachedControlPadding
+        cachedFontSize = tokens.FontSize
+        cachedSpacing = tokens.Spacing
+        cachedControlPadding = tokens.ControlPadding
+
+        let items IReadOnlyList[BreadcrumbItem] = props.Items ?? []BreadcrumbItem{}
+        let idsChanged = haveIdsChanged(items)
+        if idsChanged || metricsChanged {
             for handle in handles.Values {
-                handle.MetricsChanged -= Measure
+                handle.MetricsChanged -= onMetricsChanged
             }
             handles.Clear()
             widths.Clear()
-            let ids = HashSet[string](StringComparer.Ordinal)
-            for item in items {
-                if String.IsNullOrEmpty(item.Id) || !ids.Add(item.Id!!) {
+            orderedIds.Clear()
+            let seen = HashSet[string](StringComparer.Ordinal)
+            for index in 0 ... items.Count {
+                let id = items[index].Id
+                if String.IsNullOrEmpty(id) || !seen.Add(id) {
                     throw ArgumentException("Breadcrumb IDs must be nonempty and unique")
                 }
                 let handle = ElementHandle()
-                handle.MetricsChanged += Measure
-                handles.Add(item.Id!!, handle)
-            }
-            overflowId = "overflow"
-            while handles.ContainsKey(overflowId) {
-                overflowId += ":"
+                handle.MetricsChanged += onMetricsChanged
+                handles.Add(id, handle)
+                orderedIds.Add(id)
             }
             firstHidden = -1
             lastHidden = -1
-            menuOpen = false
         }
-        let visible = List[string]()
-        for index in 0 ... Math.Max(0, items.Length - 1) {
-            if index == firstHidden {
-                visible.Add(overflowId)
+
+        visibleLinkIds.Clear()
+        for index in 0 ... Math.Max(0, items.Count - 1) {
+            if firstHidden >= 0 && index >= firstHidden && index <= lastHidden {
+                continue
             }
-            if firstHidden < 0 || index < firstHidden || index > lastHidden {
-                visible.Add(items[index].Id!!)
-            }
+            visibleLinkIds.Add(items[index].Id)
         }
-        let focus = RovingFocus{Ids: visible.ToArray(), ActiveId: active, RightToLeft: theme.RightToLeft, OnMove: Move}
-        let root = Container{
-            Handle: rootHandle,
-            Direction: theme.Direction,
-            Width: Percent(100),
-            MinWidth: 0,
-            FlexDirection: FlexDirection.Row,
-            AlignItems: AlignItems.Center,
-            Gap: theme.Spacing,
+
+        var tabStop string?
+        if let currentFocused = focusedId && hasFocus && visibleLinkIds.Contains(currentFocused) {
+            tabStop = currentFocused
+        } else if visibleLinkIds.Count > 0 {
+            tabStop = visibleLinkIds[0]
+        }
+
+        let root = Row{
+            Handle: effectiveRoot,
+            DefaultStyle: tokens.BreadcrumbRootDefault,
+            Class: props.Class,
+            BasedOn: props.Style,
             Overflow: Overflow.Hidden,
-            Accessibility: Accessibility{Role: AccessibilityRole.Group, Name: value.AccessibilityName ?? theme.Text("Breadcrumb")}
+            Accessibility: Accessibility{Role: AccessibilityRole.Group, Name: props.AccessibilityName ?? "Breadcrumb",},
         }
-        for index in 0 ... items.Length {
-            if index == firstHidden {
-                root.Children.Add(
-                    Button{
-                        Key: overflowId,
-                        Handle: overflowHandle,
-                        FlexShrink: 0,
-                        MinHeight: theme.ControlHeight,
-                        Padding: Edges(theme.Spacing, theme.ControlPadding),
-                        TabStop: focus.TabStop(overflowId),
-                        OnClick: OpenOverflow,
-                        OnFocus: (e FocusEvent) -> {
-                            if active != overflowId {
-                                active = overflowId
-                                Rebuild()
-                            }
-                        },
-                        OnKeyDown: (e KeyEvent) -> focus.Handle(e),
-                        BackgroundColor: Color.Transparent,
-                        TransitionMs: theme.TransitionMs,
-                        TransitionEasing: Easing.EaseOut,
-                        TransitionProperties: theme.InteractionTransitions,
-                        Accessibility: Accessibility{
-                            Role: AccessibilityRole.Button,
-                            Name: theme.Text("Show hidden path"),
-                            Expanded: menuOpen
-                        },
-                        Text{Content: "…", Color: theme.MutedTextColor}
+
+        let chevronPath = tokens.RightToLeft ? ControlGlyphs.ChevronLeft : ControlGlyphs.ChevronRight
+
+        for index in 0 ... items.Count {
+            if index == firstHidden && lastHidden >= firstHidden {
+                let hiddenEntries = List[MenuItem]()
+                for hiddenIdx in firstHidden ... lastHidden + 1 {
+                    let hiddenItem = items[hiddenIdx]
+                    hiddenEntries.Add(
+                        MenuItem{Id: hiddenItem.Id, Label: hiddenItem.Label ?? hiddenItem.Id, Leading: hiddenItem.Icon,}
+                    )
+                }
+                root.Add(
+                    MenuButton{
+                        Key: "overflow",
+                        Trigger: Text{Content: "…"},
+                        Class: "ghost",
+                        Items: hiddenEntries.ToArray(),
+                        OnSelect: props.OnSelect,
+                        AccessibilityName: "Show hidden path",
+                        Style: tokens.BreadcrumbLinkDefault,
+                    }.Build()
+                )
+                root.Add(
+                    Container{
+                        Key: "overflow-sep",
+                        FlexShrink: 0.0,
+                        Color: tokens.MutedText,
+                        Accessibility: Accessibility{Hidden: true},
+                        ControlGlyphs.Icon(chevronPath, 14.0),
                     }
                 )
-                theme.ApplyInteraction(root.Children[root.Children.Count - 1], InteractionFamily.Button)
-                WidgetKeyBindings.BindActivation(root.Children[root.Children.Count - 1])
-                AddChevron(root)
             }
             if firstHidden >= 0 && index >= firstHidden && index <= lastHidden {
                 continue
             }
+
             let item = items[index]
-            let id = item.Id!!
-            let current = index == items.Length - 1
-            let label = Container{
-                FlexDirection: FlexDirection.Row,
-                AlignItems: AlignItems.Center,
-                Gap: theme.Spacing,
-                Text{
-                    Content: item.Label ?? id,
-                    FontFamily: theme.FontFamily,
-                    FontSize: theme.FontSize,
-                    Color: current ? theme.TextColor: theme.LinkColor,
-                    TextWrap: TextWrap.NoWrap,
-                    TextTrimming: TextTrimming.Ellipsis
-                }
-            }
-            if let icon = item.Icon {
-                label.Children.Insert(0, icon)
-            }
-            let content = input.CreateItem?.Invoke(input, item, label) ?? label
-            if current {
-                root.Children.Add(
-                    Container{
-                        Key: id,
-                        Handle: handles[id],
-                        MinWidth: 0,
-                        FlexShrink: widths.Count == items.Length ? 1: 0,
-                        Accessibility: Accessibility{
-                            Role: AccessibilityRole.Text,
-                            Name: item.Label ?? id,
-                            Description: theme.Text("Current location")
-                        },
-                        content
-                    }
-                )
-            } else {
-                let button = Button{
+            let id = item.Id
+            let label = item.Label ?? id
+            let isCurrent = index == items.Count - 1
+
+            if isCurrent {
+                let currentRow = Row{
                     Key: id,
                     Handle: handles[id],
-                    FlexShrink: 0,
-                    MinHeight: theme.ControlHeight,
-                    Padding: Edges(theme.Spacing, theme.ControlPadding),
-                    BackgroundColor: Color.Transparent,
-                    TabStop: focus.TabStop(id),
-                    OnClick: () -> InvokeInputCallback(input.OnSelect, id),
-                    OnFocus: (e FocusEvent) -> {
-                        if active != id {
-                            active = id
-                            Rebuild()
-                        }
-                    },
-                    OnKeyDown: (e KeyEvent) -> focus.Handle(e),
-                    TransitionMs: theme.TransitionMs,
-                    TransitionEasing: Easing.EaseOut,
-                    TransitionProperties: theme.InteractionTransitions,
-                    Accessibility: Accessibility{Role: AccessibilityRole.Link, Name: item.Label ?? id},
-                    content
+                    AlignItems: AlignItems.Center,
+                    Gap: tokens.Spacing,
+                    MinWidth: 0.0,
+                    FlexShrink: 1.0,
                 }
-                theme.ApplyInteraction(button, InteractionFamily.Button)
-                WidgetKeyBindings.BindActivation(button)
-                root.Children.Add(button)
-            }
-            if value.SiblingItems != nil && !current {
-                let sibling = Button{
-                    Handle: index == 0 ? separatorHandle: nil,
-                    FlexShrink: 0,
-                    MinHeight: theme.ControlHeight,
-                    Padding: Edges(theme.Spacing, theme.ControlPadding),
-                    BackgroundColor: Color.Transparent,
-                    TransitionMs: theme.TransitionMs,
-                    TransitionEasing: Easing.EaseOut,
-                    TransitionProperties: theme.InteractionTransitions,
-                    Accessibility: Accessibility{
-                        Role: AccessibilityRole.Button,
-                        Name: theme.Text("Locations in {0}", item.Label ?? id)
-                    },
-                    OnClick: () -> OpenSiblings(id),
-                    Text{Content: "›", Color: theme.MutedTextColor}
+                if let icon = item.Icon {
+                    currentRow.Add(icon)
                 }
-                theme.ApplyInteraction(sibling, InteractionFamily.Button)
-                WidgetKeyBindings.BindActivation(sibling)
-                root.Children.Add(sibling)
-            } else if index < items.Length - 1 {
-                AddChevron(root)
-            }
-        }
-        return Container{
-            MinWidth: 0,
-            Width: Percent(100),
-            root,
-            Cell.Mount[MenuInput, Menu](
-                "path-menu",
-                MenuInput{
-                    Open: menuOpen,
-                    Anchor: menuAnchor,
-                    Items: menuItems,
-                    AccessibilityName: theme.Text("Path locations"),
-                    OnClick: (id string) -> InvokeInputCallback(input.OnSelect, id),
-                    OnOpenChange: (isOpen bool) -> {
-                        menuOpen = isOpen
-                        Rebuild()
+                currentRow.Add(
+                    Text{
+                        Content: label,
+                        FontWeight: float64(tokens.LabelFontWeight),
+                        TextWrap: TextWrap.NoWrap,
+                        TextTrimming: TextTrimming.Ellipsis,
+                        MinWidth: 0.0,
+                        FlexShrink: 1.0,
+                        Accessibility: Accessibility{
+                            Role: AccessibilityRole.Text,
+                            Name: label,
+                            Description: "Current location",
+                        },
                     }
+                )
+                root.Add(currentRow)
+            } else {
+                let link = Button{
+                    Key: id,
+                    Handle: handles[id],
+                    DefaultStyle: tokens.BreadcrumbLinkDefault,
+                    Class: "ghost",
+                    BasedOn: tokens.BreadcrumbLinkLayout,
+                    FlexShrink: 0.0,
+                    TabStop: id == tabStop,
+                    Cursor: Cursor.Pointer,
+                    OnClick: Callback(() -> Props.OnSelect.Invoke(id)),
+                    OnFocus: (_ FocusEvent) -> onItemFocus(id),
+                    OnBlur: (_ FocusEvent) -> onItemBlur(id),
+                    OnKeyDown: (e KeyEvent) -> handleLinkKey(id, e),
+                    Accessibility: Accessibility{Role: AccessibilityRole.Link, Name: label},
                 }
-            )
-        }
-    }
+                if let istyle = props.ItemStyle {
+                    link.BasedOn = istyle
+                }
+                if let icon = item.Icon {
+                    link.Add(icon)
+                }
+                link.Add(
+                    Text{
+                        Content: label,
+                        TextWrap: TextWrap.NoWrap,
+                        TextTrimming: TextTrimming.Ellipsis,
+                        MinWidth: 0.0,
+                        FlexShrink: 1.0,
+                    }
+                )
+                root.Add(link)
 
-    private func AddChevron(root Container) {
-        root.Children.Add(
-            Text{
-                Handle: root.Children.Count == 1 ? separatorHandle: nil,
-                Content: "›",
-                FlexShrink: 0,
-                Color: theme.MutedTextColor,
-                Accessibility: Accessibility{Hidden: true}
+                if let getSiblings = props.SiblingItems {
+                    let rawSiblings IReadOnlyList[BreadcrumbItem] = getSiblings.Invoke(id) ?? []BreadcrumbItem{}
+                    let siblingMenuItems = [rawSiblings.Count]MenuItem
+                    for sIdx in 0 ... rawSiblings.Count {
+                        let sib = rawSiblings[sIdx]
+                        siblingMenuItems[sIdx] = MenuItem{Id: sib.Id, Label: sib.Label ?? sib.Id, Leading: sib.Icon,}
+                    }
+                    root.Add(
+                        MenuButton{
+                            Key: "sep:" + id,
+                            Trigger: ControlGlyphs.Icon(chevronPath, 14.0),
+                            Class: "ghost",
+                            Disabled: siblingMenuItems.Length == 0,
+                            Items: siblingMenuItems,
+                            OnSelect: props.OnSelect,
+                            AccessibilityName: "Locations in ${label}",
+                            Style: tokens.BreadcrumbLinkDefault,
+                        }.Build()
+                    )
+                } else {
+                    root.Add(
+                        Container{
+                            Key: "sep:" + id,
+                            FlexShrink: 0.0,
+                            Color: tokens.MutedText,
+                            Accessibility: Accessibility{Hidden: true},
+                            ControlGlyphs.Icon(chevronPath, 14.0),
+                        }
+                    )
+                }
             }
-        )
-    }
-
-    private func Move(id string) {
-        active = id
-        if id == overflowId {
-            overflowHandle.Focus()
-        } else {
-            handles[id].Focus()
         }
-        Rebuild()
+
+        return root
     }
 
-    private func OpenOverflow() {
-        let entries = List[MenuItem]()
-        for index in firstHidden ... lastHidden + 1 {
-            let item = items[index]
-            entries.Add(MenuItem{Id: item.Id, Label: item.Label})
-        }
-        menuItems = entries.ToArray()
-        menuAnchor = overflowHandle
-        menuOpen = true
-        Rebuild()
-    }
-
-    private func OpenSiblings(id string) {
-        let entries = List[MenuItem]()
-        for item in input.SiblingItems?.Invoke(id) ?? []BreadcrumbItem{} {
-            entries.Add(MenuItem{Id: item.Id, Label: item.Label})
-        }
-        menuItems = entries.ToArray()
-        menuAnchor = handles[id]
-        menuOpen = entries.Count > 0
-        Rebuild()
-    }
-
-    private func Measure(metrics ElementMetrics) {
-        if !rootHandle.IsMounted || rootHandle.ContentBox.Width <= 0 {
+    private func attachRootHandle(handle ElementHandle) {
+        if Object.ReferenceEquals(attachedRootHandle, handle) {
             return
         }
-        let measured = widths.Count == items.Length
-        for item in items {
-            let handle = handles[item.Id!!]
-            if handle.IsMounted && handle.BorderBox.Width > 0 && !widths.ContainsKey(item.Id!!) {
-                widths.Add(item.Id!!, handle.BorderBox.Width)
+        if let prev = attachedRootHandle {
+            prev.MetricsChanged -= onMetricsChanged
+        }
+        attachedRootHandle = handle
+        handle.MetricsChanged += onMetricsChanged
+    }
+
+    private func haveIdsChanged(items IReadOnlyList[BreadcrumbItem]) bool {
+        if orderedIds.Count != items.Count {
+            return true
+        }
+        for index in 0 ... items.Count {
+            if orderedIds[index] != items[index].Id {
+                return true
             }
         }
-        if widths.Count != items.Length {
+        return false
+    }
+
+    private func onMetricsChanged(metrics ElementMetrics) {
+        let rootHandle = attachedRootHandle ?? internalRootHandle
+        if !rootHandle.IsMounted || rootHandle.ContentBox.Width <= 0.0 {
             return
         }
-        let gap = theme.Spacing * 2 + (separatorHandle.IsMounted ? separatorHandle.BorderBox.Width: theme.FontSize)
-        var total = Math.Max(0, items.Length - 1) * gap
-        for item in items {
-            total += widths[item.Id!!]
+        let items IReadOnlyList[BreadcrumbItem] = Props.Items ?? []BreadcrumbItem{}
+        if items.Count == 0 {
+            return
         }
-        var start = -1
-        var end = -1
-        if total > rootHandle.ContentBox.Width && items.Length > 2 {
-            start = Math.Clamp(input.KeepStart, 1, items.Length - 2)
-            end = items.Length - Math.Clamp(input.KeepEnd, 1, items.Length - start - 1) - 1
-            let overflowWidth = overflowHandle.IsMounted ? overflowHandle.BorderBox.Width: theme.FontSize + theme.ControlPadding * 2
-            var shown = total + overflowWidth + gap
-            for index in start ... end + 1 {
-                shown -= widths[items[index].Id!!] + gap
-            }
-            while shown > rootHandle.ContentBox.Width && end < items.Length - 2 {
-                end++
-                shown -= widths[items[end].Id!!] + gap
-            }
-            while shown > rootHandle.ContentBox.Width && start > 1 {
-                start--
-                shown -= widths[items[start].Id!!] + gap
+        for index in 0 ... items.Count {
+            let id = items[index].Id
+            if handles.TryGetValue(id, out var handle) && handle.IsMounted && handle.BorderBox.Width > 0.0
+            && !widths.ContainsKey(id) {
+                widths.Add(id, handle.BorderBox.Width)
             }
         }
-        if !measured || start != firstHidden || end != lastHidden {
-            firstHidden = start
-            lastHidden = end
+        if widths.Count != items.Count {
+            return
+        }
+
+        let keepStart = Math.Max(1, Props.KeepStart ?? 1)
+        let keepEnd = Math.Max(1, Props.KeepEnd ?? 2)
+        let sepWidth = Props.SiblingItems != nil ? 28.0 : 14.0
+        let gapPerSegment = cachedSpacing * 2.0 + sepWidth
+        var total = float64(Math.Max(0, items.Count - 1)) * gapPerSegment
+        for index in 0 ... items.Count {
+            total += widths[items[index].Id]
+        }
+
+        let availableWidth = rootHandle.ContentBox.Width
+        var nextStart = -1
+        var nextEnd = -1
+        if total > availableWidth && items.Count > keepStart + keepEnd {
+            nextStart = Math.Clamp(keepStart, 1, items.Count - 2)
+            nextEnd = items.Count - Math.Clamp(keepEnd, 1, items.Count - nextStart - 1) - 1
+            let overflowWidth = cachedFontSize + cachedControlPadding * 2.0
+            var shown = total + overflowWidth + gapPerSegment
+            for index in nextStart ... nextEnd + 1 {
+                shown -= widths[items[index].Id] + gapPerSegment
+            }
+            while shown > availableWidth && nextEnd < items.Count - 2 {
+                nextEnd++
+                shown -= widths[items[nextEnd].Id] + gapPerSegment
+            }
+            while shown > availableWidth && nextStart > 1 {
+                nextStart--
+                shown -= widths[items[nextStart].Id] + gapPerSegment
+            }
+        }
+
+        if nextStart != firstHidden || nextEnd != lastHidden {
+            firstHidden = nextStart
+            lastHidden = nextEnd
             Rebuild()
         }
     }
-}
 
-/// A breadcrumb for file paths with optional sibling location menus.
-public class PathBar : Breadcrumb {
-    protected override func Build(input BreadcrumbInput) Blob -> base.Build(
-        input with{AccessibilityName = input.AccessibilityName ?? Theme.Read().Text("Path")}
-    )
+    private func handleLinkKey(id string, e KeyEvent) bool {
+        if e.Modifiers.HasCtrl || e.Modifiers.HasAlt || e.Modifiers.HasSuper {
+            return false
+        }
+        var current = -1
+        for index in 0 ... visibleLinkIds.Count {
+            if visibleLinkIds[index] == id {
+                current = index
+                break
+            }
+        }
+        if current < 0 {
+            return false
+        }
+        let next = RovingFocus.Next[string](
+            visibleLinkIds,
+            current,
+            e.Key,
+            AccessibilityOrientation.Horizontal,
+            true,
+            (_ string) -> false,
+            rightToLeft
+        )
+        if next < 0 {
+            return false
+        }
+        e.PreventDefault()
+        e.StopPropagation()
+        let nextId = visibleLinkIds[next]
+        focusedId = nextId
+        hasFocus = true
+        if handles.TryGetValue(nextId, out var handle) {
+            let _ = handle.Focus()
+        }
+        Rebuild()
+        return true
+    }
+
+    private func onItemFocus(id string) {
+        if hasFocus && focusedId == id {
+            SkipRebuild()
+            return
+        }
+        focusedId = id
+        hasFocus = true
+    }
+
+    private func onItemBlur(id string) {
+        if !hasFocus || focusedId != id {
+            SkipRebuild()
+            return
+        }
+        hasFocus = false
+    }
 }

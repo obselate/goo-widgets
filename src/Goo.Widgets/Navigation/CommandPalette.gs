@@ -1,396 +1,590 @@
-package Goo.Widgets.Navigation
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
-import Goo.Widgets.Icons
-import Goo.Widgets.Inputs
-import Goo.Widgets.Layout
 import System
 import System.Collections.Generic
 
-/// A command with optional grouping, description and shortcut.
-/// Configure callbacks edit only the supplied fresh element. Create callbacks return a fresh element or the supplied default.
-/// Changing a widget-owned scalar throws. Set its input value instead.
+/// Describes one actionable command entry in a CommandPalette.
 public data struct CommandItem {
-    /// Stable, nonempty identity. Keep it unique within the collection.
-    var Id string
-    /// Required visible command name, used for matching and accessibility.
-    var Label string
-    /// Secondary information shown with the item. Nil omits it.
-    var Detail string?
-    /// Group identity for this command. Nil leaves the command ungrouped.
-    var GroupId string?
-    /// Display-only keyboard chord. Nil omits the shortcut label.
-    var Shortcut KeyBinding?
-    /// Content before the label. Nil leaves this slot empty.
-    var Leading Blob?
-    /// Rejects user interaction and applies disabled presentation. False permits interaction.
-    var Disabled bool
+    private var id string = ""
+    private var label string = ""
+    private var detail string?
+    private var groupId string?
+    private var shortcut string?
+    private var leading Blob?
+    private var disabled bool
+
+    /// Creates an empty command item.
+    public init() { }
+
+    /// Creates a command item with a stable identifier, visible label, and optional shortcut, detail, and group.
+    public init(id string, label string, shortcut string? = nil, detail string? = nil, groupId string? = nil) {
+        this.id = id
+        this.label = label
+        this.shortcut = shortcut
+        this.detail = detail
+        this.groupId = groupId
+    }
+
+    /// Gets the stable, nonempty identifier unique within the command palette.
+    public prop Id string {
+        get -> id;
+        init -> id = value
+    }
+    /// Gets the visible command label used for fuzzy matching and accessibility.
+    public prop Label string {
+        get -> label;
+        init -> label = value
+    }
+    /// Gets optional secondary description text shown alongside the label and included in search matching.
+    public prop Detail string? {
+        get -> detail;
+        init -> detail = value
+    }
+    /// Gets the optional group identifier placing this command under a named CommandGroup when the query is empty.
+    public prop GroupId string? {
+        get -> groupId;
+        init -> groupId = value
+    }
+    /// Gets an optional display-only keyboard shortcut string formatted with Kbd.
+    public prop Shortcut string? {
+        get -> shortcut;
+        init -> shortcut = value
+    }
+    /// Gets optional leading icon or visual content rendered before the label.
+    public prop Leading Blob? {
+        get -> leading;
+        init -> leading = value
+    }
+    /// Gets whether this command rejects activation and renders in a disabled state.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
 }
 
-/// A named section shown when the query is empty.
+/// Describes a named command section displayed when the CommandPalette query is empty.
 public data struct CommandGroup {
-    /// Stable, nonempty identity. Keep it unique within the collection.
-    var Id string
-    /// Required heading for the command group.
-    var Label string
+    private var id string = ""
+    private var label string = ""
+
+    /// Creates an empty command group.
+    public init() { }
+
+    /// Creates a command group with a stable identifier and visible heading label.
+    public init(id string, label string) {
+        this.id = id
+        this.label = label
+    }
+
+    /// Gets the stable, nonempty group identifier unique within the palette.
+    public prop Id string {
+        get -> id;
+        init -> id = value
+    }
+    /// Gets the visible section heading label.
+    public prop Label string {
+        get -> label;
+        init -> label = value
+    }
 }
 
-/// Controlled modal commands. Query and Open remain host-owned.
-public data struct CommandPaletteInput {
-    /// Commands available for matching and activation. Nil supplies no commands. IDs must be stable and unique.
-    var Items[]?CommandItem
-    /// Named command groups shown for an empty query. Nil supplies no group headings.
-    var Groups[]?CommandGroup
-    /// Filter text. Nil uses an empty query.
-    var Query string?
-    /// Receives the new query string after a user edit. Nil ignores the notification.
-    var OnQueryChange Action[string]?
-    /// Recent command IDs in preferred order. Nil supplies no recent commands.
-    var RecentIds[]?string
-    /// Controlled visibility. False hides the popup.
-    var Open bool
-    /// Requests visibility changes after user dismissal or activation. Nil ignores the request.
-    var OnOpenChange Action[bool]?
-    /// Receives the activated item ID. Nil ignores activation.
-    var OnClick Action[string]?
-    /// Accessible name override. Nil uses the widget label or localized default.
-    var AccessibilityName string?
-    /// Hint shown while the entry is empty. Nil uses the widget default text.
-    var Placeholder string?
-    /// Dialog width. Nil uses 560 logical pixels.
-    var Width Length?
-    /// Maximum height. Nil fits the results, limited by the window.
-    var Height Length?
-    /// Configures the fresh item before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// The widget does not replace configured metadata or children.
-    var ConfigureItem Action[CommandPaletteInput, CommandItem, FuzzyMatchResult, Button]?
+/// Displays a modal fuzzy-searchable command palette with grouped empty-query sections and keyboard navigation.
+public data struct CommandPalette {
+    private var key string?
+    private var isOpen bool
+    private var items IReadOnlyList[CommandItem]?
+    private var groups IReadOnlyList[CommandGroup]?
+    private var recentIds IReadOnlyList[string]?
+    private var query string?
+    private var placeholder string?
+    private var emptyText string?
+    private var onQueryChange Callback[string]
+    private var onSelect Callback[string]
+    private var onOpenChange Callback[bool]
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
+    private var itemStyle Style?
+
+    /// Creates a closed, empty command palette.
+    public init() { }
+
+    /// Creates a command palette with open state, command items, and optional selection and open-change callbacks.
+    public init(
+        isOpen bool,
+        items IReadOnlyList[CommandItem],
+        onSelect Callback[string] = default(Callback[string]),
+        onOpenChange Callback[bool] = default(Callback[bool])
+    ) {
+        this.isOpen = isOpen
+        this.items = items
+        this.onSelect = onSelect
+        this.onOpenChange = onOpenChange
+    }
+
+    /// Gets the reconciliation key for the mounted command palette cell.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets whether the command palette modal overlay is open.
+    public prop Open bool {
+        get -> isOpen;
+        init -> isOpen = value
+    }
+    /// Gets the available commands with unique, nonempty identifiers.
+    public prop Items IReadOnlyList[CommandItem]? {
+        get -> items;
+        init -> items = value
+    }
+    /// Gets named sections shown when the query is empty.
+    public prop Groups IReadOnlyList[CommandGroup]? {
+        get -> groups;
+        init -> groups = value
+    }
+    /// Gets recently executed command identifiers shown first when the query is empty.
+    public prop RecentIds IReadOnlyList[string]? {
+        get -> recentIds;
+        init -> recentIds = value
+    }
+    /// Gets the controlled filter query. When nil and OnQueryChange is empty, the palette manages query state locally.
+    public prop Query string? {
+        get -> query;
+        init -> query = value
+    }
+    /// Gets the search input placeholder text. Nil uses "Type a command...".
+    public prop Placeholder string? {
+        get -> placeholder;
+        init -> placeholder = value
+    }
+    /// Gets the message shown when no commands match the current query. Nil uses "No matching commands".
+    public prop EmptyText string? {
+        get -> emptyText;
+        init -> emptyText = value
+    }
+    /// Gets the callback invoked when the user edits the filter query.
+    public prop OnQueryChange Callback[string] {
+        get -> onQueryChange;
+        init -> onQueryChange = value
+    }
+    /// Gets the callback invoked with the activated command identifier.
+    public prop OnSelect Callback[string] {
+        get -> onSelect;
+        init -> onSelect = value
+    }
+    /// Gets the callback invoked when the palette requests opening or closing.
+    public prop OnOpenChange Callback[bool] {
+        get -> onOpenChange;
+        init -> onOpenChange = value
+    }
+    /// Gets the accessible name override for the dialog and results list.
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets additional style classes merged onto the dialog surface.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets an optional style override applied through BasedOn on the dialog surface.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+    /// Gets an optional style override applied through BasedOn on each command result button.
+    public prop ItemStyle Style? {
+        get -> itemStyle;
+        init -> itemStyle = value
+    }
+
+    /// Mounts a stateful command palette cell for these props.
+    public func Build() Blob -> Cell.Mount[CommandPalette, CommandPaletteCell](this, Key)
+
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget CommandPalette) Blob -> widget.Build()
 }
 
-/// Fuzzy-ranked command search with recent groups and keyboard activation.
-public open class CommandPalette : Cell[CommandPaletteInput] {
-    private let viewport ElementHandle = ElementHandle()
-    private let commands Dictionary[string, CommandItem] = Dictionary[string, CommandItem](StringComparer.Ordinal)
-    private let ranked List[FuzzyMatchItem[int32]] = List[FuzzyMatchItem[int32]]()
-    private let indices List[int32] = List[int32]()
-    private let priorIds List[string] = List[string]()
-    private let headers Dictionary[string, string] = Dictionary[string, string](StringComparer.Ordinal)
-    private let ordered List[string] = List[string]()
-    private var current CommandPaletteInput
+internal data struct CommandPaletteRow {
+    internal var Key string
+    internal var Heading string?
+    internal var Command CommandItem
+    internal var IsHeading bool
+}
+
+internal class CommandPaletteCell : Cell[CommandPalette] {
+    private let entryHandle ElementHandle = ElementHandle()
+    private let listHandle ElementHandle = ElementHandle()
+    private let commandById Dictionary[string, CommandItem] = Dictionary[string, CommandItem](StringComparer.Ordinal)
+    private var localQuery string = ""
     private var activeId string?
     private var priorQuery string?
     private var wasOpen bool
+    private var rows[]CommandPaletteRow = []CommandPaletteRow{}
+    private var rowPositions Dictionary[string, int32] = Dictionary[string, int32](StringComparer.Ordinal)
+    private var version int64
 
-    protected override func Build(input CommandPaletteInput) Blob {
-        current = input
-        if !input.Open {
+    public init() { }
+
+    protected override func Build() Blob {
+        let props = Props
+        if !props.Open {
+            localQuery = ""
+            activeId = nil
+            priorQuery = nil
             wasOpen = false
-            return Cell.Mount[ModalDialog, ModalDialogHost]("dialog", ModalDialog{})
+            rows = []CommandPaletteRow{}
+            rowPositions.Clear()
+            commandById.Clear()
+            return Container{Display: Display.None, Accessibility: Accessibility{Hidden: true}}
         }
-        let theme = Theme.Read()
-        let query = input.Query ?? ""
-        let items = input.Items ?? []CommandItem{}
-        var changedIds = priorIds.Count != items.Length
-        if !changedIds {
-            for index in 0 ... items.Length {
-                if priorIds[index] != items[index].Id {
-                    changedIds = true
-                    break
-                }
+
+        let tokens = WidgetStyles.Read()
+        let isControlledQuery = props.Query != nil || !props.OnQueryChange.IsEmpty
+        let query = isControlledQuery ? (props.Query ?? "") : localQuery
+        let items IReadOnlyList[CommandItem] = props.Items ?? []CommandItem{}
+
+        commandById.Clear()
+        for index in 0 ... items.Count {
+            let item = items[index]
+            if String.IsNullOrEmpty(item.Id) || !commandById.TryAdd(item.Id, item) {
+                throw ArgumentException("Command IDs must be nonempty and unique")
             }
         }
-        if changedIds {
-            commands.Clear()
-            priorIds.Clear()
-            for item in items {
-                if String.IsNullOrEmpty(item.Id) || item.Id.Contains('\0') || !commands.TryAdd(item.Id, item) {
-                    throw ArgumentException("Command IDs must be nonempty and unique")
-                }
-                priorIds.Add(item.Id)
-            }
-        } else {
-            for item in items {
-                commands[item.Id] = item
-            }
-        }
-        headers.Clear()
-        ordered.Clear()
-        ranked.Clear()
-        indices.Clear()
-        for index in 0 ... items.Length {
-            if let match = FuzzyMatch.Match(query, items[index].Label, false) {
-                ranked.Add(FuzzyMatchItem[int32]{Item: index, Match: match, Order: index})
-            }
-        }
-        ranked.Sort((a FuzzyMatchItem[int32], b FuzzyMatchItem[int32]) -> {
-            let score = b.Match.Score.CompareTo(a.Match.Score)
-            return score == 0 ? a.Order.CompareTo(b.Order): score
-        })
-        for match in ranked {
-            indices.Add(match.Item)
-        }
+
+        let rowList = List[CommandPaletteRow]()
         if query.Length == 0 {
             let seen = HashSet[string](StringComparer.Ordinal)
-            AddHeader("recent", theme.Text("Recent"))
-            for id in input.RecentIds ?? []string{} {
-                if commands.ContainsKey(id) && seen.Add(id) {
-                    AddCommand(commands[id])
-                }
-            }
-            RemoveEmptyHeader()
-            let groups = HashSet[string](StringComparer.Ordinal)
-            for group in input.Groups ?? []CommandGroup{} {
-                if String.IsNullOrEmpty(group.Id) || !groups.Add(group.Id) {
-                    throw ArgumentException("Command group IDs must be nonempty and unique")
-                }
-                AddHeader("group-" + group.Id, group.Label)
-                for match in ranked {
-                    if items[match.Item].GroupId == group.Id && seen.Add(items[match.Item].Id) {
-                        AddCommand(items[match.Item])
+            if let recents = props.RecentIds {
+                let recentCommands = List[CommandItem]()
+                for index in 0 ... recents.Count {
+                    let recentId = recents[index]
+                    if commandById.TryGetValue(recentId, out var recentCmd) && seen.Add(recentId) {
+                        recentCommands.Add(recentCmd)
                     }
                 }
-                RemoveEmptyHeader()
-            }
-            if ordered.Count > 0 {
-                AddHeader("commands", theme.Text("Commands"))
-            }
-            for match in ranked {
-                if seen.Add(items[match.Item].Id) {
-                    AddCommand(items[match.Item])
+                if recentCommands.Count > 0 {
+                    rowList.Add(CommandPaletteRow{Key: "hdr:recent", Heading: "Recent", IsHeading: true})
+                    for index in 0 ... recentCommands.Count {
+                        let cmd = recentCommands[index]
+                        rowList.Add(CommandPaletteRow{Key: "cmd:" + cmd.Id, Command: cmd})
+                    }
                 }
             }
-            RemoveEmptyHeader()
+
+            if let groups = props.Groups {
+                let seenGroups = HashSet[string](StringComparer.Ordinal)
+                for gIdx in 0 ... groups.Count {
+                    let group = groups[gIdx]
+                    if String.IsNullOrEmpty(group.Id) || !seenGroups.Add(group.Id) {
+                        throw ArgumentException("Command group IDs must be nonempty and unique")
+                    }
+                    let groupCommands = List[CommandItem]()
+                    for index in 0 ... items.Count {
+                        let item = items[index]
+                        if item.GroupId == group.Id && seen.Add(item.Id) {
+                            groupCommands.Add(item)
+                        }
+                    }
+                    if groupCommands.Count > 0 {
+                        rowList.Add(
+                            CommandPaletteRow{Key: "hdr:group:" + group.Id, Heading: group.Label, IsHeading: true}
+                        )
+                        for index in 0 ... groupCommands.Count {
+                            let cmd = groupCommands[index]
+                            rowList.Add(CommandPaletteRow{Key: "cmd:" + cmd.Id, Command: cmd})
+                        }
+                    }
+                }
+            }
+
+            let ungrouped = List[CommandItem]()
+            for index in 0 ... items.Count {
+                let item = items[index]
+                if seen.Add(item.Id) {
+                    ungrouped.Add(item)
+                }
+            }
+            if ungrouped.Count > 0 {
+                rowList.Add(CommandPaletteRow{Key: "hdr:commands", Heading: "Commands", IsHeading: true})
+                for index in 0 ... ungrouped.Count {
+                    let cmd = ungrouped[index]
+                    rowList.Add(CommandPaletteRow{Key: "cmd:" + cmd.Id, Command: cmd})
+                }
+            }
         } else {
-            for match in ranked {
-                AddCommand(items[match.Item])
+            let ranked = FuzzyMatch.Rank[CommandItem](
+                items,
+                query,
+                (item CommandItem) -> item.Label + " " + (item.Detail ?? "")
+            )
+            for index in 0 ... ranked.Length {
+                let cmd = ranked[index].Item
+                rowList.Add(CommandPaletteRow{Key: "cmd:" + cmd.Id, Command: cmd})
             }
         }
-        var active = -1
-        for index in 0 ... ordered.Count {
-            let id = ordered[index]
-            if id == activeId && !headers.ContainsKey(id) && !commands[id].Disabled {
-                active = index
+
+        rows = rowList.ToArray()
+        let nextPositions = Dictionary[string, int32](StringComparer.Ordinal)
+        var currentActiveIdx = -1
+        for index in 0 ... rows.Length {
+            let row = rows[index]
+            nextPositions[row.Key] = index
+            if !row.IsHeading && !row.Command.Disabled && row.Command.Id == activeId {
+                currentActiveIdx = index
             }
         }
-        if !wasOpen || priorQuery != query || active < 0 {
-            active = RovingFocus.Next[string](
-                ordered,
+        rowPositions = nextPositions
+        version++
+
+        if !wasOpen || priorQuery != query || currentActiveIdx < 0 {
+            let firstIdx = RovingFocus.Next[CommandPaletteRow](
+                rows,
                 -1,
                 Key.Home,
                 AccessibilityOrientation.Vertical,
                 false,
-                (id string) -> headers.ContainsKey(id) || commands[id].Disabled
+                (r CommandPaletteRow) -> r.IsHeading || r.Command.Disabled
             )
-            activeId = active < 0 ? nil: ordered[active]
+            activeId = firstIdx >= 0 ? rows[firstIdx].Command.Id : nil
         }
         priorQuery = query
         wasOpen = true
-        let inputHeight = theme.ControlHeight + theme.Spacing * 2
-        let resultIndices = indices.ToArray()
-        let grouped = List[SelectionItem]()
-        if query.Length == 0 {
-            for id in ordered {
-                let header = headers.TryGetValue(id, out var label)
-                grouped.Add(SelectionItem{
-                    Id: id,
-                    Label: header ? label: commands[id].Label,
-                    Disabled: header || commands[id].Disabled,
-                })
-            }
-        }
-        let defaultWidth Length = 560.0
-        let contentHeight = inputHeight + theme.BorderWidth * 3 + Math.Max(1, ordered.Count) * theme.ControlHeight
-        let defaultHeight Length = contentHeight
-        let height = input.Height ?? defaultHeight
-        let search = SearchList{
-            Query: query,
-            ItemCount: ordered.Count,
-            ItemAt: (index int32) -> {
-                if query.Length == 0 {
-                    return grouped[index]
-                }
-                let item = items[resultIndices[index]]
-                return SelectionItem{Id: item.Id, Label: item.Label, Disabled: item.Disabled}
-            },
-            SelectedId: activeId,
-            OnSelect: Activate,
-            Width: Percent(100),
-            Height: height.HasMagnitude && !height.IsPercent ? Math.Min(height.Magnitude, contentHeight): height,
-            RowHeight: theme.ControlHeight,
-            AccessibilityName: theme.Text("Commands"),
-            Placeholder: input.Placeholder ?? theme.Text("Search commands"),
-            OnQueryChange: value -> InvokeInputCallback(input.OnQueryChange, value),
-            ConfigureEntry: (owner SearchList, entry TextEntry) -> {
-                entry.OnKeyDown = KeyDown
-                entry.FlexGrow = 1
-                entry.BackgroundColor = Color.Transparent
-                entry.BorderTopLeftRadius = 0
-                entry.BorderTopRightRadius = Math.Max(0, theme.PanelRadius!! - theme.BorderWidth * 2)
-            },
-            ConfigureRow: (owner SearchList, item SelectionItem, button Button) -> { Row(input, item, button) },
-            CreateRoot: (owner SearchList, root Container) -> {
-                root.Children[0] = Container{
-                    Height: inputHeight,
-                    FlexShrink: 0,
-                    FlexDirection: FlexDirection.Row,
-                    AlignItems: AlignItems.Center,
-                    Gap: theme.ControlGap,
-                    PaddingStart: theme.ControlPadding,
-                    ControlIcons.Create(ControlIcon.Search, 18, theme.MutedTextColor),
-                    root.Children[0],
-                }
-                root.Children.Insert(
-                    1,
-                    Container{Height: theme.BorderWidth, FlexShrink: 0, BackgroundColor: theme.BorderColor}
-                )
-                if root.Children[2] is Virtual {
-                    root.Children[2].Handle = viewport
-                }
-                root.BorderColor = Color.Transparent
-                root.BorderRadius = theme.PanelRadius!! - theme.BorderWidth
-                root.MaxWidth = Percent(100)
-                root.FlexShrink = 1
-                return root
-            },
-        }.Build()
-        return Cell.Mount[ModalDialog, ModalDialogHost](
-            "dialog",
-            ModalDialog{
-                Open: true,
-                AccessibilityName: input.AccessibilityName ?? theme.Text("Command palette"),
-                Width: input.Width ?? defaultWidth,
-                Padding: 0,
-                Gap: 0,
-                OnOpenChange: value -> InvokeInputCallback(input.OnOpenChange, value),
-                OnCancel: () -> InvokeInputCallback(input.OnOpenChange, false),
-                Content: search,
-                Footer: Container{Height: 0, HitTestSelf: false},
-                ConfigureRoot: (dialog ModalDialog, backdrop Button, panel Container, prepared Container) -> {
-                    panel.MaxWidth = Percent(100)
-                                        prepared.Position = PositionType.Absolute
-                    prepared.Left = 0
-                    prepared.Right = 0
-                    prepared.Top = 0
-                    prepared.Bottom = 0
-                    prepared.Padding = theme.PanelPadding
-                    prepared.AlignItems = AlignItems.Center
-                    prepared.JustifyContent = JustifyContent.Center
-},
-            }
-        )
-    }
 
-    private func AddHeader(id string, label string) {
-        let key = "\0" + id
-        headers.Add(key, label)
-        ordered.Add(key)
-    }
-
-    private func RemoveEmptyHeader() {
-        if ordered.Count > 0 && headers.ContainsKey(ordered[ordered.Count - 1]) {
-            ordered.RemoveAt(ordered.Count - 1)
+        let placeholder = props.Placeholder ?? "Type a command..."
+        let searchEntry = TextEntry{
+            Key: "search",
+            Handle: entryHandle,
+            Value: query,
+            Placeholder: placeholder,
+            DefaultStyle: tokens.TextEntryDefault(false),
+            BasedOn: tokens.EmbeddedEntryReset(Density.Standard),
+            FlexGrow: 1.0,
+            MinWidth: 0.0,
+            OnChange: Callback[string]((next string) -> onQueryInput(next)),
+            OnKeyDown: (e KeyEvent) -> handleSearchKey(e),
+            Accessibility: Accessibility{Role: AccessibilityRole.SearchBox, Name: placeholder},
         }
-    }
-
-    private func AddCommand(item CommandItem) -> ordered.Add(item.Id)
-
-    private func Row(snapshot CommandPaletteInput, item SelectionItem, button Button) Blob {
-        let theme = Theme.Read()
-        let id = item.Id!!
-        if headers.TryGetValue(id, out var header) {
-            return Container{
-                Height: theme.ControlHeight,
-                Padding: Edges{Left: theme.ControlPadding, Right: theme.ControlPadding},
-                JustifyContent: JustifyContent.Center,
-                Accessibility: Accessibility{Role: AccessibilityRole.Heading, Name: header},
-                Text{Content: header, Color: theme.MutedTextColor, FontSize: theme.CaptionFontSize},
-            }
-        }
-        let command = commands[id]
-        button.TabStop = false
-        button.FontFamily = theme.FontFamily
-        button.FontSize = theme.FontSize
-        button.FontWeight = theme.FontWeight
-        button.Children.Clear()
-        if let leading = command.Leading {
-            button.Children.Add(theme.DisabledSlot(leading, theme.TextColor, command.Disabled))
-        }
-        let match = FuzzyMatch.Match(snapshot.Query ?? "", command.Label)!!
-        let label = FuzzyMatchLabel.Create(command.Label, match, command.Disabled ? theme with{LinkColor = theme.DisabledTextColor}: theme)
-        let content = Container{
-            FlexDirection: FlexDirection.Row,
+        let searchRow = Row{
+            Key: "search-row",
             AlignItems: AlignItems.Center,
-            Gap: theme.ControlGap,
-            FlexGrow: 1,
-            FlexShrink: 1,
-            MinWidth: 0,
-            label,
+            Gap: tokens.ControlGap,
+            Padding: Edges(tokens.Spacing, tokens.ControlPadding),
+            BorderWidth: Edges(0.0, 0.0, tokens.BorderWidth, 0.0),
+            BorderColor: tokens.Border,
+            FlexShrink: 0.0,
+            ControlGlyphs.Icon(ControlGlyphs.Search, 16.0, tokens.MutedText),
+            searchEntry,
         }
-        if let detail = command.Detail {
-            content.Children.Add(
+
+        let rowHeight = tokens.ControlHeight + tokens.Spacing
+        let resultsBlob Blob = if rows.Length > 0 {
+            let rowsSnapshot = rows
+            let positionsSnapshot = rowPositions
+            let activeSnapshot = activeId
+            let source = FixedRowVirtualSource(
+                rowsSnapshot.Length,
+                rowHeight,
+                version,
+                (i int32) -> rowsSnapshot[i].Key,
+                (i int32) -> buildRow(
+                    rowsSnapshot[i],
+                    !rowsSnapshot[i].IsHeading && rowsSnapshot[i].Command.Id == activeSnapshot,
+                    rowHeight,
+                    props,
+                    tokens
+                ),
+                (k string) -> positionsSnapshot.TryGetValue(k, out var idx) ? idx : -1
+            )
+            Virtual{
+                Source: source,
+                Handle: listHandle,
+                Key: "results",
+                FlexGrow: 1.0,
+                FlexBasis: 0.0,
+                MinHeight: 0.0,
+                Height: Math.Min(340.0, float64(rowsSnapshot.Length) * rowHeight),
+                OverflowX: Overflow.Hidden,
+                OverflowY: Overflow.Scroll,
+                Accessibility: Accessibility{
+                    Role: AccessibilityRole.List,
+                    Name: props.AccessibilityName ?? "Commands",
+                },
+            }
+        } else {
+            Container{
+                Key: "empty",
+                Padding: tokens.PanelPadding,
+                AlignItems: AlignItems.Center,
+                JustifyContent: JustifyContent.Center,
+                Text{
+                    Content: props.EmptyText ?? "No matching commands",
+                    DefaultStyle: tokens.MutedTextDefault,
+                    Class: "muted",
+                },
+            }
+        }
+
+        let panel = Column{
+            Key: "panel",
+            DefaultStyle: tokens.CommandPaletteSurfaceDefault,
+            Class: WidgetStyles.MergeClass("overlay", props.Class),
+            BasedOn: props.Style,
+            Accessibility: Accessibility{
+                Role: AccessibilityRole.Dialog,
+                Modal: true,
+                Name: props.AccessibilityName ?? "Command palette",
+            },
+            searchRow,
+            resultsBlob,
+        }
+
+        return Portal{
+            Key: "portal",
+            DefaultStyle: tokens.ModalPortalDefault,
+            ZIndex: 45,
+            JustifyContent: JustifyContent.Start,
+            Padding: Edges(80.0, tokens.PanelPadding, tokens.PanelPadding),
+            FocusScope: FocusScopeOptions(true, true, entryHandle),
+            OnDismiss: (_ PopupDismissReason) -> Props.OnOpenChange.Invoke(false),
+            panel,
+        }
+    }
+
+    private func buildRow(
+        row CommandPaletteRow,
+        active bool,
+        rowHeight float64,
+        props CommandPalette,
+        tokens WidgetTokens
+    ) Blob {
+        if row.IsHeading {
+            return Container{
+                DefaultStyle: tokens.CommandGroupHeaderDefault,
+                Height: rowHeight,
+                JustifyContent: JustifyContent.Center,
+                Accessibility: Accessibility{Role: AccessibilityRole.Heading, Name: row.Heading ?? ""},
+                Text{Content: row.Heading ?? "", TextWrap: TextWrap.NoWrap, TextTrimming: TextTrimming.Ellipsis,},
+            }
+        }
+
+        let item = row.Command
+        let id = item.Id
+        let btn = Button{
+            DefaultStyle: tokens.CommandRowDefault(active),
+            Class: active ? "row selected" : "row",
+            BasedOn: tokens.CommandRowLayout(Density.Standard),
+            Height: rowHeight,
+            Disabled: item.Disabled,
+            Focusable: false,
+            TabStop: false,
+            Cursor: item.Disabled ? Cursor.Default : Cursor.Pointer,
+            OnClick: item.Disabled ? Callback.Empty : Callback(() -> activateCommand(id)),
+            Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: item.Label, Selected: active,},
+        }
+        if let istyle = props.ItemStyle {
+            btn.BasedOn = istyle
+        }
+        if let leading = item.Leading {
+            btn.Add(leading)
+        }
+
+        let textGroup = Row{
+            FlexGrow: 1.0,
+            FlexShrink: 1.0,
+            MinWidth: 0.0,
+            AlignItems: AlignItems.Center,
+            Gap: tokens.ControlGap,
+            Text{
+                Content: item.Label,
+                TextWrap: TextWrap.NoWrap,
+                TextTrimming: TextTrimming.Ellipsis,
+                MinWidth: 0.0,
+                FlexShrink: 1.0,
+            },
+        }
+        if let detail = item.Detail && !String.IsNullOrEmpty(detail) {
+            textGroup.Add(
                 Text{
                     Content: detail,
-                    FontSize: theme.CaptionFontSize,
-                    Color: command.Disabled ? theme.DisabledTextColor: theme.MutedTextColor,
+                    DefaultStyle: tokens.MutedTextDefault,
+                    Class: "muted",
                     TextWrap: TextWrap.NoWrap,
                     TextTrimming: TextTrimming.Ellipsis,
-                    MinWidth: 0,
-                    FlexShrink: 1,
+                    MinWidth: 0.0,
+                    FlexShrink: 1.0,
                 }
             )
         }
-        button.Children.Add(content)
-        if let shortcut = command.Shortcut {
-            let keys = Kbd{Keys: []KeyBinding{shortcut}}.Build()
-            keys.FlexShrink = 0
-            keys.Opacity = command.Disabled ? theme.DisabledOpacity: 1.0
-            button.Children.Add(keys)
+        btn.Add(textGroup)
+
+        if let shortcut = item.Shortcut && !String.IsNullOrEmpty(shortcut) {
+            btn.Add(Kbd{Shortcut: shortcut, Style: Style{FlexShrink: 0.0}}.Build())
         }
-        snapshot.ConfigureItem?.Invoke(snapshot, command, match, button)
-        return button
+
+        return btn
     }
 
-    private func Activate(id string) {
-        if commands.ContainsKey(id) && !commands[id].Disabled {
-            InvokeInputCallback(current.OnClick, id)
-            InvokeInputCallback(current.OnOpenChange, false)
+    private func onQueryInput(next string) {
+        let value = next ?? ""
+        let isControlledQuery = Props.Query != nil || !Props.OnQueryChange.IsEmpty
+        if !isControlledQuery {
+            localQuery = value
+            Rebuild()
+        } else {
+            Props.OnQueryChange.Invoke(value)
         }
     }
 
-    private func KeyDown(event KeyEvent) {
-        if event.Key == Key.Enter || event.Key == Key.KeypadEnter {
-            event.PreventDefault()
-            event.StopPropagation()
-            if !event.Repeat && activeId != nil {
-                Activate(activeId!!)
+    private func activateCommand(id string) {
+        if commandById.TryGetValue(id, out var cmd) && !cmd.Disabled {
+            Props.OnSelect.Invoke(id)
+            Props.OnOpenChange.Invoke(false)
+        }
+    }
+
+    private func handleSearchKey(e KeyEvent) bool {
+        if e.Key == Key.Enter || e.Key == Key.KeypadEnter {
+            e.PreventDefault()
+            e.StopPropagation()
+            if !e.Repeat {
+                if let id = activeId {
+                    activateCommand(id)
+                }
             }
-            return
+            return true
         }
-        if event.Key != Key.Up && event.Key != Key.Down && event.Key != Key.Home && event.Key != Key.End {
-            return
+        if e.Modifiers.HasCtrl || e.Modifiers.HasAlt || e.Modifiers.HasSuper {
+            return false
         }
-        var index = -1
-        for i in 0 ... ordered.Count {
-            if ordered[i] == activeId {
-                index = i
+        if e.Key != Key.Up && e.Key != Key.Down && e.Key != Key.Home && e.Key != Key.End {
+            return false
+        }
+        var current = -1
+        for index in 0 ... rows.Length {
+            let row = rows[index]
+            if !row.IsHeading && row.Command.Id == activeId {
+                current = index
                 break
             }
         }
-        let next = RovingFocus.Next[string](
-            ordered,
-            index,
-            event.Key,
+        let next = RovingFocus.Next[CommandPaletteRow](
+            rows,
+            current,
+            e.Key,
             AccessibilityOrientation.Vertical,
             true,
-            (id string) -> headers.ContainsKey(id) || commands[id].Disabled
+            (r CommandPaletteRow) -> r.IsHeading || r.Command.Disabled
         )
-        event.PreventDefault()
-        event.StopPropagation()
+        e.PreventDefault()
+        e.StopPropagation()
         if next >= 0 {
-            activeId = ordered[next]
-            viewport.ScrollToItem(activeId!!)
+            let nextId = rows[next].Command.Id
+            activeId = nextId
+            let _ = listHandle.ScrollToItem("cmd:" + nextId, ScrollAlignment.Nearest, true)
             Rebuild()
         }
+        return true
     }
 }

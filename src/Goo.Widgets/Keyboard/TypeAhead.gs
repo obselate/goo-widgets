@@ -4,90 +4,101 @@ import Goo
 import System
 import System.Collections.Generic
 
-/// Retains a timed prefix while selection remains owned by the caller.
-public class TypeAhead {
-    /// Enabled item IDs in display order.
-    public var Items IReadOnlyList[string]?
-    /// Resolves labels. Nil uses the IDs.
-    public var TextForId Func[string, string]?
-    /// Current focus or active descendant, owned by the caller.
-    public var ActiveId string?
-    /// Idle time before starting a new prefix, in milliseconds.
-    public var TimeoutMs int32 = 700
-    /// Requests focus movement without changing selection.
-    public var OnMatch Action[string]?
-    private var prefix string = ""
-    private var lastKey int64
+internal class TypeAhead {
+    internal var Items IReadOnlyList[string]?
+    internal var TextForId((string) -> string)?
+    internal var ActiveId string?
+    internal var TimeoutMs int32 = 700
+    internal var OnMatch((string) -> void)?
 
-    /// Clears the prefix when focus or the item scope changes.
-    public func Reset() {
+    private var prefix string = ""
+    private var lastTick int64
+
+    internal func Reset() {
         prefix = ""
-        lastKey = 0
+        lastTick = 0L
     }
 
-    /// Handles physical printable keys, excluding shortcuts and composition.
-    public func HandleKey(event KeyEvent) bool {
-        if event.IsComposing || event.Modifiers.Ctrl || event.Modifiers.Alt || event.Modifiers.Super {
+    internal func HandleKey(e KeyEvent) bool {
+        if e.IsComposing || e.Modifiers.HasCtrl || e.Modifiers.HasAlt || e.Modifiers.HasSuper {
             return false
         }
-        let key = event.Key
-        let now = Environment.TickCount64
-        if now - lastKey > TimeoutMs {
-            prefix = ""
-        }
-        if key == Key.Space && prefix.Length == 0 {
-            return false
-        }
-        var text string = ""
-        if key >= Key.A && key <= Key.Z {
-            text = char(int32('a') + int32(key) - int32(Key.A)).ToString()
-        } else if key >= Key.Number0 && key <= Key.Number9 {
-            text = (event.Modifiers.Shift ? ")!@#$%^&*(": "0123456789")[int32(key) - int32(Key.Number0)].ToString()
-        } else {
-            text = switch key {
-                case Key.Space: " "
-                case Key.Apostrophe: event.Modifiers.Shift ? "\"": "'"
-                case Key.Comma: event.Modifiers.Shift ? "<": ","
-                case Key.Minus: event.Modifiers.Shift ? "_": "-"
-                case Key.Period: event.Modifiers.Shift ? ">": "."
-                case Key.Slash: event.Modifiers.Shift ? "?": "/"
-                case Key.Semicolon: event.Modifiers.Shift ? ":": ";"
-                case Key.Equal: event.Modifiers.Shift ? "+": "="
-                case Key.LeftBracket: event.Modifiers.Shift ? "{": "["
-                case Key.BackSlash: event.Modifiers.Shift ? "|": "\\"
-                case Key.RightBracket: event.Modifiers.Shift ? "}": "]"
-                case Key.GraveAccent: event.Modifiers.Shift ? "~": "`"
-                default: ""
-            }
-        }
-        if text.Length == 0 {
+        guard let ch = printableChar(e.Key, e.Modifiers.HasShift) else {
             Reset()
             return false
         }
-        lastKey = now
-        let cycling = prefix == text
-        prefix = cycling ? text: prefix + text
-        let items = Items
-        if items == nil || items.Count == 0 {
+        let now = Environment.TickCount64
+        if prefix.Length > 0 && now - lastTick > int64(TimeoutMs) {
+            prefix = ""
+        }
+        if ch == ' ' && prefix.Length == 0 {
             return false
         }
-        var active = -1
-        for i in 0 ... items.Count {
-            if items[i] == ActiveId {
-                active = i
-                break
+        let nextChar = ch.ToString()
+        let repeating = prefix.Length == 1 && String.Equals(prefix, nextChar, StringComparison.OrdinalIgnoreCase)
+        let query = repeating ? prefix : prefix + nextChar
+        prefix = query
+        lastTick = now
+
+        guard let items = Items else {
+            return false
+        }
+        if items.Count == 0 {
+            return false
+        }
+        var activeIdx = -1
+        if let active = ActiveId {
+            for i in 0 ... items.Count {
+                if items[i] == active {
+                    activeIdx = i
+                    break
+                }
             }
         }
-        let start = prefix.Length == 1 ? active + 1: Math.Max(0, active)
+        let start = repeating ? (activeIdx + 1) % items.Count : Math.Max(0, activeIdx)
         for offset in 0 ... items.Count {
-            let id = items[(start + offset) % items.Count]
-            if (TextForId?.Invoke(id) ?? id).StartsWith(prefix, StringComparison.OrdinalIgnoreCase) {
-                event.PreventDefault()
-                event.StopPropagation()
+            let idx = (start + offset) % items.Count
+            let id = items[idx]
+            let label = TextForId != nil ? TextForId!!(id) : id
+            if label.StartsWith(query, StringComparison.OrdinalIgnoreCase) {
+                e.PreventDefault()
+                e.StopPropagation()
                 OnMatch?.Invoke(id)
                 return true
             }
         }
         return false
+    }
+
+    shared {
+        private func printableChar(key Key, shift bool) char? {
+            let code = int32(key)
+            if code >= int32(Key.A) && code <= int32(Key.Z) {
+                let offset = code - int32(Key.A)
+                return char((shift ? int32('A') : int32('a')) + offset)
+            }
+            if code >= int32(Key.Number0) && code <= int32(Key.Number9) {
+                let digit = code - int32(Key.Number0)
+                if !shift {
+                    return char(int32('0') + digit)
+                }
+                let shifted = ")!@#$%^&*("
+                return shifted[digit]
+            }
+            return switch key {
+                case Key.Space: ' '
+                case Key.Minus: shift ? '_' : '-'
+                case Key.Equal: shift ? '+' : '='
+                case Key.Period: shift ? '>' : '.'
+                case Key.Comma: shift ? '<' : ','
+                case Key.Slash: shift ? '?' : '/'
+                case Key.Semicolon: shift ? ':' : ';'
+                case Key.Apostrophe: shift ? '"' : '\''
+                case Key.LeftBracket: shift ? '{' : '['
+                case Key.RightBracket: shift ? '}' : ']'
+                case Key.BackSlash: shift ? '|' : '\\'
+                default: nil
+            }
+        }
     }
 }

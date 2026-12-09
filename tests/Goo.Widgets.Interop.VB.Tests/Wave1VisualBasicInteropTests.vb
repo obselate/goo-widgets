@@ -29,6 +29,8 @@ Friend NotInheritable Class VbWave1Cell
     Public Property Enabled As Boolean
     Public Property Choice As String = "a"
     Public Property Level As Double = 0.5
+    Public Property ActiveTab As String = "t1"
+    Public Property Expanded As Boolean
 
     Protected Overrides Function Build() As Blob
         Return New Column With {
@@ -56,7 +58,13 @@ Friend NotInheritable Class VbWave1Cell
                 New NumberInput(5.0),
                 New TokenInput(New String() {"tag"}),
                 New SearchList(New SelectionItem() {New SelectionItem("v1", "VB Item")}),
-                New Slider(Level, New Callback(Of Double)(New Action(Of Double)(Sub(v) Level = v)), 0.0, 1.0) With {.Label = "VB Slider", .Step = 0.25}
+                New Slider(Level, New Callback(Of Double)(New Action(Of Double)(Sub(v) Level = v)), 0.0, 1.0) With {.Label = "VB Slider", .Step = 0.25},
+                New AppBar("VB AppBar"),
+                New ListRow("VB Row"),
+                New Disclosure("VB Disclosure", Expanded, New Callback(Of Boolean)(New Action(Of Boolean)(Sub(v) Expanded = v)), New Text("Details")),
+                New TabBar(New NavigationItem() {New NavigationItem("t1", "VB Tab 1"), New NavigationItem("t2", "VB Tab 2")}, ActiveTab, New Callback(Of String)(New Action(Of String)(Sub(v) ActiveTab = v))),
+                New Breadcrumb(New BreadcrumbItem() {New BreadcrumbItem("r", "VB Root"), New BreadcrumbItem("c", "VB Child")}),
+                New StatusBar(New StatusBarItem() {New StatusBarItem("sb", "VB Ready")})
             }
         }
     End Function
@@ -64,7 +72,7 @@ End Class
 
 Public NotInheritable Class Wave1VisualBasicInteropTests
     <Fact>
-    Public Sub VisualBasicCanComposeAndActivateWave1ToWave3Widgets()
+    Public Sub VisualBasicCanComposeAndActivateWave1ToWave4Widgets()
         Using host As New VbHeadlessHost()
             host.Resize(800, 900, 800, 900)
             Dim a11y As New VbCaptureAccessibility()
@@ -97,6 +105,18 @@ Public NotInheritable Class Wave1VisualBasicInteropTests
             Assert.True(window.PerformAccessibilityAction(slider.Id, New AccessibilityActionRequest(AccessibilityAction.Increment)))
             host.RenderFrame(0.016)
             Assert.Equal(0.75, cell.Level, 4)
+
+            Dim tab2 = FindByName(a11y.Tree?.Root, "VB Tab 2")
+            Assert.NotNull(tab2)
+            Assert.True(window.PerformAccessibilityAction(tab2.Id, New AccessibilityActionRequest(AccessibilityAction.Activate)))
+            host.RenderFrame(0.016)
+            Assert.Equal("t2", cell.ActiveTab)
+
+            Dim disclosure = FindByName(a11y.Tree?.Root, "VB Disclosure")
+            Assert.NotNull(disclosure)
+            Assert.True(window.PerformAccessibilityAction(disclosure.Id, New AccessibilityActionRequest(AccessibilityAction.Activate)))
+            host.RenderFrame(0.016)
+            Assert.True(cell.Expanded)
         End Using
     End Sub
 

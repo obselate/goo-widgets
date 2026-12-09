@@ -95,6 +95,30 @@ internal class WidgetTokens {
     internal let SuggestionRowDefault Style
     internal let SuggestionRowLayout Style
     internal let SearchListRootDefault Style
+    internal let Scrim Color
+    internal let ScrimlessTheme Theme?
+    internal let ModalPortalDefault Style
+    internal let OverlaySurfaceDefault Style
+    internal let TooltipBubbleDefault Style
+    internal let DrawerSurfaceDefault Style
+    internal let AppBarDefault Style
+    internal let StatusBarDefault Style
+    internal let StatusBarItemDefault Style
+    internal let StatusBarItemLayout Style
+    internal let DisclosureRootDefault Style
+    internal let DisclosureContentDefault Style
+    internal let ToastStackDefault Style
+    internal let MenuPanelDefault Style
+    internal let MenuSeparatorDefault Style
+    internal let TabCloseButtonDefault Style
+    internal let TabCloseButtonLayout Style
+    internal let BreadcrumbRootDefault Style
+    internal let BreadcrumbLinkDefault Style
+    internal let BreadcrumbLinkLayout Style
+    internal let CommandPaletteSurfaceDefault Style
+    internal let CommandGroupHeaderDefault Style
+    internal let WindowChromeDefault Style
+    internal let WindowCaptionButtonLayout Style
 
     private let badgePillDefaults[]Style
     private let badgeDotDefaults[]Style
@@ -141,6 +165,24 @@ internal class WidgetTokens {
     private let sliderTrackDefaults[]Style
     private let sliderFillDefaults[]Style
     private let sliderThumbDefaults[]Style
+    private let dialogSurfaceDefaults[]Style
+    private let listRowDefaults[]Style
+    private let listRowLayouts[]Style
+    private let disclosureHeaderDefaults[]Style
+    private let disclosureHeaderLayouts[]Style
+    private let splitDividerDefaults[]Style
+    private let toastCardDefaults[]Style
+    private let menuItemDefaults[]Style
+    private let menuItemLayouts[]Style
+    private let tabBarRootDefaults[]Style
+    private let tabItemDefaults[]Style
+    private let tabItemLayouts[]Style
+    private let navRailRootDefaults[]Style
+    private let navRailItemDefaults[]Style
+    private let navRailItemLayouts[]Style
+    private let commandRowDefaults[]Style
+    private let commandRowLayouts[]Style
+    private let windowCaptionButtonDefaults[]Style
 
     internal init(source Theme?) {
         let dark = resolveIsDark(source)
@@ -1218,6 +1260,609 @@ internal class WidgetTokens {
                 }
             }
         }
+
+        Scrim = source?.Portal?.Scrim ?? Color.Rgba(0, 0, 0, dark ? 140 : 100)
+        if let activeTheme = source {
+            if activeTheme.Portal?.Scrim != nil {
+                let copy = Theme(activeTheme)
+                copy.Portal = Style{}
+                ScrimlessTheme = copy
+            } else {
+                ScrimlessTheme = nil
+            }
+        } else {
+            ScrimlessTheme = nil
+        }
+
+        ModalPortalDefault = Style{
+            Width: Length.Percent(100.0),
+            Height: Length.Percent(100.0),
+            Scrim: Scrim,
+            AlignItems: AlignItems.Center,
+            JustifyContent: JustifyContent.Center,
+            Padding: PanelPadding,
+        }
+        OverlaySurfaceDefault = Style{
+            BackgroundColor: Overlay,
+            Color: Text,
+            BorderWidth: BorderWidth,
+            BorderColor: Border,
+            BorderRadius: PanelRadius,
+            FontSize: FontSize,
+            LineHeight: LineHeight,
+        }
+        TooltipBubbleDefault = Style{
+            Padding: Edges(Spacing, Spacing * 2.0),
+            BackgroundColor: Overlay,
+            Color: Text,
+            BorderWidth: BorderWidth,
+            BorderColor: Border,
+            BorderRadius: ControlRadius,
+            FontSize: CaptionFontSize,
+            LineHeight: LineHeight,
+        }
+        DrawerSurfaceDefault = Style{
+            Width: 320.0,
+            Height: Length.Percent(100.0),
+            Padding: PanelPadding,
+            Gap: ControlGap,
+            BackgroundColor: Panel,
+            Color: Text,
+            BorderColor: Border,
+            FontSize: FontSize,
+            LineHeight: LineHeight,
+        }
+        AppBarDefault = Style{
+            Width: Length.Percent(100.0),
+            Height: Spacing * 14.0,
+            MinWidth: 0.0,
+            Padding: Edges(0.0, PanelPadding),
+            Gap: ControlGap,
+            BackgroundColor: Panel,
+            Color: Text,
+            BorderWidth: Edges(0.0, 0.0, BorderWidth, 0.0),
+            BorderColor: Border,
+            AlignItems: AlignItems.Center,
+            Overflow: Overflow.Hidden,
+            FontSize: FontSize,
+            LineHeight: LineHeight,
+        }
+        StatusBarDefault = Style{
+            Width: Length.Percent(100.0),
+            Height: Math.Max(24.0, Spacing * 6.5),
+            MinWidth: 0.0,
+            Padding: Edges(0.0, ControlGap),
+            Gap: ControlGap,
+            BackgroundColor: Panel,
+            Color: MutedText,
+            BorderWidth: Edges(BorderWidth, 0.0, 0.0, 0.0),
+            BorderColor: Border,
+            AlignItems: AlignItems.Center,
+            Overflow: Overflow.Hidden,
+            FontSize: CaptionFontSize,
+            LineHeight: LineHeight,
+        }
+        StatusBarItemDefault = Style{
+            Height: Math.Max(20.0, Spacing * 5.5),
+            MinWidth: 0.0,
+            Padding: Edges(0.0, Spacing * 1.5),
+            Gap: Spacing,
+            BorderWidth: 0.0,
+            BorderRadius: ControlRadius * 0.5,
+            BackgroundColor: Color.Transparent,
+            Color: MutedText,
+            FontSize: CaptionFontSize,
+            FlexDirection: FlexDirection.Row,
+            AlignItems: AlignItems.Center,
+            JustifyContent: JustifyContent.Center,
+            BoxShadows: []BoxShadow{},
+            HoverStyle: Style{BackgroundColor: Hover, Color: Text},
+            ActiveStyle: Style{BackgroundColor: Pressed, Color: Text},
+            FocusStyle: FocusStyle,
+            DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText},
+        }
+        StatusBarItemLayout = Style{
+            Height: Math.Max(20.0, Spacing * 5.5),
+            MinWidth: 0.0,
+            Padding: Edges(0.0, Spacing * 1.5),
+            BorderWidth: 0.0,
+            BoxShadows: []BoxShadow{},
+        }
+        DisclosureRootDefault = Style{
+            Width: Length.Percent(100.0),
+            MinWidth: 0.0,
+            BackgroundColor: Panel,
+            Color: Text,
+            BorderWidth: BorderWidth,
+            BorderColor: Border,
+            BorderRadius: ControlRadius,
+            FontSize: FontSize,
+            LineHeight: LineHeight,
+        }
+        DisclosureContentDefault = Style{
+            Width: Length.Percent(100.0),
+            MinWidth: 0.0,
+            Padding: ControlPadding,
+            BorderWidth: Edges(BorderWidth, 0.0, 0.0, 0.0),
+            BorderColor: Border,
+        }
+        ToastStackDefault = Style{
+            Width: 360.0,
+            MaxWidth: Length.Percent(100.0),
+            Gap: ControlGap,
+            Padding: PanelPadding,
+        }
+        MenuPanelDefault = Style{
+            MinWidth: 160.0,
+            MaxHeight: 360.0,
+            Padding: Spacing,
+            Gap: 2.0,
+            BackgroundColor: Overlay,
+            Color: Text,
+            BorderWidth: BorderWidth,
+            BorderColor: Border,
+            BorderRadius: PanelRadius,
+            OverflowY: Overflow.Scroll,
+            FontSize: FontSize,
+            LineHeight: LineHeight,
+        }
+        MenuSeparatorDefault = Style{
+            Width: Length.Percent(100.0),
+            Height: BorderWidth,
+            Margin: Edges(Spacing, 0.0),
+            BackgroundColor: Border,
+        }
+        TabCloseButtonDefault = Style{
+            Width: 20.0,
+            Height: 20.0,
+            MinWidth: 0.0,
+            Padding: 0.0,
+            BorderWidth: 0.0,
+            BorderRadius: ControlRadius * 0.5,
+            BackgroundColor: Color.Transparent,
+            Color: MutedText,
+            BoxShadows: []BoxShadow{},
+            AlignItems: AlignItems.Center,
+            JustifyContent: JustifyContent.Center,
+            HoverStyle: Style{BackgroundColor: Hover, Color: Text},
+            ActiveStyle: Style{BackgroundColor: Pressed, Color: Text},
+            FocusStyle: FocusStyle,
+            DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText},
+        }
+        TabCloseButtonLayout = Style{
+            Width: 20.0,
+            Height: 20.0,
+            MinWidth: 0.0,
+            Padding: 0.0,
+            BorderWidth: 0.0,
+            BoxShadows: []BoxShadow{},
+        }
+        BreadcrumbRootDefault = Style{
+            Width: Length.Percent(100.0),
+            MinWidth: 0.0,
+            Gap: Spacing,
+            AlignItems: AlignItems.Center,
+            FontSize: FontSize,
+            LineHeight: LineHeight,
+        }
+        BreadcrumbLinkDefault = Style{
+            Height: Math.Max(24.0, ControlHeight - Spacing),
+            MinWidth: 0.0,
+            Padding: Edges(0.0, Spacing * 1.5),
+            Gap: Spacing,
+            BorderWidth: 0.0,
+            BorderRadius: ControlRadius * 0.5,
+            BackgroundColor: Color.Transparent,
+            Color: MutedText,
+            FontSize: FontSize,
+            FlexDirection: FlexDirection.Row,
+            AlignItems: AlignItems.Center,
+            JustifyContent: JustifyContent.Center,
+            BoxShadows: []BoxShadow{},
+            HoverStyle: Style{BackgroundColor: Hover, Color: Text},
+            ActiveStyle: Style{BackgroundColor: Pressed, Color: Text},
+            FocusStyle: FocusStyle,
+            DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText},
+        }
+        BreadcrumbLinkLayout = Style{
+            Height: Math.Max(24.0, ControlHeight - Spacing),
+            MinWidth: 0.0,
+            Padding: Edges(0.0, Spacing * 1.5),
+            BorderWidth: 0.0,
+            BoxShadows: []BoxShadow{},
+        }
+        CommandPaletteSurfaceDefault = Style{
+            Width: 560.0,
+            MaxWidth: Length.Percent(100.0),
+            MaxHeight: 460.0,
+            BackgroundColor: Overlay,
+            Color: Text,
+            BorderWidth: BorderWidth,
+            BorderColor: Border,
+            BorderRadius: PanelRadius,
+            Overflow: Overflow.Hidden,
+            FontSize: FontSize,
+            LineHeight: LineHeight,
+        }
+        CommandGroupHeaderDefault = Style{
+            Width: Length.Percent(100.0),
+            Padding: Edges(Spacing * 1.5, ControlPadding, Spacing, ControlPadding),
+            Color: MutedText,
+            FontSize: CaptionFontSize,
+            FontWeight: LabelFontWeight,
+        }
+        WindowChromeDefault = Style{
+            Width: Length.Percent(100.0),
+            Height: Math.Max(36.0, ControlHeight + Spacing),
+            MinWidth: 0.0,
+            Padding: Edges(0.0, 0.0, 0.0, ControlPadding),
+            Gap: ControlGap,
+            BackgroundColor: Panel,
+            Color: Text,
+            BorderWidth: Edges(0.0, 0.0, BorderWidth, 0.0),
+            BorderColor: Border,
+            AlignItems: AlignItems.Center,
+            FontSize: FontSize,
+            LineHeight: LineHeight,
+        }
+        WindowCaptionButtonLayout = Style{
+            Width: 42.0,
+            Height: Length.Percent(100.0),
+            MinWidth: 0.0,
+            Padding: 0.0,
+            BorderWidth: 0.0,
+            BorderRadius: 0.0,
+            BoxShadows: []BoxShadow{},
+        }
+
+        dialogSurfaceDefaults = [2]Style
+        dialogSurfaceDefaults[0] = Style{
+            Width: 520.0,
+            MaxWidth: Length.Percent(100.0),
+            MaxHeight: Length.Percent(90.0),
+            Padding: PanelPadding,
+            Gap: ControlGap * 1.5,
+            BackgroundColor: Overlay,
+            Color: Text,
+            BorderWidth: BorderWidth,
+            BorderColor: Border,
+            BorderRadius: PanelRadius,
+            FontSize: FontSize,
+            LineHeight: LineHeight,
+        }
+        dialogSurfaceDefaults[1] = Style{
+            BasedOn: dialogSurfaceDefaults[0],
+            Width: Length.Percent(100.0),
+            Height: Length.Percent(100.0),
+            MaxHeight: Length.Percent(100.0),
+            BorderRadius: 0.0,
+        }
+
+        listRowDefaults = [2]Style
+        listRowDefaults[0] = Style{
+            Width: Length.Percent(100.0),
+            MinWidth: 0.0,
+            MinHeight: ControlHeight,
+            Padding: Edges(Spacing * 1.5, ControlPadding),
+            Gap: ControlGap,
+            BackgroundColor: Color.Transparent,
+            Color: Text,
+            BorderRadius: ControlRadius,
+            FlexDirection: FlexDirection.Row,
+            AlignItems: AlignItems.Center,
+            FontSize: FontSize,
+            LineHeight: LineHeight,
+            HoverStyle: Style{BackgroundColor: Hover},
+            ActiveStyle: Style{BackgroundColor: Pressed},
+            FocusStyle: FocusStyle,
+            DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText, Opacity: DisabledOpacity},
+        }
+        listRowDefaults[1] = Style{
+            BasedOn: listRowDefaults[0],
+            BackgroundColor: Active,
+            HoverStyle: Style{BackgroundColor: Active},
+            ActiveStyle: Style{BackgroundColor: Active},
+        }
+
+        disclosureHeaderDefaults = [2]Style
+        disclosureHeaderDefaults[0] = Style{
+            Width: Length.Percent(100.0),
+            MinWidth: 0.0,
+            MinHeight: ControlHeight,
+            Padding: Edges(Spacing * 1.5, ControlPadding),
+            Gap: ControlGap,
+            BorderWidth: 0.0,
+            BorderRadius: Math.Max(0.0, ControlRadius - BorderWidth),
+            BackgroundColor: Color.Transparent,
+            Color: Text,
+            FontSize: FontSize,
+            FontWeight: LabelFontWeight,
+            FlexDirection: FlexDirection.Row,
+            AlignItems: AlignItems.Center,
+            JustifyContent: JustifyContent.Start,
+            BoxShadows: []BoxShadow{},
+            HoverStyle: Style{BackgroundColor: Hover},
+            ActiveStyle: Style{BackgroundColor: Pressed},
+            FocusStyle: FocusStyle,
+            DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText},
+        }
+        disclosureHeaderDefaults[1] = Style{
+            BasedOn: disclosureHeaderDefaults[0],
+            BorderBottomLeftRadius: 0.0,
+            BorderBottomRightRadius: 0.0,
+        }
+
+        splitDividerDefaults = [2]Style
+        splitDividerDefaults[0] = Style{
+            Width: 8.0,
+            Height: Length.Percent(100.0),
+            Margin: Edges(0.0, -3.5),
+            FlexShrink: 0.0,
+            AlignItems: AlignItems.Center,
+            JustifyContent: JustifyContent.Center,
+            BackgroundColor: Color.Transparent,
+            FocusStyle: FocusStyle,
+        }
+        splitDividerDefaults[1] = Style{
+            Width: Length.Percent(100.0),
+            Height: 8.0,
+            Margin: Edges(-3.5, 0.0),
+            FlexShrink: 0.0,
+            AlignItems: AlignItems.Center,
+            JustifyContent: JustifyContent.Center,
+            BackgroundColor: Color.Transparent,
+            FocusStyle: FocusStyle,
+        }
+
+        toastCardDefaults = [5]Style
+        for t in 0 ... 5 {
+            let tone = Tone(t)
+            let accent = tone == Tone.Neutral ? Border : ToneColor(tone)
+            toastCardDefaults[t] = Style{
+                Width: Length.Percent(100.0),
+                Padding: Edges(Spacing * 2.5, ControlPadding),
+                Gap: ControlGap,
+                BackgroundColor: Overlay,
+                Color: Text,
+                BorderWidth: Edges(BorderWidth, BorderWidth, BorderWidth, tone == Tone.Neutral ? BorderWidth : 3.0),
+                BorderColor: accent,
+                BorderRadius: PanelRadius,
+                AlignItems: AlignItems.Center,
+                FontSize: FontSize,
+                LineHeight: LineHeight,
+            }
+        }
+
+        menuItemDefaults = [2]Style
+        menuItemDefaults[0] = Style{
+            Width: Length.Percent(100.0),
+            MinWidth: 0.0,
+            Height: ControlHeight,
+            Padding: Edges(0.0, ControlPadding),
+            Gap: ControlGap,
+            BorderWidth: 0.0,
+            BorderRadius: ControlRadius * 0.75,
+            BackgroundColor: Color.Transparent,
+            Color: Text,
+            FontSize: FontSize,
+            FlexDirection: FlexDirection.Row,
+            AlignItems: AlignItems.Center,
+            JustifyContent: JustifyContent.Start,
+            BoxShadows: []BoxShadow{},
+            HoverStyle: Style{BackgroundColor: Hover},
+            ActiveStyle: Style{BackgroundColor: Pressed},
+            FocusStyle: Style{
+                OutlineWidth: Math.Max(1.0, FocusRingWidth),
+                OutlineColor: Focus,
+                OutlineOffset: -FocusRingWidth
+            },
+            DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText},
+        }
+        menuItemDefaults[1] = Style{
+            BasedOn: menuItemDefaults[0],
+            BackgroundColor: Active,
+            HoverStyle: Style{BackgroundColor: Active},
+            ActiveStyle: Style{BackgroundColor: Active},
+        }
+
+        tabBarRootDefaults = [2]Style
+        tabBarRootDefaults[0] = Style{
+            Width: Length.Percent(100.0),
+            MinWidth: 0.0,
+            Gap: Spacing * 0.5,
+            AlignItems: AlignItems.Center,
+            BorderWidth: Edges(0.0, 0.0, BorderWidth, 0.0),
+            BorderColor: Border,
+        }
+        tabBarRootDefaults[1] = Style{
+            MinWidth: 0.0,
+            Gap: Spacing * 0.5,
+            BorderWidth: Edges(0.0, BorderWidth, 0.0, 0.0),
+            BorderColor: Border,
+        }
+
+        tabItemDefaults = [8]Style
+        for p in 0 ... 4 {
+            tabItemDefaults[p * 2 + 0] = Style{
+                Height: ControlHeight,
+                MinWidth: 0.0,
+                Padding: Edges(0.0, ControlPadding),
+                Gap: ControlGap,
+                BorderWidth: 0.0,
+                BorderRadius: ControlRadius * 0.75,
+                BackgroundColor: Color.Transparent,
+                Color: MutedText,
+                FontSize: FontSize,
+                FlexDirection: FlexDirection.Row,
+                AlignItems: AlignItems.Center,
+                JustifyContent: JustifyContent.Start,
+                BoxShadows: []BoxShadow{},
+                HoverStyle: Style{BackgroundColor: Hover, Color: Text},
+                ActiveStyle: Style{BackgroundColor: Pressed, Color: Text},
+                FocusStyle: FocusStyle,
+                DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText},
+            }
+            tabItemDefaults[p * 2 + 1] = Style{
+                BasedOn: tabItemDefaults[p * 2 + 0],
+                BackgroundColor: Active,
+                Color: Text,
+                FontWeight: LabelFontWeight,
+                HoverStyle: Style{BackgroundColor: Active, Color: Text},
+                ActiveStyle: Style{BackgroundColor: Active, Color: Text},
+            }
+        }
+
+        navRailRootDefaults = [2]Style
+        navRailRootDefaults[0] = Style{
+            Width: 64.0,
+            Height: Length.Percent(100.0),
+            Padding: Spacing * 2.0,
+            Gap: Spacing,
+            BackgroundColor: Panel,
+            Color: Text,
+            BorderWidth: Edges(0.0, BorderWidth, 0.0, 0.0),
+            BorderColor: Border,
+            FontSize: FontSize,
+            LineHeight: LineHeight,
+        }
+        navRailRootDefaults[1] = Style{BasedOn: navRailRootDefaults[0], Width: 220.0,}
+
+        navRailItemDefaults = [2]Style
+        navRailItemDefaults[0] = Style{
+            Width: Length.Percent(100.0),
+            MinWidth: 0.0,
+            Height: ControlHeight + Spacing,
+            Padding: Edges(0.0, ControlPadding * 0.75),
+            Gap: ControlGap,
+            BorderWidth: 0.0,
+            BorderRadius: ControlRadius,
+            BackgroundColor: Color.Transparent,
+            Color: MutedText,
+            FontSize: FontSize,
+            FlexDirection: FlexDirection.Row,
+            AlignItems: AlignItems.Center,
+            JustifyContent: JustifyContent.Start,
+            BoxShadows: []BoxShadow{},
+            HoverStyle: Style{BackgroundColor: Hover, Color: Text},
+            ActiveStyle: Style{BackgroundColor: Pressed, Color: Text},
+            FocusStyle: FocusStyle,
+            DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText},
+        }
+        navRailItemDefaults[1] = Style{
+            BasedOn: navRailItemDefaults[0],
+            BackgroundColor: Active,
+            Color: Text,
+            FontWeight: LabelFontWeight,
+            HoverStyle: Style{BackgroundColor: Active, Color: Text},
+            ActiveStyle: Style{BackgroundColor: Active, Color: Text},
+        }
+
+        commandRowDefaults = [2]Style
+        commandRowDefaults[0] = Style{BasedOn: menuItemDefaults[0], Height: ControlHeight + Spacing, BorderRadius: 0.0,}
+        commandRowDefaults[1] = Style{
+            BasedOn: commandRowDefaults[0],
+            BackgroundColor: Active,
+            HoverStyle: Style{BackgroundColor: Active},
+            ActiveStyle: Style{BackgroundColor: Active},
+        }
+
+        windowCaptionButtonDefaults = [2]Style
+        windowCaptionButtonDefaults[0] = Style{
+            Width: 42.0,
+            Height: Length.Percent(100.0),
+            MinWidth: 0.0,
+            Padding: 0.0,
+            BorderWidth: 0.0,
+            BorderRadius: 0.0,
+            BackgroundColor: Color.Transparent,
+            Color: Text,
+            BoxShadows: []BoxShadow{},
+            AlignItems: AlignItems.Center,
+            JustifyContent: JustifyContent.Center,
+            HoverStyle: Style{BackgroundColor: Hover},
+            ActiveStyle: Style{BackgroundColor: Pressed},
+            FocusStyle: FocusStyle,
+            DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText},
+        }
+        windowCaptionButtonDefaults[1] = Style{
+            BasedOn: windowCaptionButtonDefaults[0],
+            HoverStyle: Style{BackgroundColor: DangerFill, Color: OnAccent},
+            ActiveStyle: Style{BackgroundColor: DangerFill, Color: OnAccent},
+        }
+
+        listRowLayouts = [4]Style
+        disclosureHeaderLayouts = [4]Style
+        menuItemLayouts = [4]Style
+        tabItemLayouts = [8]Style
+        navRailItemLayouts = [8]Style
+        commandRowLayouts = [4]Style
+        for d in 0 ... 4 {
+            let density = Density(d)
+            let h = ControlHeightFor(density)
+            let p = ControlPaddingFor(density)
+            listRowLayouts[d] = Style{MinHeight: h, Padding: Edges(Spacing * 1.5, p)}
+            disclosureHeaderLayouts[d] = Style{
+                MinHeight: h,
+                Height: Length.Auto,
+                MinWidth: 0.0,
+                Padding: Edges(Spacing * 1.5, p),
+                BorderWidth: 0.0,
+                JustifyContent: JustifyContent.Start,
+                BoxShadows: []BoxShadow{},
+            }
+            menuItemLayouts[d] = Style{
+                Height: h,
+                MinWidth: 0.0,
+                Padding: Edges(0.0, p),
+                BorderWidth: 0.0,
+                JustifyContent: JustifyContent.Start,
+                BoxShadows: []BoxShadow{},
+            }
+            commandRowLayouts[d] = Style{
+                Height: h + Spacing,
+                MinWidth: 0.0,
+                Padding: Edges(0.0, p),
+                BorderWidth: 0.0,
+                BorderRadius: 0.0,
+                JustifyContent: JustifyContent.Start,
+                BoxShadows: []BoxShadow{},
+            }
+            tabItemLayouts[d * 2 + 0] = Style{
+                Height: h,
+                MinWidth: 0.0,
+                Padding: Edges(0.0, p),
+                BorderWidth: 0.0,
+                JustifyContent: JustifyContent.Start,
+                BoxShadows: []BoxShadow{},
+            }
+            tabItemLayouts[d * 2 + 1] = Style{
+                Width: Length.Percent(100.0),
+                Height: h,
+                MinWidth: 0.0,
+                Padding: Edges(0.0, p),
+                BorderWidth: 0.0,
+                JustifyContent: JustifyContent.Start,
+                BoxShadows: []BoxShadow{},
+            }
+            navRailItemLayouts[d * 2 + 0] = Style{
+                Width: Length.Percent(100.0),
+                Height: h + Spacing,
+                MinWidth: 0.0,
+                Padding: 0.0,
+                BorderWidth: 0.0,
+                JustifyContent: JustifyContent.Center,
+                BoxShadows: []BoxShadow{},
+            }
+            navRailItemLayouts[d * 2 + 1] = Style{
+                Width: Length.Percent(100.0),
+                Height: h + Spacing,
+                MinWidth: 0.0,
+                Padding: Edges(0.0, p),
+                BorderWidth: 0.0,
+                JustifyContent: JustifyContent.Start,
+                BoxShadows: []BoxShadow{},
+            }
+        }
     }
 
     internal func ToneColor(tone Tone) Color -> switch tone {
@@ -1364,6 +2009,51 @@ internal class WidgetTokens {
 
     internal func SliderThumbDefault(tone Tone, disabled bool) Style ->
     sliderThumbDefaults[int32(tone) * 2 + (disabled ? 1 : 0)]
+
+    internal func PassThroughPortal(build() -> Blob) Blob ->
+    ScrimlessTheme != nil ? Theme.Scope(ScrimlessTheme, build) : build()
+
+    internal func DialogSurfaceDefault(fullscreen bool) Style -> dialogSurfaceDefaults[fullscreen ? 1 : 0]
+
+    internal func ListRowDefault(selected bool) Style -> listRowDefaults[selected ? 1 : 0]
+
+    internal func ListRowLayout(density Density) Style -> listRowLayouts[int32(density)]
+
+    internal func DisclosureHeaderDefault(expanded bool) Style -> disclosureHeaderDefaults[expanded ? 1 : 0]
+
+    internal func DisclosureHeaderLayout(density Density) Style -> disclosureHeaderLayouts[int32(density)]
+
+    internal func SplitDividerDefault(horizontal bool) Style -> splitDividerDefaults[horizontal ? 0 : 1]
+
+    internal func ToastCardDefault(tone Tone) Style -> toastCardDefaults[int32(tone)]
+
+    internal func MenuItemDefault(active bool) Style -> menuItemDefaults[active ? 1 : 0]
+
+    internal func MenuItemLayout(density Density) Style -> menuItemLayouts[int32(density)]
+
+    internal func TabBarRootDefault(vertical bool) Style -> tabBarRootDefaults[vertical ? 1 : 0]
+
+    internal func TabItemDefault(selected bool, placement int32) Style -> tabItemDefaults[
+        placement * 2 + (selected ? 1 : 0)
+    ]
+
+    internal func TabItemLayout(vertical bool, density Density) Style -> tabItemLayouts[
+        int32(density) * 2 + (vertical ? 1 : 0)
+    ]
+
+    internal func NavRailRootDefault(expanded bool) Style -> navRailRootDefaults[expanded ? 1 : 0]
+
+    internal func NavRailItemDefault(selected bool) Style -> navRailItemDefaults[selected ? 1 : 0]
+
+    internal func NavRailItemLayout(expanded bool, density Density) Style -> navRailItemLayouts[
+        int32(density) * 2 + (expanded ? 1 : 0)
+    ]
+
+    internal func CommandRowDefault(active bool) Style -> commandRowDefaults[active ? 1 : 0]
+
+    internal func CommandRowLayout(density Density) Style -> commandRowLayouts[int32(density)]
+
+    internal func WindowCaptionButtonDefault(isClose bool) Style -> windowCaptionButtonDefaults[isClose ? 1 : 0]
 
     shared {
         private func resolveIsDark(source Theme?) bool {

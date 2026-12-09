@@ -28,6 +28,10 @@ internal class DelegateCell : Cell {
         BuildCount++
         return build()
     }
+
+    internal func TriggerRebuild() {
+        Rebuild()
+    }
 }
 
 internal class TestHarness : IDisposable {

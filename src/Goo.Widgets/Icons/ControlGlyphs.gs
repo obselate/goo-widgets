@@ -64,6 +64,19 @@ internal shared class ControlGlyphs {
         24.0,
         24.0
     )
+    internal let Plus VectorPath = VectorPath.Parse("M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z", 24.0, 24.0)
+    internal let MoreHorizontal VectorPath = VectorPath.Parse(
+        "M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z",
+        24.0,
+        24.0
+    )
+    internal let WindowMinimize VectorPath = VectorPath.Parse("M5 12h14v1.5H5z", 24.0, 24.0)
+    internal let WindowMaximize VectorPath = VectorPath.Parse("M5 5h14v14H5V5zm1.5 1.5v11h11v-11h-11z", 24.0, 24.0)
+    internal let WindowRestore VectorPath = VectorPath.Parse(
+        "M8 5h11v11h-2V7H8V5zm-3 3h11v11H5V8zm1.5 1.5v8h8v-8h-8z",
+        24.0,
+        24.0
+    )
 
     internal func Icon(path VectorPath, size float64 = 16.0, color Color? = nil) Shape -> Shape{
         Path: path,
