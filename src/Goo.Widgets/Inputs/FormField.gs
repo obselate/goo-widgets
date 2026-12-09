@@ -1,161 +1,180 @@
-package Goo.Widgets.Inputs
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
 
-/// Shared label, description and error presentation for a control.
+/// Shared label, description, help, and error presentation for a form control.
 public data struct FormField {
-    /// Visible item label. Nil omits the label.
-    var Label string?
-    /// Marks the field as required visually and semantically. The host still validates its value.
-    var Required bool
-    /// Supporting text shown with the label. Nil omits it.
-    var Description string?
-    /// Supporting content below the label. Nil omits it.
-    var Help Blob?
-    /// Validation text shown with invalid presentation. Nil means no validation message.
-    var Error string?
-    /// Main display content. The supplied declaration stays unchanged.
-    var Content Blob?
-    /// Handle of the inner editor to label and focus. Nil labels the content root.
-    var LabelFor ElementHandle?
-    /// Root layout width. Nil fills the available width.
-    var Width Length?
-    /// Creates a composite control with relationships attached to its input node.
-    /// Return a fresh element or the supplied default.
-    var CreateContent Func[AccessibilityRelationships, Blob]?
-    /// Receives the widget input and the prepared container, and returns the replacement container. Nil uses the default composition.
-    /// Return a fresh element or the supplied default.
-    var CreateRoot Func[FormField, Container, Container]?
+    private var key string?
+    private var handle ElementHandle?
+    private var label string?
+    private var required bool
+    private var description string?
+    private var help Blob?
+    private var error string?
+    private var invalid bool
+    private var labelFor ElementHandle?
+    private var content Blob?
+    private var className string?
+    private var style Style?
+
+    /// Creates an empty form field.
+    public init() { }
+
+    /// Creates a form field with a label, control content, optional description, and optional error message.
+    public init(label string, content Blob, description string? = nil, error string? = nil) {
+        this.label = label
+        this.content = content
+        this.description = description
+        this.error = error
+    }
+
+    /// Gets the reconciliation key for the root container.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets the element handle bound to the root container.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets the visible field label. Nil omits the label.
+    public prop Label string? {
+        get -> label;
+        init -> label = value
+    }
+    /// Gets whether the field is marked required visually and semantically.
+    public prop Required bool {
+        get -> required;
+        init -> required = value
+    }
+    /// Gets supporting text shown below the control. Nil omits it.
+    public prop Description string? {
+        get -> description;
+        init -> description = value
+    }
+    /// Gets optional custom help content shown after the description.
+    public prop Help Blob? {
+        get -> help;
+        init -> help = value
+    }
+    /// Gets validation error text shown with alert semantics. Nil omits it.
+    public prop Error string? {
+        get -> error;
+        init -> error = value
+    }
+    /// Gets whether the field is marked invalid even without an error message.
+    public prop Invalid bool {
+        get -> invalid;
+        init -> invalid = value
+    }
+    /// Gets the inner control handle to label and focus when the label is clicked.
+    public prop LabelFor ElementHandle? {
+        get -> labelFor;
+        init -> labelFor = value
+    }
+    /// Gets the main form control content.
+    public prop Content Blob? {
+        get -> content;
+        init -> content = value
+    }
+    /// Gets additional style classes applied to the root container.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets an optional style override applied through BasedOn on the root container.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
 
     /// Builds the labelled control and its supporting text.
     public func Build() Blob {
-        let theme = Theme.Read()
-        let label = ElementHandle()
-        let description = ElementHandle()
-        let issue = ElementHandle()
-        let relations = AccessibilityRelationships{
-            LabelledBy: Label != nil ? []ElementHandle{label}: []ElementHandle{},
-            DescribedBy: Description != nil ? []ElementHandle{description}: []ElementHandle{},
-            ErrorMessage: Error != nil ? []ElementHandle{issue}: []ElementHandle{},
+        let tokens = WidgetStyles.Read()
+        let isInvalid = invalid || error != nil
+        let labelHandle = ElementHandle()
+        let descHandle = ElementHandle()
+        let errHandle = ElementHandle()
+        let root = Column{
+            Key: key,
+            Handle: handle,
+            DefaultStyle: tokens.FormFieldDefault,
+            Class: className,
+            BasedOn: style,
         }
-        let root = Container{
-            Width: Width ?? Percent(100),
-            MinWidth: 0,
-            FlexDirection: FlexDirection.Column,
-            Gap: theme.ControlGap
-        }
-        if let text = Label {
-            root.Children.Add(
+
+        if let labelText = label {
+            let focusTarget = labelFor
+            var onLabelClick Callback = Callback.Empty
+            if let target = focusTarget {
+                onLabelClick = () -> {
+                    let _ = target.Focus()
+                }
+            }
+            root.Add(
                 Text{
                     Key: "label",
-                    Handle: label,
-                    Content: text + (Required ? " *": ""),
-                    Color: theme.TextColor,
-                    FontSize: theme.LabelFontSize,
-                    FontWeight: theme.LabelFontWeight,
-                    OnClick: () -> {
-                        LabelFor?.Focus()
-                    }
+                    Handle: labelHandle,
+                    Content: required ? "${labelText} *" : labelText,
+                    DefaultStyle: tokens.FieldLabelDefault,
+                    OnClick: onLabelClick,
                 }
             )
         }
-        var content = Content
-        if let create = CreateContent {
-            content = create(relations)
-        }
+
         if let control = content {
-            root.Children.Add(AccessibilityAttachment{
-                Content: control,
-                Target: LabelFor,
-                Relationships: relations,
-                Required: Required,
-                Invalid: Error != nil,
-            })
-        }
-        if let text = Description {
-            root.Children.Add(
-                Text{
-                    Key: "description",
-                    Handle: description,
-                    Content: text,
-                    Color: theme.MutedTextColor,
-                    FontSize: theme.CaptionFontSize
+            if label != nil || description != nil || error != nil || required || isInvalid {
+                let relations = AccessibilityRelationships{
+                    LabelledBy: label != nil ? []ElementHandle{labelHandle} : []ElementHandle{},
+                    DescribedBy: description != nil
+                    ? (error != nil ? []ElementHandle{descHandle, errHandle} : []ElementHandle{descHandle})
+                    : (error != nil ? []ElementHandle{errHandle} : []ElementHandle{}),
+                    ErrorMessage: isInvalid && error != nil ? []ElementHandle{errHandle} : []ElementHandle{},
                 }
-            )
-        }
-        if let help = Help {
-            root.Children.Add(help)
-        }
-        if let text = Error {
-            root.Children.Add(
-                Text{
-                    Key: "issue",
-                    Handle: issue,
-                    Content: text,
-                    Color: theme.DangerColor,
-                    FontSize: theme.CaptionFontSize,
-                    Accessibility: Accessibility{
-                        Role: AccessibilityRole.Alert,
-                        Name: text,
-                        Live: AccessibilityLive.Polite
-                    }
-                }
-            )
-        }
-        return CreateRoot?.Invoke(this, root) ?? root
-    }
-}
-
-/// A named group of related form controls.
-public data struct FormSection {
-    /// Section heading. Nil omits the legend.
-    var Legend string?
-    /// Supporting text shown with the label. Nil omits it.
-    var Description string?
-    /// Field content in display order. Nil supplies no children.
-    var Children[]?Blob
-    /// Root layout width. Nil fills the available width.
-    var Width Length?
-    /// Receives the widget input and the prepared container, and returns the replacement container. Nil uses the default composition.
-    /// Return a fresh element or the supplied default.
-    var CreateRoot Func[FormSection, Container, Container]?
-
-    /// Builds the named group and its controls.
-    public func Build() Blob {
-        let theme = Theme.Read()
-        let root = Container{
-            Width: Width ?? Percent(100),
-            MinWidth: 0,
-            FlexDirection: FlexDirection.Column,
-            Gap: theme.ControlGap * 2,
-            Accessibility: Accessibility{
-                Role: AccessibilityRole.Group,
-                Name: Legend ?? "",
-                Description: Description ?? ""
+                root.Add(
+                    Accessibility.Attach(control, labelFor, relations, required ? true : nil, isInvalid ? true : nil)
+                )
+            } else {
+                root.Add(control)
             }
         }
-        if let legend = Legend {
-            root.Children.Add(
+
+        if let descText = description {
+            root.Add(
                 Text{
-                    Content: legend,
-                    FontSize: theme.LabelFontSize,
-                    FontWeight: theme.LabelFontWeight,
-                    Color: theme.TextColor
+                    Key: "description",
+                    Handle: descHandle,
+                    Content: descText,
+                    DefaultStyle: tokens.MutedTextDefault,
+                    Class: "muted",
                 }
             )
         }
-        if let description = Description {
-            root.Children.Add(Text{Content: description, FontSize: theme.CaptionFontSize, Color: theme.MutedTextColor})
-        }
-        for child in Children ?? []Blob{} {
-            root.Children.Add(child)
-        }
-        return CreateRoot?.Invoke(this, root) ?? root
-    }
-}
 
-/// Builds a fresh Goo tree for a Blob slot.
-public func operator implicit (w FormField) Blob -> w.Build()
-/// Builds a fresh Goo tree for a Blob slot.
-public func operator implicit (w FormSection) Blob -> w.Build()
+        if let helpBlob = help {
+            root.Add(helpBlob)
+        }
+
+        if let errText = error {
+            root.Add(
+                Text{
+                    Key: "error",
+                    Handle: errHandle,
+                    Content: errText,
+                    DefaultStyle: tokens.ErrorTextDefault,
+                    Accessibility: Accessibility{
+                        Role: AccessibilityRole.Alert,
+                        Name: errText,
+                        Live: AccessibilityLive.Polite,
+                    },
+                }
+            )
+        }
+
+        return root
+    }
+
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget FormField) Blob -> widget.Build()
+}

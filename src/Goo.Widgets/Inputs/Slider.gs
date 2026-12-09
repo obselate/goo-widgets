@@ -1,545 +1,441 @@
-package Goo.Widgets.Inputs
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
 import System
 import System.Globalization
 
-/// Selects slider layout and pointer direction.
-public enum SliderOrientation {
-    /// Increases values along the horizontal track.
-    Horizontal;
-    /// Increases values along the vertical track.
-    Vertical
+/// Displays an interactive horizontal or vertical range slider with pointer drag, keyboard, and accessibility support.
+public data struct Slider {
+    private var key string?
+    private var handle ElementHandle?
+    private var value float64
+    private var minimum float64?
+    private var maximum float64?
+    private var step float64?
+    private var orientation AccessibilityOrientation?
+    private var label string?
+    private var showValue bool
+    private var formatValue Func[float64, string]?
+    private var tone Tone
+    private var density Density
+    private var readOnly bool
+    private var disabled bool
+    private var onChange Callback[float64]
+    private var onCommit Callback[float64]
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
+    private var trackStyle Style?
+    private var fillStyle Style?
+    private var thumbStyle Style?
+
+    /// Creates a horizontal slider at zero spanning 0.0 through 1.0.
+    public init() { }
+
+    /// Creates a slider with a value, optional change callback, minimum, and maximum.
+    public init(
+        value float64,
+        onChange Callback[float64] = default(Callback[float64]),
+        minimum float64 = 0.0,
+        maximum float64 = 1.0
+    ) {
+        this.value = value
+        this.onChange = onChange
+        this.minimum = minimum
+        this.maximum = maximum
+    }
+
+    /// Gets the reconciliation key for the mounted slider cell.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets the element handle bound to the interactive slider control.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets the controlled slider value, quantized to Minimum through Maximum during build.
+    public prop Value float64 {
+        get -> value;
+        init -> this.value = value
+    }
+    /// Gets the inclusive lower bound. Nil uses 0.0.
+    public prop Minimum float64? {
+        get -> minimum;
+        init -> minimum = value
+    }
+    /// Gets the inclusive upper bound. Nil uses 1.0.
+    public prop Maximum float64? {
+        get -> maximum;
+        init -> maximum = value
+    }
+    /// Gets the step increment. Nil uses one percent of the span.
+    public prop Step float64? {
+        get -> step;
+        init -> step = value
+    }
+    /// Gets the slider orientation. Nil uses Horizontal.
+    public prop Orientation AccessibilityOrientation? {
+        get -> orientation;
+        init -> orientation = value
+    }
+    /// Gets an optional visible label rendered above the slider track.
+    public prop Label string? {
+        get -> label;
+        init -> label = value
+    }
+    /// Gets whether the formatted current value is shown in the header row.
+    public prop ShowValue bool {
+        get -> showValue;
+        init -> showValue = value
+    }
+    /// Gets an optional formatter for the displayed and accessible value text.
+    public prop FormatValue Func[float64, string]? {
+        get -> formatValue;
+        init -> formatValue = value
+    }
+    /// Gets the semantic accent tone for the fill and thumb.
+    public prop Tone Tone {
+        get -> tone;
+        init -> tone = value
+    }
+    /// Gets the target-size density for the slider control.
+    public prop Density Density {
+        get -> density;
+        init -> density = value
+    }
+    /// Gets whether edits are prevented while retaining focus.
+    public prop ReadOnly bool {
+        get -> readOnly;
+        init -> readOnly = value
+    }
+    /// Gets whether user interaction is rejected and Tab focus is removed.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
+    /// Gets the callback invoked when the value changes during pointer, keyboard, or accessibility input.
+    public prop OnChange Callback[float64] {
+        get -> onChange;
+        init -> onChange = value
+    }
+    /// Gets the callback invoked when pointer, keyboard, or accessibility input commits a value.
+    public prop OnCommit Callback[float64] {
+        get -> onCommit;
+        init -> onCommit = value
+    }
+    /// Gets the accessible name. Nil uses Label, then "Slider".
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets additional style classes applied to the outermost slider element.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets an optional style override applied through BasedOn on the outermost slider element.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+    /// Gets an optional style override applied through BasedOn on the unfilled track.
+    public prop TrackStyle Style? {
+        get -> trackStyle;
+        init -> trackStyle = value
+    }
+    /// Gets an optional style override applied through BasedOn on the filled track segment.
+    public prop FillStyle Style? {
+        get -> fillStyle;
+        init -> fillStyle = value
+    }
+    /// Gets an optional style override applied through BasedOn on the thumb.
+    public prop ThumbStyle Style? {
+        get -> thumbStyle;
+        init -> thumbStyle = value
+    }
+
+    /// Mounts a stateful slider cell for these props.
+    public func Build() Blob -> Cell.Mount[Slider, SliderCell](this, Key)
+
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget Slider) Blob -> widget.Build()
 }
 
-/// Immutable input for a mounted Slider.
-/// Configure callbacks edit only the supplied fresh element. Create callbacks return a fresh element or the supplied default.
-/// Changing a widget-owned scalar throws. Set its input value instead.
-/// Root configuration targets the returned outermost layout element.
-public data struct SliderInput {
-    /// Current external value.
-    var Value float64
-    /// Inclusive minimum. Nil resolves to 0.0.
-    var Minimum float64?
-    /// Inclusive maximum. Nil resolves to 1.0.
-    var Maximum float64?
-    /// Keyboard and accessibility increment. Nil resolves to one percent of the range.
-    var Step float64?
-    /// Slider orientation.
-    var Orientation SliderOrientation
-    /// Accessible slider name. Nil uses Label, then Slider.
-    var AccessibilityName string?
-    /// Optional visible label. Also supplies the default accessible name.
-    var Label string?
-    /// Displays the current formatted value beside the label.
-    var ShowValue bool
-    /// Label color. Nil uses the nearest theme.
-    var LabelColor Color?
-    /// Displayed value color. Nil uses the nearest theme.
-    var ValueColor Color?
-    /// Visible label font size. Nil uses the nearest theme label font size.
-    var LabelFontSize float64?
-    /// Displayed value font size. Nil uses the nearest theme caption font size.
-    var ValueFontSize float64?
-    /// Formats the accessible range value and optional visible value. Nil formats with the theme Culture.
-    /// Hosts must not change state in this callback.
-    var FormatValue Func[float64, string]?
-    /// Receives pointer and keyboard preview values.
-    var OnChange Action[float64]?
-    /// Receives the final value after pointer, keyboard, or accessibility input.
-    var OnCommit Action[float64]?
-    /// Whether the slider rejects input.
-    var Disabled bool
-    /// Horizontal slider width. Nil resolves to 100 percent.
-    var Width Length?
-    /// Slider height. Nil uses the nearest theme control height horizontally or 160.0 vertically.
-    var Height Length?
-    /// Track thickness. Nil uses the nearest theme spacing.
-    var TrackThickness float64?
-    /// Thumb diameter. Nil uses the nearest theme spacing.
-    var ThumbSize float64?
-    /// Thumb corner radius. Nil resolves to half the thumb size.
-    var ThumbRadius float64?
-    /// Thumb border width. Nil uses the nearest theme border width and preserves explicit zero.
-    var ThumbBorderWidth float64?
-    /// Track corner radius. Nil resolves to half the track thickness.
-    var TrackRadius float64?
-    /// Unfilled track color. Nil uses the nearest theme.
-    var TrackColor Color?
-    /// Filled track color. Nil uses the nearest theme.
-    var FillColor Color?
-    /// Thumb color. Nil uses the nearest theme.
-    var ThumbColor Color?
-    /// Thumb border color. Nil uses the nearest theme.
-    var ThumbBorderColor Color?
-    /// Panel background color. Nil resolves to the theme panel color.
-    var BackgroundColor Color?
-    /// Focus outline color. Nil uses the nearest theme.
-    var FocusOutlineColor Color?
-    /// Optional base style for the interactive root.
-    var RootStyle Style?
-    /// Optional base style for the unfilled track.
-    var TrackStyle Style?
-    /// Optional base style for the filled track.
-    var FillStyle Style?
-    /// Optional base style for the thumb.
-    var ThumbStyle Style?
-    /// Configures the fresh root before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Accessibility.Actions, Accessibility.Name, Accessibility.OnAction, Accessibility.Orientation, Accessibility.Range, Accessibility.ReadOnly, Accessibility.Role, Disabled, Focusable, Handle, HitTestSelf, KeyBindings (required entries), OnPointerDrag.
-    var ConfigureRoot Action[SliderInput, Container]?
-}
-
-/// A controlled range input with pointer capture, keyboard input, and accessible value actions.
-public open class Slider : Cell[SliderInput] {
-    private let handle ElementHandle = ElementHandle{}
-    private var current float64
+internal class SliderCell : Cell[Slider] {
+    private let internalHandle ElementHandle = ElementHandle()
+    private var minVal float64
+    private var maxVal float64 = 1.0
+    private var stepVal float64 = 0.01
+    private var currentValue float64
+    private var horizontal bool = true
     private var rightToLeft bool
-    private var resolved SliderInput
 
-    protected override func Build(input SliderInput) Blob {
-        let configureRoot = input.ConfigureRoot
-        let theme = Theme.Read()
-        rightToLeft = theme.RightToLeft
-        resolved = Resolve(input, theme)
-        current = Quantize(input.Value)
-        resolved.Value = current
-        resolved.ConfigureRoot = nil
-        let fraction = (current - resolved.Minimum!!) / (resolved.Maximum!!- resolved.Minimum!!)
-        let horizontal = resolved.Orientation == SliderOrientation.Horizontal
-        let hasHeader = resolved.Label != nil || resolved.ShowValue
-        let formattedValue = resolved.FormatValue?.Invoke(current) ?? current.ToString("G", theme.Locale)
+    public init() { }
+
+    protected override func Build() Blob {
+        let tokens = WidgetStyles.Read()
+        let props = Props
+        rightToLeft = tokens.RightToLeft
+
+        minVal = props.Minimum ?? 0.0
+        maxVal = props.Maximum ?? 1.0
+        if !Double.IsFinite(minVal) {
+            throw ArgumentOutOfRangeException("Minimum")
+        }
+        if !Double.IsFinite(maxVal) || maxVal <= minVal || !Double.IsFinite(maxVal - minVal) {
+            throw ArgumentOutOfRangeException("Maximum")
+        }
+        if !Double.IsFinite(props.Value) {
+            throw ArgumentOutOfRangeException("Value")
+        }
+        stepVal = props.Step ?? (maxVal - minVal) / 100.0
+        if !Double.IsFinite(stepVal) || stepVal <= 0.0 {
+            throw ArgumentOutOfRangeException("Step")
+        }
+
+        currentValue = quantize(props.Value)
+        horizontal = (props.Orientation ?? AccessibilityOrientation.Horizontal) != AccessibilityOrientation.Vertical
+        let fraction = (currentValue - minVal) / (maxVal - minVal)
+        let effectiveHandle = props.Handle ?? internalHandle
+        let formattedValue = props.FormatValue?.Invoke(currentValue) ?? currentValue.ToString(
+            "G",
+            CultureInfo.InvariantCulture
+        )
+        let editable = !props.Disabled && !props.ReadOnly
+
+        let trackThickness = Math.Max(4.0, tokens.Spacing * 1.5)
+        let thumbDiameter = Math.Max(16.0, tokens.Spacing * 4.5)
+
         let track = Container{
+            DefaultStyle: tokens.SliderTrackDefault(horizontal),
             Position: PositionType.Absolute,
-            Start: if horizontal {
-                0.0
-            } else {
-                (resolved.ThumbSize!! - resolved.TrackThickness!!) / 2.0
-            },
-            Top: if horizontal {
-                Percent(50.0)
-            } else {
-                0.0
-            },
-            Width: if horizontal {
-                Percent(100.0)
-            } else {
-                resolved.TrackThickness!!
-            },
-            Height: if horizontal {
-                resolved.TrackThickness!!
-            } else {
-                Percent(100.0)
-            },
-            Margin: Edges{Top: horizontal ? -resolved.TrackThickness!! / 2.0: 0.0},
-            BorderRadius: resolved.TrackRadius!!,
-            BackgroundColor: resolved.TrackColor!!,
-            BasedOn: resolved.TrackStyle,
+            Start: horizontal ? Length.Px(0.0) : Length.Percent(50.0),
+            Top: horizontal ? Length.Percent(50.0) : Length.Px(0.0),
+            Width: horizontal ? Length.Percent(100.0) : Length.Px(trackThickness),
+            Height: horizontal ? Length.Px(trackThickness) : Length.Percent(100.0),
+            Margin: Edges{Top: horizontal ? -trackThickness * 0.5 : 0.0},
+            MarginStart: horizontal ? 0.0 : -trackThickness * 0.5,
             HitTestSelf: false,
         }
+        if let ts = props.TrackStyle {
+            track.BasedOn = ts
+        }
+
         let fill = Container{
+            DefaultStyle: tokens.SliderFillDefault(props.Tone, props.Disabled),
             Position: PositionType.Absolute,
-            Start: if horizontal {
-                0.0
-            } else {
-                (resolved.ThumbSize!! - resolved.TrackThickness!!) / 2.0
-            },
-            Top: if horizontal {
-                Percent(50.0)
-            } else {
-                Percent((1.0 - fraction) * 100.0)
-            },
-            Width: if horizontal {
-                Percent(fraction * 100.0)
-            } else {
-                resolved.TrackThickness!!
-            },
-            Height: if horizontal {
-                resolved.TrackThickness!!
-            } else {
-                Percent(fraction * 100.0)
-            },
-            Margin: Edges{Top: horizontal ? -resolved.TrackThickness!! / 2.0: 0.0},
-            BorderRadius: resolved.TrackRadius!!,
-            BackgroundColor: resolved.Disabled ? theme.DisabledTextColor: resolved.FillColor!!,
-            BasedOn: resolved.FillStyle,
+            Start: horizontal ? Length.Px(0.0) : Length.Percent(50.0),
+            Top: horizontal ? Length.Percent(50.0) : Length.Percent((1.0 - fraction) * 100.0),
+            Width: horizontal ? Length.Percent(fraction * 100.0) : Length.Px(trackThickness),
+            Height: horizontal ? Length.Px(trackThickness) : Length.Percent(fraction * 100.0),
+            Margin: Edges{Top: horizontal ? -trackThickness * 0.5 : 0.0},
+            MarginStart: horizontal ? 0.0 : -trackThickness * 0.5,
             HitTestSelf: false,
         }
+        if let fs = props.FillStyle {
+            fill.BasedOn = fs
+        }
+
         let thumb = Container{
+            DefaultStyle: tokens.SliderThumbDefault(props.Tone, props.Disabled),
             Position: PositionType.Absolute,
-            Start: if horizontal {
-                Percent(fraction * 100.0)
-            } else {
-                0.0
-            },
-            Top: if horizontal {
-                Percent(50.0)
-            } else {
-                Percent((1.0 - fraction) * 100.0)
-            },
-            Margin: Edges{Top: -resolved.ThumbSize!! / 2.0},
-            MarginStart: horizontal ? -resolved.ThumbSize!! / 2.0: 0.0,
-            Width: resolved.ThumbSize!!,
-            Height: resolved.ThumbSize!!,
-            BorderRadius: resolved.ThumbRadius!!,
-            BorderWidth: resolved.ThumbBorderWidth!!,
-            BorderColor: resolved.ThumbBorderColor!!,
-            BackgroundColor: resolved.Disabled ? theme.DisabledTextColor: resolved.ThumbColor!!,
-            BasedOn: resolved.ThumbStyle,
+            Start: horizontal ? Length.Percent(fraction * 100.0) : Length.Percent(50.0),
+            Top: horizontal ? Length.Percent(50.0) : Length.Percent((1.0 - fraction) * 100.0),
+            Margin: Edges{Top: -thumbDiameter * 0.5},
+            MarginStart: -thumbDiameter * 0.5,
             HitTestSelf: false,
         }
-        var accessibility Accessibility? = nil
-        if resolved.Disabled {
-            accessibility = Accessibility{
-                Role: AccessibilityRole.Slider,
-                Name: resolved.AccessibilityName!!,
-                Orientation: if horizontal {
-                    AccessibilityOrientation.Horizontal
-                } else {
-                    AccessibilityOrientation.Vertical
-                },
-                ReadOnly: true,
-                Range: AccessibilityValue{
-                    Minimum: resolved.Minimum!!,
-                    Maximum: resolved.Maximum!!,
-                    Now: current,
-                    Text: formattedValue,
-                },
-            }
-        } else {
-            accessibility = Accessibility{
-                Role: AccessibilityRole.Slider,
-                Name: resolved.AccessibilityName!!,
-                Orientation: if horizontal {
-                    AccessibilityOrientation.Horizontal
-                } else {
-                    AccessibilityOrientation.Vertical
-                },
-                ReadOnly: false,
-                Actions: []AccessibilityAction{
-                    AccessibilityAction.SetValue,
-                    AccessibilityAction.Increment,
-                    AccessibilityAction.Decrement,
-                },
-                OnAction: (request AccessibilityActionRequest) -> AccessibilityAction(request),
-                Range: AccessibilityValue{
-                    Minimum: resolved.Minimum!!,
-                    Maximum: resolved.Maximum!!,
-                    Now: current,
-                    Text: formattedValue,
-                },
-            }
+        if let ths = props.ThumbStyle {
+            thumb.BasedOn = ths
         }
-        let root = Container{
-            Handle: handle,
-            Direction: theme.Direction,
-            BackgroundColor: resolved.BackgroundColor!!,
-            Width: if horizontal {
-                if hasHeader {
-                    Percent(100.0)
-                } else {
-                    resolved.Width!!
-                }
-            } else {
-                resolved.ThumbSize!!
-            },
-            Height: resolved.Height!!,
-            FlexShrink: 0.0,
+
+        let actions = editable
+        ? []AccessibilityAction{
+            AccessibilityAction.SetValue,
+            AccessibilityAction.Increment,
+            AccessibilityAction.Decrement,
+        }
+        : []AccessibilityAction{}
+        let onAction((AccessibilityActionRequest) -> bool)? = if editable {
+            (req AccessibilityActionRequest) -> accessibleAction(req)
+        } else {
+            nil
+        }
+
+        let control = Container{
             Position: PositionType.Relative,
-            Cursor: if horizontal {
-                Cursor.ResizeHorizontal
-            } else {
-                Cursor.ResizeVertical
-            },
-            Disabled: resolved.Disabled,
-            Focusable: !resolved.Disabled,
-            HitTestSelf: !resolved.Disabled,
-            TransitionMs: theme.TransitionMs,
-            TransitionEasing: Easing.EaseOut,
-            TransitionProperties: theme.InteractionTransitions,
-            FocusStyle: input.FocusOutlineColor == nil ? nil: Style{OutlineColor: input.FocusOutlineColor!!},
-            DisabledStyle: Style{BackgroundColor: Color.Transparent},
-            BasedOn: resolved.RootStyle,
-            Accessibility: accessibility,
-            OnPointerDrag: Drag,
-            KeyBindings: []KeyBinding{
-                KeyBinding{Key: Key.Home, OnPress: () -> KeyAction(Key.Home)},
-                KeyBinding{Key: Key.End, OnPress: () -> KeyAction(Key.End)},
-                KeyBinding{Key: Key.Left, Repeat: true, OnPress: () -> KeyAction(Key.Left)},
-                KeyBinding{Key: Key.Right, Repeat: true, OnPress: () -> KeyAction(Key.Right)},
-                KeyBinding{Key: Key.Up, Repeat: true, OnPress: () -> KeyAction(Key.Up)},
-                KeyBinding{Key: Key.Down, Repeat: true, OnPress: () -> KeyAction(Key.Down)},
+            DefaultStyle: tokens.SliderRootDefault(horizontal, props.Density),
+            Handle: effectiveHandle,
+            Cursor: !editable ? Cursor.Default : (horizontal ? Cursor.ResizeHorizontal : Cursor.ResizeVertical),
+            Disabled: props.Disabled,
+            Focusable: !props.Disabled,
+            HitTestSelf: !props.Disabled,
+            OnPointerDrag: (e PointerDragEvent) -> drag(e),
+            OnKeyDown: (e KeyEvent) -> handleKeyDown(e),
+            Accessibility: Accessibility{
+                Role: AccessibilityRole.Slider,
+                Name: props.AccessibilityName ?? props.Label ?? "Slider",
+                Orientation: horizontal ? AccessibilityOrientation.Horizontal : AccessibilityOrientation.Vertical,
+                ReadOnly: !editable,
+                Range: AccessibilityValue{Minimum: minVal, Maximum: maxVal, Now: currentValue, Text: formattedValue,},
+                Actions: actions,
+                OnAction: onAction,
             },
             track,
             fill,
             thumb,
         }
-        theme.ApplyInteraction(root, InteractionFamily.Field)
-        let content Blob = root
-        let requiredBindings = configureRoot == nil ? nil : root.KeyBindings
-        if let configure = configureRoot {
-            let originalAccessibilityName = (root.Accessibility?.Name ?? "")
-            let originalAccessibilityOnAction = root.Accessibility?.OnAction
-            let originalAccessibilityOrientation = (root.Accessibility?.Orientation ?? AccessibilityOrientation(0))
-            let originalAccessibilityReadOnly = root.Accessibility?.ReadOnly
-            let originalAccessibilityRole = (root.Accessibility?.Role ?? AccessibilityRole(0))
-            let originalDisabled = root.Disabled
-            let originalFocusable = root.Focusable
-            let originalHandle = root.Handle
-            let originalHitTestSelf = root.HitTestSelf
-            let originalOnPointerDrag = root.OnPointerDrag
-            configure.Invoke(resolved, root)
-            if (root.Accessibility?.Name ?? "") != originalAccessibilityName {
-                throw InvalidOperationException("Slider owns Accessibility.Name; set SliderInput.AccessibilityName instead of changing it in ConfigureRoot")
-            }
-            if root.Accessibility?.OnAction != originalAccessibilityOnAction {
-                throw InvalidOperationException("Slider owns Accessibility.OnAction; configure SliderInput instead of changing it in ConfigureRoot")
-            }
-            if (root.Accessibility?.Orientation ?? AccessibilityOrientation(0)) != originalAccessibilityOrientation {
-                throw InvalidOperationException("Slider owns Accessibility.Orientation; set SliderInput.Orientation instead of changing it in ConfigureRoot")
-            }
-            if root.Accessibility?.ReadOnly != originalAccessibilityReadOnly {
-                throw InvalidOperationException("Slider owns Accessibility.ReadOnly; configure SliderInput instead of changing it in ConfigureRoot")
-            }
-            if (root.Accessibility?.Role ?? AccessibilityRole(0)) != originalAccessibilityRole {
-                throw InvalidOperationException("Slider owns Accessibility.Role; configure SliderInput instead of changing it in ConfigureRoot")
-            }
-            if root.Disabled != originalDisabled {
-                throw InvalidOperationException("Slider owns Disabled; set SliderInput.Disabled instead of changing it in ConfigureRoot")
-            }
-            if root.Focusable != originalFocusable {
-                throw InvalidOperationException("Slider owns Focusable; configure SliderInput instead of changing it in ConfigureRoot")
-            }
-            if root.Handle != originalHandle {
-                throw InvalidOperationException("Slider owns Handle; configure SliderInput instead of changing it in ConfigureRoot")
-            }
-            if root.HitTestSelf != originalHitTestSelf {
-                throw InvalidOperationException("Slider owns HitTestSelf; configure SliderInput instead of changing it in ConfigureRoot")
-            }
-            if root.OnPointerDrag != originalOnPointerDrag {
-                throw InvalidOperationException("Slider owns OnPointerDrag; configure SliderInput instead of changing it in ConfigureRoot")
-            }
-        }
-        if configureRoot != nil {
-            root.Handle = handle
-            root.Disabled = resolved.Disabled
-            root.Focusable = !resolved.Disabled
-            root.HitTestSelf = !resolved.Disabled
-            root.OnPointerDrag = Drag
-            if requiredBindings != nil { WidgetKeyBindings.AppendBindings(root, requiredBindings) }
-            let semantics = if let configured = root.Accessibility { Accessibility{...configured} } else { Accessibility{} }
-            semantics.Role = accessibility.Role
-            semantics.Name = accessibility.Name
-            semantics.Orientation = accessibility.Orientation
-            semantics.ReadOnly = accessibility.ReadOnly
-            semantics.Range = accessibility.Range
-            semantics.Actions = accessibility.Actions
-            semantics.OnAction = accessibility.OnAction
-            root.Accessibility = semantics
-        }
+
+        let hasHeader = props.Label != nil || props.ShowValue
         if !hasHeader {
-            return content
+            control.Class = props.Class
+            if let s = props.Style {
+                control.BasedOn = s
+            }
+            return control
         }
-        let header = Container{
+
+        let header = Row{
             Key: "slider-header",
-            FlexDirection: FlexDirection.Row,
+            Width: horizontal ? Length.Percent(100.0) : Length.Auto,
             AlignItems: AlignItems.Center,
-            Gap: theme.ControlGap,
+            Gap: tokens.ControlGap,
         }
-        if let label = resolved.Label {
-            header.Children.Add(
-                Text{
-                    Key: "slider-label",
-                    Content: label,
-                    FontSize: resolved.LabelFontSize!!,
-                    FontWeight: theme.LabelFontWeight,
-                    Color: resolved.Disabled ? theme.DisabledTextColor: resolved.LabelColor!!,
-                    FlexGrow: 1.0,
-                }
-            )
+        if let label = props.Label {
+            let labelText = Text{
+                Key: "slider-label",
+                Content: label,
+                DefaultStyle: tokens.FieldLabelDefault,
+                FlexGrow: horizontal ? 1.0 : 0.0,
+            }
+            if props.Disabled {
+                labelText.Color = tokens.DisabledText
+            }
+            header.Add(labelText)
         }
-        if resolved.ShowValue {
-            header.Children.Add(
-                Text{
-                    Key: "slider-value",
-                    Content: formattedValue,
-                    FontSize: resolved.ValueFontSize!!,
-                    FontWeight: theme.CaptionFontWeight,
-                    Color: resolved.Disabled ? theme.DisabledTextColor: resolved.ValueColor!!,
-                }
-            )
+        if props.ShowValue {
+            let valueText = Text{
+                Key: "slider-value",
+                Content: formattedValue,
+                DefaultStyle: tokens.MutedTextDefault,
+                Class: "muted",
+            }
+            if props.Disabled {
+                valueText.Color = tokens.DisabledText
+            }
+            header.Add(valueText)
         }
-        content.Key ??= "slider-control"
-        return Container{
-            Direction: theme.Direction,
-            LineHeight: theme.LineHeight,
-            FontFamily: theme.FontFamily,
-            FontWeight: theme.FontWeight,
-            Width: if horizontal {
-                resolved.Width!!
-            } else {
-                Length.Auto
-            },
-            AlignItems: if horizontal {
-                AlignItems.Stretch
-            } else {
-                AlignItems.Center
-            },
-            Gap: theme.ControlGap,
+
+        control.Key = "slider-control"
+        let root = Column{
+            Width: horizontal ? Length.Percent(100.0) : Length.Auto,
+            AlignItems: horizontal ? AlignItems.Stretch : AlignItems.Center,
+            Gap: tokens.Spacing * 1.5,
+            Class: props.Class,
             header,
-            content,
+            control,
         }
+        if let s = props.Style {
+            root.BasedOn = s
+        }
+        return root
     }
 
-    private func Resolve(input SliderInput, theme Theme) SliderInput {
-        let minimum = input.Minimum ?? 0.0
-        let maximum = input.Maximum ?? 1.0
-        if !Double.IsFinite(minimum) {
-            throw ArgumentOutOfRangeException("Minimum")
-        }
-        if !Double.IsFinite(maximum) || maximum <= minimum {
-            throw ArgumentOutOfRangeException("Maximum")
-        }
-        if !Double.IsFinite(maximum - minimum) {
-            throw ArgumentOutOfRangeException("Maximum")
-        }
-        if !Double.IsFinite(input.Value) {
-            throw ArgumentOutOfRangeException("Value")
-        }
-        let step = input.Step ?? (maximum - minimum) / 100.0
-        if !Double.IsFinite(step) || step <= 0.0 {
-            throw ArgumentOutOfRangeException("Step")
-        }
-        let thumbSize = input.ThumbSize ?? theme.Spacing * 5.0
-        let fluent = theme.Controls == ControlStyle.Fluent
-        let trackThickness = input.TrackThickness ?? (fluent ? 4.0: theme.Spacing * 2.0)
-        if !Double.IsFinite(thumbSize) || thumbSize <= 0.0 {
-            throw ArgumentOutOfRangeException("ThumbSize")
-        }
-        if !Double.IsFinite(trackThickness) || trackThickness <= 0.0 {
-            throw ArgumentOutOfRangeException("TrackThickness")
-        }
-        let defaultHeight Length = input.Orientation == SliderOrientation.Horizontal ? theme.ControlHeight: 160.0
-        return input with{
-            Minimum = minimum,
-            Maximum = maximum,
-            Step = step,
-            AccessibilityName = input.AccessibilityName ?? input.Label ?? theme.Text("Slider"),
-            LabelColor = input.LabelColor ?? theme.TextColor,
-            ValueColor = input.ValueColor ?? theme.MutedTextColor,
-            Width = input.Width ?? Percent(100.0),
-            Height = input.Height ?? defaultHeight,
-            TrackThickness = trackThickness,
-            LabelFontSize = input.LabelFontSize ?? theme.LabelFontSize,
-            ValueFontSize = input.ValueFontSize ?? theme.CaptionFontSize,
-            ThumbSize = thumbSize,
-            ThumbRadius = input.ThumbRadius ?? thumbSize / 2.0,
-            ThumbBorderWidth = input.ThumbBorderWidth ?? (fluent ? 4.0: theme.BorderWidth),
-            TrackRadius = input.TrackRadius ?? trackThickness / 2.0,
-            TrackColor = input.TrackColor ?? (fluent ? theme.StrongBorderColor: theme.BorderColor),
-            FillColor = input.FillColor ?? theme.AccentColor,
-            ThumbColor = input.ThumbColor ?? theme.AccentColor,
-            ThumbBorderColor = input.ThumbBorderColor ?? (fluent ? theme.Mix(theme.RaisedColor, Color.White, 0.1F): theme.OnAccentColor),
-            BackgroundColor = input.BackgroundColor ?? theme.PanelColor,
-            FocusOutlineColor = input.FocusOutlineColor ?? theme.FocusColor,
-        }
-    }
+    private func activeHandle() ElementHandle -> Props.Handle ?? internalHandle
 
-    private func Quantize(value float64) float64 {
-        let minimum = resolved.Minimum!!
-        let maximum = resolved.Maximum!!
-        let step = resolved.Step!!
-        let clamped = Math.Clamp(value, minimum, maximum)
-        if clamped == minimum || clamped == maximum {
+    private func quantize(v float64) float64 {
+        let clamped = Math.Clamp(v, minVal, maxVal)
+        if clamped == minVal || clamped == maxVal {
             return clamped
         }
-        return Math.Clamp(minimum + Math.Round((clamped - minimum) / step) * step, minimum, maximum)
+        return Math.Clamp(minVal + Math.Round((clamped - minVal) / stepVal) * stepVal, minVal, maxVal)
     }
 
-    private func Preview(value float64) {
-        let next = Quantize(value)
-        if next == current {
+    private func preview(next float64) {
+        let quantized = quantize(next)
+        if quantized == currentValue {
             return
         }
-        current = next
-        InvokeInputCallback(resolved.OnChange, next)
+        currentValue = quantized
+        Props.OnChange.Invoke(quantized)
     }
 
-    private func Commit() {
-        InvokeInputCallback(resolved.OnCommit, current)
-    }
-
-    private func ValueFromPointer(e PointerDragEvent) float64 {
-        let box = handle.BorderBox
-        if resolved.Orientation == SliderOrientation.Horizontal {
+    private func valueFromPointer(e PointerDragEvent) float64 {
+        let box = activeHandle().BorderBox
+        if horizontal {
             if box.Width <= 0.0 {
-                return current
+                return currentValue
             }
             let fraction = Math.Clamp((e.WindowPosition.X - box.X) / box.Width, 0.0, 1.0)
-            return resolved.Minimum!!+ (rightToLeft ? 1.0 - fraction: fraction) * (
-                resolved.Maximum!!- resolved.Minimum!!
-            )
+            let logical = rightToLeft ? 1.0 - fraction : fraction
+            return minVal + logical * (maxVal - minVal)
         }
         if box.Height <= 0.0 {
-            return current
+            return currentValue
         }
-        return resolved.Minimum!!+
-            (1.0 - Math.Clamp((e.WindowPosition.Y - box.Y) / box.Height, 0.0, 1.0)) * (
-            resolved.Maximum!!- resolved.Minimum!!
-        )
+        let verticalFraction = 1.0 - Math.Clamp((e.WindowPosition.Y - box.Y) / box.Height, 0.0, 1.0)
+        return minVal + verticalFraction * (maxVal - minVal)
     }
 
-    private func Drag(e PointerDragEvent) {
-        if resolved.Disabled {
+    private func drag(e PointerDragEvent) {
+        if Props.Disabled || Props.ReadOnly {
             return
         }
         e.PreventDefault()
         if e.Phase == GesturePhase.Started || e.Phase == GesturePhase.Changed {
-            Preview(ValueFromPointer(e))
+            preview(valueFromPointer(e))
         } else if e.Phase == GesturePhase.Completed {
-            Commit()
+            Props.OnCommit.Invoke(currentValue)
         }
     }
 
-    private func KeyAction(key Key) {
-        if resolved.Disabled {
-            return
-        }
-        var next = current
-        if key == Key.Home {
-            next = resolved.Minimum!!
-        } else if key == Key.End {
-            next = resolved.Maximum!!
-        } else if key == Key.Up || key == (rightToLeft ? Key.Left: Key.Right) {
-            next += resolved.Step!!
-        } else {
-            next -= resolved.Step!!
-        }
-        Preview(next)
-        Commit()
-    }
-
-    private func AccessibilityAction(request AccessibilityActionRequest) bool {
-        if resolved.Disabled {
+    private func handleKeyDown(e KeyEvent) bool {
+        if Props.Disabled || Props.ReadOnly || e.Modifiers.HasCtrl || e.Modifiers.HasAlt || e.Modifiers.HasSuper {
             return false
         }
-        var next = current
-        if request.Action == Goo.AccessibilityAction.SetValue {
-            if !Double.TryParse(request.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) ||
-                !Double.IsFinite(parsed) {
+        var next = currentValue
+        if e.Key == Key.Home {
+            next = minVal
+        } else if e.Key == Key.End {
+            next = maxVal
+        } else if e.Key == Key.Up || e.Key == (rightToLeft ? Key.Left : Key.Right) {
+            next += stepVal
+        } else if e.Key == Key.Down || e.Key == (rightToLeft ? Key.Right : Key.Left) {
+            next -= stepVal
+        } else {
+            return false
+        }
+        e.PreventDefault()
+        e.StopPropagation()
+        preview(next)
+        Props.OnCommit.Invoke(currentValue)
+        return true
+    }
+
+    private func accessibleAction(req AccessibilityActionRequest) bool {
+        if Props.Disabled || Props.ReadOnly {
+            return false
+        }
+        var next = currentValue
+        if req.Action == AccessibilityAction.SetValue {
+            var parsed = 0.0
+            let ok = Double.TryParse(req.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed)
+            || Double.TryParse(req.Value, NumberStyles.Float, CultureInfo.CurrentCulture, out parsed)
+            if !ok || !Double.IsFinite(parsed) {
                 return false
             }
             next = parsed
-        } else if request.Action == Goo.AccessibilityAction.Increment {
-            next += resolved.Step!!
-        } else if request.Action == Goo.AccessibilityAction.Decrement {
-            next -= resolved.Step!!
+        } else if req.Action == AccessibilityAction.Increment {
+            next += stepVal
+        } else if req.Action == AccessibilityAction.Decrement {
+            next -= stepVal
         } else {
             return false
         }
-        Preview(next)
-        Commit()
+        preview(next)
+        Props.OnCommit.Invoke(currentValue)
         Rebuild()
         return true
     }

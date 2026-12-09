@@ -1,421 +1,372 @@
-package Goo.Widgets.Inputs
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
-import Goo.Widgets.Data
 import System
 import System.Collections.Generic
 
-/// A controlled, searchable virtual list. The host owns the query and selected Id.
-/// Configure callbacks edit only the supplied fresh element. Create callbacks return a fresh element or the supplied default.
-/// Changing a widget-owned scalar throws. Set its input value instead.
+/// Displays a searchable virtualized list of selectable items.
 public data struct SearchList {
-    /// Items with stable, unique identifiers. Nil resolves to an empty list.
-    var Items[]?SelectionItem
-    /// Case-insensitive query over labels and details.
-    var Query string?
-    /// Identifier selected by the host. Nil leaves all items unselected.
-    var SelectedId string?
-    /// Receives query edits. Update Query in the owning Cell.
-    var OnQueryChange Action[string]?
-    /// Receives the identifier activated by pointer or keyboard.
-    var OnSelect Action[string]?
-    /// Whether the search entry and rows reject input.
-    var Disabled bool
-    /// Accessible list name. Nil resolves to Choose an item.
-    var AccessibilityName string?
-    /// Search entry hint. Nil resolves to Search.
-    var Placeholder string?
-    /// Message shown when the query has no matches.
-    var EmptyText string?
-    /// List width. Nil resolves to 280.
-    var Width Length?
-    /// Total height. Nil uses 240 and grows or shrinks to fill the free space of the parent.
-    var Height Length?
-    /// Virtual row height in pixels. Nil uses the theme's control height.
-    var RowHeight float64?
-    /// Surface color. Nil uses the nearest theme.
-    var BackgroundColor Color?
-    /// Primary text color. Nil uses the nearest theme.
-    var TextColor Color?
-    /// Secondary text color. Nil uses the nearest theme.
-    var MutedColor Color?
-    /// Selected row color. Nil uses the nearest theme.
-    var SelectedColor Color?
-    /// Focus outline color. Nil uses the nearest theme.
-    var FocusColor Color?
-    /// Vertical scrollbar. Nil uses the theme overlay parts.
-    var ScrollbarY Scrollbar?
-    /// Vertical visibility. Nil uses Auto.
-    var ScrollbarVisibilityY ScrollbarVisibility?
-    /// Configures the fresh entry before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Controlled, Disabled, Focusable, OnChange, Value.
-    var ConfigureEntry Action[SearchList, TextEntry]?
-    /// Configures the fresh row before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// The widget does not replace configured metadata or children.
-    var ConfigureRow Action[SearchList, SelectionItem, Button]?
-    /// Final root customization. Preserve the virtual viewport dimensions when resizing.
-    /// Hosts must not change state in this callback.
-    /// Return a fresh element or the supplied default.
-    var CreateRoot Func[SearchList, Container, Blob]?
-    internal var ItemAt Func[int32, SelectionItem]?
-    internal var ItemCount int32
+    private var key string?
+    private var handle ElementHandle?
+    private var items IReadOnlyList[SelectionItem]?
+    private var query string?
+    private var onQueryChange Callback[string]
+    private var selectedId string?
+    private var onSelect Callback[string]
+    private var placeholder string?
+    private var emptyText string?
+    private var rowHeight float64?
+    private var density Density
+    private var disabled bool
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
+    private var entryStyle Style?
+    private var rowStyle Style?
 
-    /// Builds a fresh list and rejects duplicate identifiers or invalid geometry.
-    public func Build() Blob -> Cell.Mount[SearchList, SearchListState](nil, this)
+    /// Creates an empty searchable list.
+    public init() { }
 
-    internal func BuildContent(indices[]int32, positions Dictionary[string, int32]) Blob {
-        let theme = Theme.Read()
-        let defaultWidth Length = 280.0
-        let defaultHeight Length = 240.0
-        let width = Width ?? defaultWidth
-        let height = Height ?? defaultHeight
-        let rowHeight = RowHeight ?? theme.ControlHeight
-        if (width.HasMagnitude && !width.IsPercent && (!Double.IsFinite(width.Magnitude) || width.Magnitude <= 2.0))
-        || (height.HasMagnitude && !height.IsPercent && (!Double.IsFinite(height.Magnitude) || height.Magnitude <= theme.ControlHeight))
-        || !Double.IsFinite(rowHeight) || rowHeight <= 0.0 {
-            throw ArgumentOutOfRangeException(
-                "Width/Height/RowHeight",
-                "Use finite width > 2, height > 40, and row height > 0."
-            )
+    /// Creates a searchable list with items, an optional selected identifier, and a selection callback.
+    public init(
+        items IReadOnlyList[SelectionItem],
+        selectedId string? = nil,
+        onSelect Callback[string] = default(Callback[string])
+    ) {
+        this.items = items
+        this.selectedId = selectedId
+        this.onSelect = onSelect
+    }
+
+    /// Gets the reconciliation key for the mounted search list cell.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets the element handle bound to the root column.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets the selectable items with unique identifiers. Nil resolves to an empty list.
+    public prop Items IReadOnlyList[SelectionItem]? {
+        get -> items;
+        init -> items = value
+    }
+    /// Gets the controlled search query. When nil and OnQueryChange is empty, the widget manages query state locally.
+    public prop Query string? {
+        get -> query;
+        init -> query = value
+    }
+    /// Gets the callback invoked when the search query changes.
+    public prop OnQueryChange Callback[string] {
+        get -> onQueryChange;
+        init -> onQueryChange = value
+    }
+    /// Gets the currently selected item identifier. Nil leaves all items unselected.
+    public prop SelectedId string? {
+        get -> selectedId;
+        init -> selectedId = value
+    }
+    /// Gets the callback invoked with the activated item identifier.
+    public prop OnSelect Callback[string] {
+        get -> onSelect;
+        init -> onSelect = value
+    }
+    /// Gets the search input placeholder text. Nil uses "Search".
+    public prop Placeholder string? {
+        get -> placeholder;
+        init -> placeholder = value
+    }
+    /// Gets the message shown when no items match the query. Nil uses "No matches".
+    public prop EmptyText string? {
+        get -> emptyText;
+        init -> emptyText = value
+    }
+    /// Gets the fixed virtual row height in pixels. Nil uses the density control height.
+    public prop RowHeight float64? {
+        get -> rowHeight;
+        init -> rowHeight = value
+    }
+    /// Gets the control density applied to the search entry and rows.
+    public prop Density Density {
+        get -> density;
+        init -> density = value
+    }
+    /// Gets whether the search entry and all rows reject input.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
+    /// Gets the accessible name for the item list. Nil uses "Choose an item".
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets additional style classes merged onto the root panel.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets an optional style override applied through BasedOn on the root column.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+    /// Gets an optional style override applied through BasedOn on the search text entry.
+    public prop EntryStyle Style? {
+        get -> entryStyle;
+        init -> entryStyle = value
+    }
+    /// Gets an optional style override applied through BasedOn on each item row button.
+    public prop RowStyle Style? {
+        get -> rowStyle;
+        init -> rowStyle = value
+    }
+
+    /// Mounts a stateful search list cell for these props.
+    public func Build() Blob -> Cell.Mount[SearchList, SearchListCell](this, Key)
+
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget SearchList) Blob -> widget.Build()
+}
+
+internal class SearchListCell : Cell[SearchList] {
+    private var localQuery string = ""
+    private var activeIndex int32 = -1
+    private var filtered[]int32 = []int32{}
+    private var positions Dictionary[string, int32] = Dictionary[string, int32](StringComparer.Ordinal)
+    private var version int64
+
+    public init() { }
+
+    protected override func Build() Blob {
+        let tokens = WidgetStyles.Read()
+        let props = Props
+        let isControlledQuery = props.Query != nil || !props.OnQueryChange.IsEmpty
+        let query = isControlledQuery ? (props.Query ?? "") : localQuery
+        let rowHeight = props.RowHeight ?? tokens.ControlHeightFor(props.Density)
+        if !Double.IsFinite(rowHeight) || rowHeight <= 0.0 {
+            throw ArgumentOutOfRangeException("RowHeight", "Use a finite positive RowHeight.")
         }
 
-        let background = BackgroundColor ?? theme.PanelColor
-        let foreground = TextColor ?? theme.TextColor
-        let muted = MutedColor ?? theme.MutedTextColor
-        let selection = SelectedColor ?? theme.SelectedFill(theme.ActiveColor)
-        let focus = FocusColor ?? theme.FocusColor
-        let selectedId = SelectedId
-        let onSelect = Disabled ? nil: OnSelect
-        let configureRow = ConfigureRow
-        let query = Query ?? ""
-        let items = Items ?? []SelectionItem{}
-        let rowOptions = SearchListRowOptions{
-            RowHeight: rowHeight,
-            Background: background,
-            Foreground: foreground,
-            Muted: muted,
-            Selection: selection,
-            Focus: focus,
-            OnSelect: onSelect,
-            ConfigureRow: configureRow,
-            Owner: this,
+        let items IReadOnlyList[SelectionItem] = props.Items ?? []SelectionItem{}
+        let seen = HashSet[string](StringComparer.Ordinal)
+        let matches = List[int32]()
+        let nextPositions = Dictionary[string, int32](StringComparer.Ordinal)
+        for index in 0 ... items.Count {
+            let item = items[index]
+            let id = item.Id
+            if !seen.Add(id) {
+                throw ArgumentException("SearchList item identifiers must be unique: " + id)
+            }
+            if query.Length == 0
+            || FuzzyMatch.Match(query, (item.Label ?? "") + " " + (item.Detail ?? ""), false) != nil {
+                nextPositions["item:" + id] = matches.Count
+                matches.Add(index)
+            }
         }
-        let prepared = ItemAt
-        let count = prepared == nil ? indices.Length: ItemCount
+        filtered = matches.ToArray()
+        positions = nextPositions
+        version++
+        if activeIndex >= filtered.Length {
+            activeIndex = -1
+        }
 
-        let framed = CreateRoot == nil
-        var entry = TextEntry{
+        let searchLabel = props.Placeholder ?? "Search"
+        let entry = TextEntry{
             Key: "search",
-            Height: theme.ControlHeight,
-            FlexShrink: 0,
-            BorderRadius: framed ? theme.ControlRadius!!: 0,
-            BorderTopLeftRadius: framed ? theme.ControlRadius!!: Math.Max(0, theme.ControlRadius!! - theme.BorderWidth),
-            BorderTopRightRadius: framed ? theme.ControlRadius!!: Math.Max(0, theme.ControlRadius!! - theme.BorderWidth),
-            BorderWidth: framed ? theme.BorderWidth: 0,
-            BorderColor: theme.FieldBorder(theme.ControlStroke),
-            BoxShadows: framed && !Disabled ? theme.FieldShadows: []BoxShadow{},
-            Padding: Edges{Right: theme.ControlPadding, Left: theme.ControlPadding},
-            BackgroundColor: framed ? BackgroundColor ?? theme.FieldColor: background,
-            Color: foreground,
-            FontFamily: theme.FontFamily,
-            FontSize: theme.FontSize,
-            FontWeight: theme.FontWeight,
-            SelectionColor: theme.AccentColor.WithAlpha(0.35),
-            Cursor: Cursor.Text,
-            Focusable: !Disabled,
-            Disabled: Disabled,
             Value: query,
-            Controlled: true,
-            Placeholder: Placeholder ?? theme.Text("Search"),
-            PlaceholderColor: theme.PlaceholderColor,
-            OnChange: Disabled ? nil: OnQueryChange,
-            FocusStyle: Style{BasedOn: theme.FocusStyle, OutlineColor: focus, OutlineOffset: framed ? theme.FocusRingOffset: -theme.FocusRingWidth},
-            TransitionMs: theme.TransitionMs,
-            TransitionEasing: Easing.EaseOut,
-            TransitionProperties: theme.InteractionTransitions,
-            Accessibility: Accessibility{Role: AccessibilityRole.TextInput, Name: Placeholder ?? theme.Text("Search")},
+            Placeholder: searchLabel,
+            DefaultStyle: tokens.TextEntryDefault(false),
+            Disabled: props.Disabled,
+            Focusable: !props.Disabled,
+            OnChange: props.Disabled ? Callback[string].Empty : Callback[string]((next string) -> onQueryInput(next)),
+            OnSubmit: props.Disabled ? Callback[string].Empty : Callback[string]((_ string) -> activateHighlighted()),
+            OnKeyDown: (e KeyEvent) -> handleSearchKey(e),
+            Accessibility: Accessibility{Role: AccessibilityRole.TextInput, Name: searchLabel},
         }
-        if let configure = ConfigureEntry {
-            let originalControlled = entry.Controlled
-            let originalDisabled = entry.Disabled
-            let originalFocusable = entry.Focusable
-            let originalOnChange = entry.OnChange
-            let originalValue = entry.Value
-            configure.Invoke(this, entry)
-            if entry.Controlled != originalControlled {
-                throw InvalidOperationException("SearchList owns Controlled; configure SearchList instead of changing it in ConfigureEntry")
-            }
-            if entry.Disabled != originalDisabled {
-                throw InvalidOperationException("SearchList owns Disabled; set SearchList.Disabled instead of changing it in ConfigureEntry")
-            }
-            if entry.Focusable != originalFocusable {
-                throw InvalidOperationException("SearchList owns Focusable; configure SearchList instead of changing it in ConfigureEntry")
-            }
-            if entry.OnChange != originalOnChange {
-                throw InvalidOperationException("SearchList owns OnChange; configure SearchList instead of changing it in ConfigureEntry")
-            }
-            if entry.Value != originalValue {
-                throw InvalidOperationException("SearchList owns Value; configure SearchList instead of changing it in ConfigureEntry")
-            }
+        if props.Density != Density.Standard {
+            entry.BasedOn = tokens.EntryDensityLayout(props.Density)
         }
-        theme.ApplyInteraction(entry, InteractionFamily.Field)
-        entry.Disabled = Disabled
-        entry.Focusable = !Disabled
-        entry.Value = query
-        entry.Controlled = true
-        entry.OnChange = Disabled ? nil: OnQueryChange
-
-        let key((SearchListRow) -> string) = (row SearchListRow) -> "item:" + (row.Item.Id ?? "")
-        let build((SearchListRow) -> Blob) = buildSearchListRow
-        let source = VirtualRowsSource[SearchListRow](
-            []SearchListRow{},
-            virtualItemExtent(rowHeight, "RowHeight"),
-            key,
-            build,
-            nil
-        ){
-            Count = count,
-            Get = (index int32) -> {
-                let item = prepared == nil ? items[indices[index]]: prepared(index)
-                return SearchListRow{
-                    Item: item,
-                    Selected: selectedId != nil && selectedId == item.Id,
-                    Options: rowOptions,
-                }
-            },
-            Index = (key string) -> {
-                if prepared == nil {
-                    return positions.TryGetValue(key, out var index) ? index: -1
-                }
-                for index in 0 ... count {
-                    let item = prepared(index)
-                    let id = item.Id ?? ""
-                    if key.Length == id.Length + 5 && key.StartsWith("item:", StringComparison.Ordinal)
-                    && key.EndsWith(id, StringComparison.Ordinal) {
-                        return index
-                    }
-                }
-                return -1
-            },
-        }
-        let list Virtual = Virtual(){
-            Source = source,
-            Key = "items",
-            FlexGrow = 1,
-            FlexBasis = 0,
-            MinHeight = 0,
-            OverflowX = Overflow.Hidden,
-            OverflowY = Overflow.Scroll,
-            ScrollbarY = ScrollbarY ?? theme.Scrollbar,
-            ScrollbarVisibilityY = ScrollbarVisibilityY ?? Goo.ScrollbarVisibility.Auto,
-            Accessibility = Accessibility{Role: AccessibilityRole.List, Name: AccessibilityName ?? theme.Text("Choose an item")},
+        if let es = props.EntryStyle {
+            entry.BasedOn = es
         }
 
-        let search Blob = framed ? Container{Padding: theme.ControlGap, FlexShrink: 0, entry}: entry
-        let root = Container{
-            LineHeight: theme.LineHeight,
-            Width: width,
-            Height: height,
-            MinHeight: 0,
-            MinWidth: 0,
-            FlexShrink: 0,
-            BackgroundColor: background,
-            BorderWidth: theme.BorderWidth,
-            BorderColor: selection,
-            BorderRadius: theme.ControlRadius!!,
-            Overflow: Overflow.Hidden,
-            search,
+        let root = Column{
+            Handle: props.Handle,
+            DefaultStyle: tokens.SearchListRootDefault,
+            Class: WidgetStyles.MergeClass("panel", props.Class),
+            BasedOn: props.Style,
+            Container{Padding: tokens.ControlGap, FlexShrink: 0.0, entry},
         }
-        if Height == nil {
-            root.FlexGrow = 1
-            root.FlexShrink = 1
-        }
-        if count == 0 {
-            root.Children.Add(
-                Text{
-                    Key: "empty",
-                    Content: EmptyText ?? theme.Text("No matches"),
-                    Color: muted,
-                    Padding: theme.ControlPadding,
-                    FontFamily: theme.FontFamily,
-                    FontSize: theme.FontSize,
-                    FontWeight: theme.FontWeight,
+        if filtered.Length > 0 {
+            let filteredSnapshot = filtered
+            let positionsSnapshot = positions
+            let currentActive = activeIndex
+            let source = FixedRowVirtualSource(
+                filteredSnapshot.Length,
+                rowHeight,
+                version,
+                (i int32) -> "item:" + items[filteredSnapshot[i]].Id,
+                (i int32) -> buildRow(items[filteredSnapshot[i]], i == currentActive, rowHeight, props, tokens),
+                (k string) -> positionsSnapshot.TryGetValue(k, out var idx) ? idx : -1
+            )
+            root.Add(
+                Virtual{
+                    Source: source,
+                    Key: "items",
+                    FlexGrow: 1.0,
+                    FlexBasis: 0.0,
+                    MinHeight: 0.0,
+                    OverflowX: Overflow.Hidden,
+                    OverflowY: Overflow.Scroll,
+                    Accessibility: Accessibility{
+                        Role: AccessibilityRole.List,
+                        Name: props.AccessibilityName ?? "Choose an item",
+                    },
                 }
             )
         } else {
-            root.Children.Add(list)
-        }
-        if let createRoot = CreateRoot {
-            return createRoot(this, root)
+            root.Add(
+                Text{
+                    Key: "empty",
+                    Content: props.EmptyText ?? "No matches",
+                    DefaultStyle: tokens.MutedTextDefault,
+                    Class: "muted",
+                    Padding: tokens.ControlPadding,
+                }
+            )
         }
         return root
     }
-}
 
-internal class SearchListState : Cell[SearchList] {
-    private var current SearchList
-    private let changeQuery Action[string]
-    private let selectItem Action[string]
-    private var items[]?SelectionItem
-    private var query string?
-    private var prepared bool
-    private var indices[]int32 = []int32{}
-    private var positions Dictionary[string, int32] = Dictionary[string, int32](StringComparer.Ordinal)
-
-    public init() {
-        changeQuery = value -> InvokeInputCallback(current.OnQueryChange, value)
-        selectItem = id -> InvokeInputCallback(current.OnSelect, id)
-    }
-
-    protected override func Build(input SearchList) Blob {
-        current = input
-        if input.ItemAt == nil &&
-            (!prepared || !Object.ReferenceEquals(items, input.Items) || query != input.Query) {
-            let filtered = List[int32]()
-            let identifiers = HashSet[string](StringComparer.Ordinal)
-            let lookup = Dictionary[string, int32](StringComparer.Ordinal)
-            let nextItems = input.Items ?? []SelectionItem{}
-            let nextQuery = input.Query ?? ""
-            for index in 0 ... nextItems.Length {
-                let item = nextItems[index]
-                let id = item.Id ?? ""
-                if !identifiers.Add(id) {
-                    throw ArgumentException("SearchList item identifiers must be unique: " + id)
-                }
-                if nextQuery.Length == 0 || ((item.Label ?? "") + " " + (item.Detail ?? "")).IndexOf(
-                    nextQuery,
-                    StringComparison.OrdinalIgnoreCase
-                ) >= 0 {
-                    lookup.Add("item:" + id, filtered.Count)
-                    filtered.Add(index)
-                }
-            }
-            items = input.Items
-            query = input.Query
-            indices = filtered.ToArray()
-            positions = lookup
-            prepared = true
-        }
-        return (input with{
-            OnQueryChange = input.OnQueryChange == nil ? nil: changeQuery,
-            OnSelect = input.OnSelect == nil ? nil: selectItem,
-        }).BuildContent(indices, positions)
-    }
-}
-
-internal func buildSearchListRow(row SearchListRow) Blob -> row.Build()
-
-/// Retains a virtual row while all render inputs compare equal.
-internal struct SearchListRow : IEquatable[SearchListRow] {
-    internal var Item SelectionItem
-    internal var Selected bool
-    internal var Options SearchListRowOptions?
-
-    public func Equals(other SearchListRow) bool ->
-    Item.Id == other.Item.Id && Item.Label == other.Item.Label && Item.Detail == other.Item.Detail
-    &&
-        Item.Disabled == other
-        .Item
-        .Disabled &&
-        Selected == other.Selected &&
-        (Options == other.Options || (Options?.Equals(other.Options) ?? false))
-
-    internal func Build() Blob {
-        let theme = Theme.Read()
-        let options = Options!!
-        let item = Item with{Disabled = Item.Disabled || options.Owner.Disabled}
-        let id = item.Id ?? ""
-        let onSelect = options.OnSelect
+    private func buildRow(
+        item SelectionItem,
+        highlighted bool,
+        rowHeight float64,
+        props SearchList,
+        tokens WidgetTokens
+    ) Blob {
+        let id = item.Id
+        let itemDisabled = props.Disabled || item.Disabled
+        let selected = props.SelectedId != nil && props.SelectedId == id
         let row = Button{
-            Height: options.RowHeight,
-            Width: Percent(100),
-            FlexShrink: 0,
-            Padding: Edges{Right: theme.ControlPadding, Left: theme.ControlPadding},
-            Gap: theme.ControlGap,
-            FlexDirection: FlexDirection.Row,
-            AlignItems: AlignItems.Center,
-            JustifyContent: JustifyContent.FlexStart,
-            Focusable: true,
-            Cursor: Cursor.Pointer,
-            Disabled: item.Disabled,
-            BackgroundColor: if Selected {
-                options.Selection
-            } else {
-                options.Background
-            },
-            HoverStyle: Selected && options.Owner.SelectedColor != nil ? Style{BackgroundColor: options.Selection}: nil,
-            ActiveStyle: Selected && options.Owner.SelectedColor != nil ? Style{BackgroundColor: options.Selection}: nil,
-            FocusStyle: Style{BasedOn: theme.FocusStyle, OutlineColor: options.Focus, OutlineOffset: -theme.FocusRingWidth},
-            TransitionMs: theme.TransitionMs,
-            TransitionEasing: Easing.EaseOut,
-            TransitionProperties: theme.InteractionTransitions,
-            Accessibility: Accessibility{
-                Role: AccessibilityRole.Button,
-                Name: item.Label ?? "",
-                Selected: Selected
-            },
-            OnClick: () -> {
-                if !item.Disabled {
-                    onSelect?.Invoke(id)
-                }
-            },
+            DefaultStyle: tokens.SearchListRowDefault(selected || highlighted),
+            Class: selected ? "row selected" : "row",
+            BasedOn: tokens.SearchListRowLayout(props.Density),
+            Disabled: itemDisabled,
+            Focusable: !itemDisabled,
+            Cursor: itemDisabled ? Cursor.Default : Cursor.Pointer,
+            OnClick: itemDisabled ? Callback.Empty : Callback(() -> selectItem(id)),
+            Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: item.Label ?? id, Selected: selected,},
+        }
+        if props.RowHeight != nil {
+            row.Height = rowHeight
+        }
+        if let rs = props.RowStyle {
+            row.BasedOn = rs
+        }
+        if let leading = item.Leading {
+            row.Add(leading)
+        }
+        row.Add(
             Text{
-                Content: item.Label ?? "",
-                Color: item.Disabled ? theme.DisabledTextColor: Selected ? theme.SelectedText(options.Foreground, options.Selection): options.Foreground,
-                FlexGrow: 1,
-                FlexShrink: 1,
-                MinWidth: 0,
+                Content: item.Label ?? id,
+                FlexGrow: 1.0,
+                FlexShrink: 1.0,
+                MinWidth: 0.0,
                 TextWrap: TextWrap.NoWrap,
                 TextTrimming: TextTrimming.Ellipsis,
-                FontFamily: theme.FontFamily,
-                FontSize: theme.FontSize,
-                FontWeight: theme.FontWeight,
-            },
-            Text{
-                Content: item.Detail ?? "",
-                Color: item.Disabled ? theme.DisabledTextColor: Selected ? theme.SelectedText(options.Muted, options.Selection): options.Muted,
-                TextWrap: TextWrap.NoWrap,
-                FontFamily: theme.FontFamily,
-                FontSize: theme.CaptionFontSize,
-                FontWeight: theme.CaptionFontWeight,
-            },
+            }
+        )
+        if let detail = item.Detail && detail.Length > 0 {
+            row.Add(
+                Text{Content: detail, DefaultStyle: tokens.MutedTextDefault, Class: "muted", TextWrap: TextWrap.NoWrap,}
+            )
         }
-        if Selected && (theme.Selection == SelectionStyle.Indicator || theme.HighContrast) { row.Children.Add(theme.SelectionBar()) }
-        var result Blob = row
-        options.ConfigureRow?.Invoke(options.Owner, item, row)
-        theme.ApplyInteraction(result, InteractionFamily.Row, Selected)
-        result.Disabled = item.Disabled
-        result.Focusable = !item.Disabled
-        result.OnClick = row.OnClick
-        result.Accessibility = row.Accessibility
-        WidgetKeyBindings.BindActivation(result)
-        return result
+        return row
+    }
+
+    private func onQueryInput(next string) {
+        if Props.Disabled {
+            return
+        }
+        let value = next ?? ""
+        activeIndex = -1
+        let isControlledQuery = Props.Query != nil || !Props.OnQueryChange.IsEmpty
+        if !isControlledQuery {
+            localQuery = value
+            Rebuild()
+        } else {
+            Props.OnQueryChange.Invoke(value)
+        }
+    }
+
+    private func selectItem(id string) {
+        if Props.Disabled {
+            return
+        }
+        Props.OnSelect.Invoke(id)
+    }
+
+    private func handleSearchKey(e KeyEvent) bool {
+        if Props.Disabled || e.Modifiers.HasCtrl || e.Modifiers.HasAlt || e.Modifiers.HasSuper {
+            return false
+        }
+        if e.Key != Key.Down && e.Key != Key.Up {
+            return false
+        }
+        if filtered.Length == 0 {
+            return false
+        }
+        let items IReadOnlyList[SelectionItem] = Props.Items ?? []SelectionItem{}
+        let delta = e.Key == Key.Down ? 1 : -1
+        let next = findNextEnabled(items, activeIndex, delta)
+        if next < 0 {
+            return false
+        }
+        activeIndex = next
+        e.PreventDefault()
+        e.StopPropagation()
+        Rebuild()
+        return true
+    }
+
+    private func findNextEnabled(items IReadOnlyList[SelectionItem], current int32, delta int32) int32 {
+        let count = filtered.Length
+        if count == 0 {
+            return -1
+        }
+        let start = current < 0 ? (delta > 0 ? 0 : count - 1) : ((current + delta) % count + count) % count
+        for step in 0 ... count {
+            let candidate = ((start + step * delta) % count + count) % count
+            let itemIndex = filtered[candidate]
+            if itemIndex >= 0 && itemIndex < items.Count && !items[itemIndex].Disabled {
+                return candidate
+            }
+        }
+        return -1
+    }
+
+    private func activateHighlighted() {
+        if Props.Disabled || filtered.Length == 0 {
+            return
+        }
+        let items IReadOnlyList[SelectionItem] = Props.Items ?? []SelectionItem{}
+        if activeIndex >= 0 && activeIndex < filtered.Length {
+            let idx = filtered[activeIndex]
+            if idx >= 0 && idx < items.Count && !items[idx].Disabled {
+                selectItem(items[idx].Id)
+                return
+            }
+        }
+        for i in 0 ... filtered.Length {
+            let idx = filtered[i]
+            if idx >= 0 && idx < items.Count && !items[idx].Disabled {
+                selectItem(items[idx].Id)
+                return
+            }
+        }
     }
 }
-
-/// One Build snapshot sharing colors and callbacks across filtered rows.
-internal class SearchListRowOptions : IEquatable[SearchListRowOptions] {
-    internal var RowHeight float64
-    internal var Background Color
-    internal var Foreground Color
-    internal var Muted Color
-    internal var Selection Color
-    internal var Focus Color
-    internal var OnSelect Action[string]?
-    internal var ConfigureRow Action[SearchList, SelectionItem, Button]?
-    internal var Owner SearchList
-
-    public func Equals(other SearchListRowOptions?) bool -> other != nil
-    && RowHeight == other.RowHeight && sameColor(Background, other.Background)
-    && sameColor(Foreground, other.Foreground) && sameColor(Muted, other.Muted)
-    && sameColor(Selection, other.Selection) && sameColor(Focus, other.Focus)
-    && Object.Equals(OnSelect, other.OnSelect) && Object.Equals(ConfigureRow, other.ConfigureRow) && Owner.Disabled == other.Owner.Disabled
-
-    private func sameColor(a Color, b Color) bool -> a.R == b.R && a.G == b.G && a.B == b.B && a.A == b.A
-}
-
-/// Builds a fresh Goo tree for a Blob slot.
-public func operator implicit (w SearchList) Blob -> w.Build()

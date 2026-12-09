@@ -25,10 +25,14 @@ type private FSharpWave1Cell() =
     let mutable enabled = false
     let mutable selected = "a"
     let mutable rating = 2.0
+    let mutable count = 1.0
+    let mutable level = 0.5
     member _.Clicks = clicks
     member _.Enabled = enabled
     member _.Selected = selected
     member _.Rating = rating
+    member _.Count = count
+    member _.Level = level
     override _.Build() : Blob =
         let col = Column(Gap = Nullable(Length.Px 8.0))
         col.Add(Card(Title = "F# Card", Content = Badge("3", Tone.Info).Build(), OnClick = Callback(Action(fun () -> clicks <- clicks + 1))).Build())
@@ -44,6 +48,12 @@ type private FSharpWave1Cell() =
         col.Add(ToggleGroup([| ToggleOption("a", "Seg A"); ToggleOption("b", "Seg B") |], selected, Callback<string>(Action<string>(fun v -> selected <- v))).Build())
         col.Add(Stepper([| "One"; "Two" |], 0).Build())
         col.Add(RatingControl(rating, Callback<float>(Action<float>(fun v -> rating <- v))).Build())
+        col.Add(FormField("F# Field", TextField("hi", Callback<string>(Action<string>(fun _ -> ()))).Build()).Build())
+        col.Add(TextArea("note").Build())
+        col.Add(NumberInput(count, Callback<float>(Action<float>(fun v -> count <- v)), Label = "F# Count").Build())
+        col.Add(TokenInput([| "t1" |]).Build())
+        col.Add(SearchList([| SelectionItem("s1", "First") |]).Build())
+        col.Add(Slider(level, Callback<float>(Action<float>(fun v -> level <- v)), Label = "F# Slider", Step = Nullable 0.25).Build())
         col
 
 let rec private findByName (name: string) (node: AccessibilityNode) : AccessibilityNode option =
@@ -51,9 +61,9 @@ let rec private findByName (name: string) (node: AccessibilityNode) : Accessibil
     else node.Children |> Seq.tryPick (findByName name)
 
 [<Fact>]
-let ``F# can build and activate Wave 1 and Wave 2 widgets`` () =
+let ``F# can build and activate Wave 1 to Wave 3 widgets`` () =
     use host = new HeadlessHost()
-    host.Resize(800, 600, 800, 600)
+    host.Resize(800, 900, 800, 900)
     let a11y = CaptureAccessibility()
     let cell = FSharpWave1Cell()
     let window = Window(Root = cell, AccessibilityAdapter = a11y)
@@ -75,3 +85,8 @@ let ``F# can build and activate Wave 1 and Wave 2 widgets`` () =
     Assert.True(window.PerformAccessibilityAction(optB.Value.Id, AccessibilityActionRequest(AccessibilityAction.Activate)))
     host.RenderFrame(0.016)
     Assert.Equal("b", cell.Selected)
+    let slider = a11y.Tree |> Option.bind (fun t -> findByName "F# Slider" t.Root)
+    Assert.True(slider.IsSome)
+    Assert.True(window.PerformAccessibilityAction(slider.Value.Id, AccessibilityActionRequest(AccessibilityAction.Increment)))
+    host.RenderFrame(0.016)
+    Assert.Equal(0.75, cell.Level, 4)

@@ -1,113 +1,205 @@
-package Goo.Widgets.Inputs
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
 import System
+import System.Collections.Generic
 
-/// Controlled multiline field values, presentation, and optional external editor ownership.
-/// Configure callbacks edit only the supplied fresh element. Create callbacks return a fresh element or the supplied default.
-/// Changing a widget-owned scalar throws. Set its input value instead.
-/// Root configuration targets the returned outermost layout element.
-public data struct TextAreaInput {
-    /// Controlled string. Nil preserves an external controller's document; an owned document starts empty.
-    var Value string?
-    /// Optional external controller, fixed for the mounted identity and never disposed by the widget.
-    var Controller TextEditorController?
-    /// Optional external presentation layers for the same document. Their ownership stays with the caller.
-    var Layers[]?TextPresentationLayer
-    /// Optional horizontal scrollbar descriptor. Nil uses the theme scrollbar.
-    var ScrollbarX Scrollbar?
-    /// Optional vertical scrollbar descriptor. Nil uses the theme scrollbar.
-    var ScrollbarY Scrollbar?
-    /// Receives user/document changes, excluding synchronization from Value.
-    var OnChange Action[string]?
-    /// Enter submits when enabled. Shift+Enter still inserts a line.
-    var SubmitOnEnter bool
-    /// Receives the current document string on Enter when SubmitOnEnter is enabled. Nil ignores submission.
-    var OnSubmit Action[string]?
-    /// Requests cancellation when Escape is pressed. Nil ignores the request.
-    var OnCancel Action?
-    /// Optional soft character limit. Text is retained above the limit.
-    var MaxLength int32?
-    /// Character-count label override. Nil uses the generated count when MaxLength is set.
-    var CounterText string?
-    /// Maximum visible rows for automatic growth. Zero keeps a fixed height.
-    var MaximumRows int32
-    /// Empty-document hint.
-    var Placeholder string?
-    /// Optional visible label.
-    var Label string?
-    /// Supporting text linked to the editor. Nil omits it.
-    var Description string?
-    /// Optional validation text.
-    var Error string?
-    /// Marks the field invalid.
-    var Invalid bool
-    /// Prevents editing while preserving selection and copy.
-    var ReadOnly bool
-    /// Prevents all field input.
-    var Disabled bool
-    /// Nil enables long-press selection and touch editing controls.
-    var TouchEditing bool?
-    /// Wrapping mode; NoWrap enables horizontal scrolling by default.
-    var Wrap TextWrap
-    /// Root width. Nil resolves to 280.
-    var Width Length?
-    /// Optional editor height; otherwise uses the minimum row height.
-    var Height Length?
-    /// Minimum text rows. Zero resolves to three rows.
-    var MinimumRows int32
-    /// Optional minimum editor height.
-    var MinHeight Length?
-    /// Font size. Nil uses the nearest theme font size.
-    var FontSize float64?
-    /// Optional font family.
-    var FontFamily string?
-    /// Accessible editor name. Nil falls back to label, then placeholder.
-    var AccessibilityName string?
-    /// Editor background. Nil uses the nearest theme.
-    var BackgroundColor Color?
-    /// Editor foreground. Nil uses the nearest theme.
-    var TextColor Color?
-    /// Invalid border and error color. Nil uses the nearest theme.
-    var InvalidColor Color?
-    /// Focus border color. Nil uses the nearest theme.
-    var FocusColor Color?
-    /// Base editor style, applied before the field's required layout and behavior.
-    var EditorStyle Style?
-    /// Styles the returned outermost root after its default layout.
-    var RootStyle Style?
-    /// Configures the fresh editor before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Accessibility.Invalid, Accessibility.Name, Accessibility.Relationships.DescribedBy, Accessibility.Relationships.ErrorMessage, Accessibility.Relationships.LabelledBy, Accessibility.Role, Controller, Disabled, Focusable, Handle, Key, KeyBindings (required entries), OnChange, ReadOnly.
-    var ConfigureEditor Action[TextAreaInput, TextEditor]?
-    /// Configures the fresh root before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Root contains the mounted touch wrapper. Its padding is outside the touch region.
-    /// Preserve the mounted editor child. Add content around it instead of replacing Children.
-    /// Other supplied parts are read-only. Use their Configure hook to style them.
-    /// The widget does not replace configured metadata or children.
-    var ConfigureRoot Action[TextAreaInput, Container]?
+/// A multiline text editor field with optional label, description, validation state, auto-growth, and controller support.
+public data struct TextArea {
+    private var key string?
+    private var handle ElementHandle?
+    private var value string?
+    private var controller TextEditorController?
+    private var layers IReadOnlyList[TextPresentationLayer]?
+    private var placeholder string?
+    private var label string?
+    private var description string?
+    private var error string?
+    private var required bool
+    private var invalid bool
+    private var minimumRows int32?
+    private var maximumRows int32?
+    private var maxLength int32?
+    private var wrap TextWrap?
+    private var acceptsTab bool
+    private var submitOnEnter bool
+    private var inputOptions TextInputOptions?
+    private var readOnly bool
+    private var disabled bool
+    private var onChange Callback[string]
+    private var onSubmit Callback[string]
+    private var onCancel Callback
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
+    private var editorStyle Style?
+
+    /// Creates an empty text area.
+    public init() { }
+
+    /// Creates a text area with an optional controlled value, change callback, and placeholder.
+    public init(value string?, onChange Callback[string] = default(Callback[string]), placeholder string? = nil) {
+        this.value = value
+        this.onChange = onChange
+        this.placeholder = placeholder
+    }
+
+    /// Gets the reconciliation key for the mounted text area cell.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets the element handle bound to the inner text editor.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets the controlled document text. Nil preserves an external or owned controller's document.
+    public prop Value string? {
+        get -> value;
+        init -> this.value = value
+    }
+    /// Gets an optional external text editor controller, fixed for one mounted identity and caller-owned.
+    public prop Controller TextEditorController? {
+        get -> controller;
+        init -> controller = value
+    }
+    /// Gets optional presentation layers attached to the editor document.
+    public prop Layers IReadOnlyList[TextPresentationLayer]? {
+        get -> layers;
+        init -> layers = value
+    }
+    /// Gets placeholder text shown when the document is empty.
+    public prop Placeholder string? {
+        get -> placeholder;
+        init -> placeholder = value
+    }
+    /// Gets the visible field label. Nil omits the label.
+    public prop Label string? {
+        get -> label;
+        init -> label = value
+    }
+    /// Gets supporting text linked to the editor. Nil omits it.
+    public prop Description string? {
+        get -> description;
+        init -> description = value
+    }
+    /// Gets validation error text shown with alert semantics. Nil omits it.
+    public prop Error string? {
+        get -> error;
+        init -> error = value
+    }
+    /// Gets whether the field is marked required visually and semantically.
+    public prop Required bool {
+        get -> required;
+        init -> required = value
+    }
+    /// Gets whether the field renders in an invalid state.
+    public prop Invalid bool {
+        get -> invalid;
+        init -> invalid = value
+    }
+    /// Gets the minimum visible row count. Nil defaults to 3.
+    public prop MinimumRows int32? {
+        get -> minimumRows;
+        init -> minimumRows = value
+    }
+    /// Gets the maximum visible row count for automatic growth. Nil keeps a fixed height.
+    public prop MaximumRows int32? {
+        get -> maximumRows;
+        init -> maximumRows = value
+    }
+    /// Gets an optional soft character limit displayed as a counter.
+    public prop MaxLength int32? {
+        get -> maxLength;
+        init -> maxLength = value
+    }
+    /// Gets the text wrapping mode. Nil defaults to Wrap.
+    public prop Wrap TextWrap? {
+        get -> wrap;
+        init -> wrap = value
+    }
+    /// Gets whether Tab and Shift+Tab edit indentation instead of moving focus.
+    public prop AcceptsTab bool {
+        get -> acceptsTab;
+        init -> acceptsTab = value
+    }
+    /// Gets whether unmodified Enter invokes OnSubmit instead of inserting a newline.
+    public prop SubmitOnEnter bool {
+        get -> submitOnEnter;
+        init -> submitOnEnter = value
+    }
+    /// Gets optional software keyboard and autofill hints.
+    public prop InputOptions TextInputOptions? {
+        get -> inputOptions;
+        init -> inputOptions = value
+    }
+    /// Gets whether editing is disabled while preserving focus and selection.
+    public prop ReadOnly bool {
+        get -> readOnly;
+        init -> readOnly = value
+    }
+    /// Gets whether the field rejects all user interaction.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
+    /// Gets the callback invoked when the document text changes.
+    public prop OnChange Callback[string] {
+        get -> onChange;
+        init -> onChange = value
+    }
+    /// Gets the callback invoked on Enter when SubmitOnEnter is enabled.
+    public prop OnSubmit Callback[string] {
+        get -> onSubmit;
+        init -> onSubmit = value
+    }
+    /// Gets the callback invoked when Escape is pressed outside an active composition.
+    public prop OnCancel Callback {
+        get -> onCancel;
+        init -> onCancel = value
+    }
+    /// Gets the accessible name override. Nil falls back to Label, then Placeholder.
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets additional style classes applied to the root element.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets an optional style override applied through BasedOn on the root element.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+    /// Gets an optional style override applied through BasedOn on the inner text editor.
+    public prop EditorStyle Style? {
+        get -> editorStyle;
+        init -> editorStyle = value
+    }
+
+    /// Mounts a stateful text area cell for these props.
+    public func Build() Blob -> Cell.Mount[TextArea, TextAreaCell](this, Key)
+
+    /// Builds a fresh Goo tree for a Blob slot.
+    public func operator implicit(widget TextArea) Blob -> widget.Build()
 }
 
-/// A mounted controlled TextEditor field that disposes only its default controller.
-public open class TextArea : Cell[TextAreaInput], IDisposable {
+internal class TextAreaCell : Cell[TextArea], IDisposable {
     private var controller TextEditorController?
     private var external TextEditorController?
     private var ownsController bool
     private var syncing bool
     private var disposed bool
-    private var input TextAreaInput
-    private let editorHandle ElementHandle = ElementHandle()
+    private let internalHandle ElementHandle = ElementHandle()
     private let labelHandle ElementHandle = ElementHandle()
-    private let issueHandle ElementHandle = ElementHandle()
-    private let descriptionHandle ElementHandle = ElementHandle()
-    /// Current UTF-16 character count.
-    public prop Count int32 {
-        get -> controller?.Document.Length ?? 0
-    }
+    private let descHandle ElementHandle = ElementHandle()
+    private let errHandle ElementHandle = ElementHandle()
 
-    /// Releases the owned controller once. External controllers and layers remain caller-owned.
+    public init() { }
+
     public func Dispose() {
         if disposed {
             return
@@ -118,289 +210,228 @@ public open class TextArea : Cell[TextAreaInput], IDisposable {
         }
     }
 
-    protected override func Build(value TextAreaInput) Blob {
+    protected override func Build() Blob {
         if disposed {
             throw ObjectDisposedException("TextArea")
         }
-        let theme = Theme.Read()
-        let rows = value.MinimumRows == 0 ? 3: value.MinimumRows
-        let font = value.FontSize ?? theme.FontSize
-        let minimum = float64(rows) * font * theme.LineHeight + theme.ControlPadding * 2.0
-        let defaultHeight Length = minimum
-        let minHeight = value.MinHeight ?? defaultHeight
-        if rows < 1 || !Double.IsFinite(font) || font <= 0.0 || !Double.IsFinite(minimum)
-        || (minHeight.HasMagnitude && (!Double.IsFinite(minHeight.Magnitude) || minHeight.Magnitude < 0.0)) {
-            throw ArgumentOutOfRangeException("MinimumRows/FontSize/MinHeight")
+        let tokens = WidgetStyles.Read()
+        let props = Props
+
+        let rows = props.MinimumRows ?? 3
+        if rows < 1 {
+            throw ArgumentOutOfRangeException("MinimumRows")
         }
-        if value.MaximumRows < 0 || (value.MaximumRows > 0 && value.MaximumRows < rows) || value.MaxLength < 0 {
-            throw ArgumentOutOfRangeException("MaximumRows/MaxLength")
+        if let maxRows = props.MaximumRows && maxRows < rows {
+            throw ArgumentOutOfRangeException("MaximumRows")
         }
-        let defaultWidth Length = 280.0
-        input = value with{
-            MinimumRows = rows,
-            MinHeight = minHeight,
-            FontSize = font,
-            FontFamily = value.FontFamily ?? theme.FontFamily,
-            Width = value.Width ?? defaultWidth,
-            Placeholder = value.Placeholder ?? "",
-            AccessibilityName = value.AccessibilityName ?? value.Label ?? value.Placeholder ?? "",
-            BackgroundColor = value.BackgroundColor ?? theme.FieldColor,
-            TextColor = value.TextColor ?? theme.TextColor,
-            InvalidColor = value.InvalidColor ?? theme.DangerColor,
-            FocusColor = value.FocusColor ?? theme.FocusColor
+        if let maxLen = props.MaxLength && maxLen < 0 {
+            throw ArgumentOutOfRangeException("MaxLength")
         }
-        if controller == nil {
-            external = value.Controller
+
+        let editorController TextEditorController = if let existing = controller {
+            if props.Controller != external {
+                throw ArgumentException("Controller cannot change within one mounted TextArea identity")
+            }
+            existing
+        } else {
+            external = props.Controller
             ownsController = external == nil
-            controller = external ?? TextEditorController(TextDocument(value.Value ?? ""))
-        } else if value.Controller != external {
-            throw ArgumentException("Controller cannot change within one mounted TextArea identity")
+            let created = external ?? TextEditorController(TextDocument(props.Value ?? ""))
+            controller = created
+            created
         }
-        let editorController = controller!!
-        if let next = value.Value {
-            Synchronize(next)
+
+        if let next = props.Value {
+            synchronize(editorController, next)
         }
-        let overLimit = value.MaxLength != nil && Count > value.MaxLength!!
-        let invalid = value.Invalid || value.Error != nil || overLimit
-        var editor = TextEditor(){
-            Controller = editorController,
-            Layers = value.Layers ?? []TextPresentationLayer{},
-            Width = Percent(100),
-            Height = value.Height ?? minHeight,
-            MinHeight = minHeight,
-            Padding = theme.ControlPadding,
-            FontSize = font,
-            FontWeight = theme.FontWeight,
-            BackgroundColor = input.BackgroundColor!!,
-            FontFamily = input.FontFamily!!,
-            Color = input.TextColor!!,
-            CaretColor = input.TextColor!!,
-            SelectionColor = theme.AccentColor.WithAlpha(0.35),
-            PlaceholderColor = theme.PlaceholderColor,
-            Cursor = Cursor.Text,
-            BorderWidth = theme.BorderWidth,
-            BorderColor = invalid ? input.InvalidColor!!: theme.InputBorderColor,
-            BorderRadius = theme.ControlRadius!!,
-            FocusStyle = Style{BasedOn: theme.FocusStyle, OutlineColor: input.FocusColor!!, OutlineOffset: -theme.FocusRingWidth},
-            TransitionMs = theme.TransitionMs,
-            TransitionEasing = Easing.EaseOut,
-            TransitionProperties = theme.InteractionTransitions,
-            LineHeight = theme.LineHeight,
-            ScrollbarX = value.ScrollbarX ?? theme.Scrollbar,
-            ScrollbarY = value.ScrollbarY ?? theme.Scrollbar,
-            BasedOn = value.EditorStyle,
-            KeyBindings = []KeyBinding{
-                KeyBinding{Key: Key.Enter, OnPress: () -> Enter()},
-                KeyBinding{Key: Key.KeypadEnter, OnPress: () -> Enter()},
-                KeyBinding{Key: Key.Escape, OnPress: () -> Cancel()},
+
+        let count = editorController.Document.Length
+        var overLimit = false
+        if let maxLen = props.MaxLength {
+            overLimit = count > maxLen
+        }
+        let isInvalid = props.Invalid || props.Error != nil || overLimit
+        let effectiveHandle = props.Handle ?? internalHandle
+        let hasWrapper = props.Label != nil || props.Description != nil || props.Error != nil || props.MaxLength != nil
+        let wrap = props.Wrap ?? TextWrap.Wrap
+        let chrome = tokens.ControlPadding * 2.0 + tokens.BorderWidth * 2.0
+        let minHeight = float64(rows) * tokens.FontSize * tokens.LineHeight + chrome
+
+        let relations = AccessibilityRelationships{
+            LabelledBy: props.Label != nil ? []ElementHandle{labelHandle} : []ElementHandle{},
+            DescribedBy: props.Description != nil
+            ? (props.Error != nil ? []ElementHandle{descHandle, errHandle} : []ElementHandle{descHandle})
+            : (props.Error != nil ? []ElementHandle{errHandle} : []ElementHandle{}),
+            ErrorMessage: isInvalid && props.Error != nil ? []ElementHandle{errHandle} : []ElementHandle{},
+        }
+
+        let editor = TextEditor{
+            Key: "editor",
+            Handle: effectiveHandle,
+            Controller: editorController,
+            DefaultStyle: tokens.TextAreaEditorDefault(isInvalid),
+            MinHeight: props.MaximumRows == nil ? minHeight : 0.0,
+            Height: props.MaximumRows == nil ? Length.Px(minHeight) : Length.Auto,
+            TextWrap: wrap,
+            OverflowX: wrap == TextWrap.NoWrap ? Overflow.Scroll : Overflow.Hidden,
+            OverflowY: Overflow.Scroll,
+            AcceptsTab: props.AcceptsTab,
+            ReadOnly: props.ReadOnly,
+            Disabled: props.Disabled,
+            Focusable: !props.Disabled,
+            Placeholder: props.Placeholder ?? "",
+            InputOptions: props.InputOptions,
+            Layers: props.Layers ?? []TextPresentationLayer{},
+            OnChange: (change TextDocumentChange) -> changed(change),
+            OnKeyDown: (e KeyEvent) -> handleKeyDown(e),
+            Accessibility: Accessibility{
+                Role: AccessibilityRole.TextEditor,
+                Name: props.AccessibilityName ?? props.Label ?? props.Placeholder ?? "",
+                Invalid: isInvalid,
+                Required: props.Required,
+                ReadOnly: props.ReadOnly,
+                Multiline: true,
+                Relationships: relations,
             },
         }
-        let requiredBindings = input.ConfigureEditor == nil ? nil : editor.KeyBindings
-        if let configure = input.ConfigureEditor {
-            let originalAccessibilityInvalid = editor.Accessibility?.Invalid
-            let originalAccessibilityName = (editor.Accessibility?.Name ?? "")
-            let originalAccessibilityRole = (editor.Accessibility?.Role ?? AccessibilityRole(0))
-            let originalController = editor.Controller
-            let originalDisabled = editor.Disabled
-            let originalFocusable = editor.Focusable
-            let originalKey = editor.Key
-            let originalOnChange = editor.OnChange
-            let originalReadOnly = editor.ReadOnly
-            configure.Invoke(input, editor)
-            if editor.Accessibility?.Invalid != originalAccessibilityInvalid {
-                throw InvalidOperationException("TextArea owns Accessibility.Invalid; set TextAreaInput.Invalid instead of changing it in ConfigureEditor")
-            }
-            if (editor.Accessibility?.Name ?? "") != originalAccessibilityName {
-                throw InvalidOperationException("TextArea owns Accessibility.Name; set TextAreaInput.AccessibilityName instead of changing it in ConfigureEditor")
-            }
-            if (editor.Accessibility?.Role ?? AccessibilityRole(0)) != originalAccessibilityRole {
-                throw InvalidOperationException("TextArea owns Accessibility.Role; configure TextAreaInput instead of changing it in ConfigureEditor")
-            }
-            if editor.Controller != originalController {
-                throw InvalidOperationException("TextArea owns Controller; set TextAreaInput.Controller instead of changing it in ConfigureEditor")
-            }
-            if editor.Disabled != originalDisabled {
-                throw InvalidOperationException("TextArea owns Disabled; set TextAreaInput.Disabled instead of changing it in ConfigureEditor")
-            }
-            if editor.Focusable != originalFocusable {
-                throw InvalidOperationException("TextArea owns Focusable; configure TextAreaInput instead of changing it in ConfigureEditor")
-            }
-            if editor.Key != originalKey {
-                throw InvalidOperationException("TextArea owns Key; configure TextAreaInput instead of changing it in ConfigureEditor")
-            }
-            if editor.OnChange != originalOnChange {
-                throw InvalidOperationException("TextArea owns OnChange; set TextAreaInput.OnChange instead of changing it in ConfigureEditor")
-            }
-            if editor.ReadOnly != originalReadOnly {
-                throw InvalidOperationException("TextArea owns ReadOnly; set TextAreaInput.ReadOnly instead of changing it in ConfigureEditor")
+        if isInvalid {
+            editor.BasedOn = tokens.InvalidFieldOverride
+        }
+        if props.MaximumRows == nil && !hasWrapper {
+            editor.Class = props.Class
+            if let s = props.Style {
+                editor.BasedOn = s
             }
         }
-        if requiredBindings != nil { WidgetKeyBindings.AppendBindings(editor, requiredBindings) }
-        if invalid {
-            editor.HoverStyle = Style{BasedOn: editor.HoverStyle, BorderColor: input.InvalidColor!!}
-            editor.ActiveStyle = Style{BasedOn: editor.ActiveStyle, BorderColor: input.InvalidColor!!}
+        if let es = props.EditorStyle {
+            editor.BasedOn = es
         }
-        theme.ApplyInteraction(editor, InteractionFamily.Field)
-        editor.Controller = editorController
-        editor.Handle ??= editorHandle
-        editor.Key = "editor"
-        editor.ReadOnly = input.ReadOnly
-        editor.Disabled = input.Disabled
-        editor.BoxShadows = input.Disabled ? []BoxShadow{}: theme.FieldShadows
-        editor.Focusable = !input.Disabled
-        editor.TextWrap = input.Wrap
-        editor.OverflowX = input.Wrap == TextWrap.NoWrap ? Overflow.Scroll: Overflow.Hidden
-        editor.OverflowY = Overflow.Scroll
-        editor.Placeholder = input.Placeholder!!
-        editor.OnChange = Changed
-        let editorAccessibility = if let configured = editor.Accessibility { Accessibility{...configured} } else { Accessibility{} }
-        editorAccessibility.Role = AccessibilityRole.TextEditor
-        editorAccessibility.Name = input.AccessibilityName!!
-        editorAccessibility.Invalid = invalid
-        let editorRelationships = if let configured = editorAccessibility.Relationships { AccessibilityRelationships{...configured} } else { AccessibilityRelationships{} }
-        editorRelationships.LabelledBy = input.Label != nil ? []ElementHandle{labelHandle}: []ElementHandle{}
-        editorRelationships.DescribedBy = input.Description != nil
-                    ? (input.Error != nil ? []ElementHandle{descriptionHandle, issueHandle}: []ElementHandle{descriptionHandle})
-                    : (input.Error != nil ? []ElementHandle{issueHandle}: []ElementHandle{})
-        editorRelationships.ErrorMessage = invalid && input.Error != nil ? []ElementHandle{issueHandle}: []ElementHandle{}
-        editorAccessibility.Relationships = editorRelationships
-        editor.Accessibility = editorAccessibility
-        var root = Container{
-            LineHeight: theme.LineHeight,
-            Width: Percent(100),
-            MinWidth: 0,
-            Gap: theme.ControlGap,
-            FlexDirection: FlexDirection.Column,
-            FontFamily: input.FontFamily!!,
+
+        let control Blob = if let maxRows = props.MaximumRows {
+            let growth = Container{
+                Width: Length.Percent(100.0),
+                MinWidth: 0.0,
+                FlexShrink: 0.0,
+                Layout: TextAreaGrowth(rows, maxRows, editorController.Document.LineCount, chrome, minHeight),
+                editor,
+            }
+            if !hasWrapper {
+                growth.Class = props.Class
+                if let s = props.Style {
+                    growth.BasedOn = s
+                }
+            }
+            growth
+        } else {
+            editor
         }
-        root.Children.Clear()
-        if let label = input.Label {
-            root.Children.Add(
+
+        if !hasWrapper {
+            return control
+        }
+
+        let root = Column{DefaultStyle: tokens.FormFieldDefault, Class: props.Class, BasedOn: props.Style,}
+
+        if let labelText = props.Label {
+            let focusTarget = effectiveHandle
+            root.Add(
                 Text{
                     Key: "label",
                     Handle: labelHandle,
-                    Content: label,
-                    Color: theme.MutedTextColor,
-                    FontSize: theme.LabelFontSize,
-                    FontWeight: theme.LabelFontWeight
+                    Content: props.Required ? "${labelText} *" : labelText,
+                    DefaultStyle: tokens.FieldLabelDefault,
+                    OnClick: () -> {
+                        let _ = focusTarget.Focus()
+                    },
                 }
             )
         }
-        if input.MaximumRows > 0 && input.Height == nil {
-            editor.Height = Length.Auto
-            editor.MinHeight = 0
-            root.Children.Add(
-                Container{
-                    Width: Percent(100),
-                    MinWidth: 0,
-                    FlexShrink: 0,
-                    Layout: TextAreaGrowth(
-                        rows,
-                        input.MaximumRows,
-                        editorController.Document.LineCount,
-                        theme.ControlPadding * 2.0 + theme.BorderWidth * 2.0,
-                        minHeight.HasMagnitude && !minHeight.IsPercent ? minHeight.Magnitude: minimum
-                    ),
-                    editor
-                }
-            )
-        } else {
-            root.Children.Add(editor)
-        }
-        if input.MaxLength != nil || input.CounterText != nil {
-            let counter = input.CounterText ?? Count.ToString() + " / " + input.MaxLength!!.ToString()
-            root.Children.Add(
+
+        root.Add(control)
+
+        if let maxLen = props.MaxLength {
+            let counterText = "${count} / ${maxLen}"
+            root.Add(
                 Text{
                     Key: "counter",
-                    Content: counter,
-                    Color: overLimit ? input.InvalidColor!!: theme.MutedTextColor,
-                    FontSize: theme.CaptionFontSize,
+                    Content: counterText,
+                    DefaultStyle: overLimit ? tokens.ErrorTextDefault : tokens.MutedTextDefault,
+                    Class: overLimit ? nil : "muted",
                     Accessibility: Accessibility{
                         Role: AccessibilityRole.Text,
-                        Name: counter,
-                        Live: AccessibilityLive.Polite
-                    }
+                        Name: counterText,
+                        Live: AccessibilityLive.Polite,
+                    },
                 }
             )
         }
-        if let description = input.Description {
-            root.Children.Add(Text{Key: "description", Handle: descriptionHandle, Content: description, Accessibility: Accessibility{Role: AccessibilityRole.Text, Name: description}, Color: theme.MutedTextColor, FontSize: theme.CaptionFontSize})
-        }
-        if let issue = input.Error {
-            root.Children.Add(
+
+        if let descText = props.Description {
+            root.Add(
                 Text{
-                    Key: "issue",
-                    Handle: issueHandle,
-                    Content: issue,
-                    Color: input.InvalidColor!!,
-                    FontSize: theme.CaptionFontSize,
+                    Key: "description",
+                    Handle: descHandle,
+                    Content: descText,
+                    DefaultStyle: tokens.MutedTextDefault,
+                    Class: "muted",
+                }
+            )
+        }
+
+        if let errText = props.Error {
+            root.Add(
+                Text{
+                    Key: "error",
+                    Handle: errHandle,
+                    Content: errText,
+                    DefaultStyle: tokens.ErrorTextDefault,
                     Accessibility: Accessibility{
                         Role: AccessibilityRole.Alert,
-                        Name: issue,
-                        Live: AccessibilityLive.Polite
-                    }
+                        Name: errText,
+                        Live: AccessibilityLive.Polite,
+                    },
                 }
             )
         }
-        root.FlexDirection = FlexDirection.Column
-        let editingHandle = editor.Handle!!
-        let editing = Cell.Mount[TouchTextEditingInput, TouchTextEditing](
-            root.Key,
-            TouchTextEditingInput{
-                Content: root,
-                Editor: editingHandle,
-                RootStyle: Style{Width: Percent(100), MinWidth: 0, MinHeight: 0, FlexGrow: 1},
-                Enabled: input.TouchEditing,
-            }
-        )
-        let outer = Container{Width: input.Width!!, MinWidth: 0, BasedOn: input.RootStyle, HitTestSelf: false, editing}
-        if let configure = input.ConfigureRoot {
-            configure.Invoke(input, outer)
-            if editor.Handle != editingHandle {
-                throw InvalidOperationException("TextArea owns its editor handle during ConfigureRoot; adopt it in ConfigureEditor instead")
-            }
-            if !outer.Children.Contains(editing) {
-                throw InvalidOperationException("TextArea owns the editor child of its root; add content around it instead of replacing Children in ConfigureRoot")
-            }
-        }
-        return outer
+
+        return root
     }
 
-    private func Changed(change TextDocumentChange) {
-        if !syncing && !disposed {
-            if let callback = input.OnChange {
-                InvokeInputCallback(callback, controller!!.Document.GetText())
-            }
-            Rebuild()
-        }
-    }
-
-    private func Enter() {
-        if input.Disabled || input.ReadOnly || controller!!.Composition != nil {
+    private func changed(change TextDocumentChange) {
+        if syncing || disposed {
+            SkipRebuild()
             return
         }
-        if input.SubmitOnEnter {
-            if let callback = input.OnSubmit {
-                InvokeInputCallback(callback, controller!!.Document.GetText())
-            }
-        } else {
-            controller!!.Execute(TextCommand{Kind: TextCommandKind.Insert, Text: "\n"})
+        if let editorController = controller {
+            Props.OnChange.Invoke(editorController.Document.GetText())
         }
     }
 
-    private func Cancel() {
-        if input.Disabled {
-            return
+    private func handleKeyDown(e KeyEvent) bool {
+        guard let editorController = controller else {
+            return false
         }
-        if controller!!.Composition != nil {
-            controller!!.Execute(TextCommand{Kind: TextCommandKind.CancelComposition})
-        } else {
-            InvokeInputCallback(input.OnCancel)
+        if !Props.Disabled && !Props.ReadOnly && Props.SubmitOnEnter
+        && (e.Key == Key.Enter || e.Key == Key.KeypadEnter)
+        && !e.Modifiers.HasShift && !e.Modifiers.HasCtrl && !e.Modifiers.HasAlt && !e.Modifiers.HasSuper
+        && editorController.Composition == nil {
+            e.PreventDefault()
+            e.StopPropagation()
+            Props.OnSubmit.Invoke(editorController.Document.GetText())
+            return true
         }
+        if !Props.Disabled && e.Key == Key.Escape
+        && !e.Modifiers.HasCtrl && !e.Modifiers.HasAlt && !e.Modifiers.HasSuper
+        && editorController.Composition == nil && !Props.OnCancel.IsEmpty {
+            e.PreventDefault()
+            e.StopPropagation()
+            Props.OnCancel.Invoke()
+            return true
+        }
+        return false
     }
 
-    private func Synchronize(next string) {
-        let owned = controller!!
+    private func synchronize(owned TextEditorController, next string) {
         let before = owned.Document.GetText()
         if before == next {
             return
@@ -414,9 +445,9 @@ public open class TextArea : Cell[TextAreaInput], IDisposable {
             prefix--
         }
         var suffix int32
-        while suffix < before.Length - prefix &&
-            suffix < next.Length - prefix &&
-            before[before.Length - suffix - 1] == next[next.Length - suffix - 1] {
+        while suffix < before.Length - prefix
+        && suffix < next.Length - prefix
+        && before[before.Length - suffix - 1] == next[next.Length - suffix - 1] {
             suffix++
         }
         if suffix > 0 && Char.IsLowSurrogate(before[before.Length - suffix]) {
@@ -425,21 +456,19 @@ public open class TextArea : Cell[TextAreaInput], IDisposable {
         syncing = true
         try {
             owned.Document.Apply(
-                TextChange{
-                    Range: TextRange{Start: prefix, Length: before.Length - prefix - suffix},
-                    InsertedText: next.Substring(prefix, next.Length - prefix - suffix)
-                }
+                TextChange(
+                    TextRange(prefix, before.Length - prefix - suffix),
+                    next.Substring(prefix, next.Length - prefix - suffix)
+                )
             )
             let anchor = Math.Min(selection.Anchor.Offset, next.Length)
             let active = Math.Min(selection.Active.Offset, next.Length)
             try {
-                owned.Selection = TextSelection{
-                    Anchor: TextPosition{Offset: anchor, Affinity: selection.Anchor.Affinity},
-                    Active: TextPosition{Offset: active, Affinity: selection.Active.Affinity}
-                }
-            } catch (error ArgumentException) {
-
-            }
+                owned.Selection = TextSelection(
+                    TextPosition(anchor, selection.Anchor.Affinity),
+                    TextPosition(active, selection.Active.Affinity)
+                )
+            } catch (_ ArgumentException) { }
         } finally {
             syncing = false
         }
@@ -454,21 +483,18 @@ internal class TextAreaGrowth(
     Minimum float64
 ) : LayoutAlgorithm {
     public func Measure(context LayoutContext, available LayoutSize) LayoutSize {
-        let unwrapped = context.MeasureChild(
-            0,
-            LayoutSize{Width: Double.PositiveInfinity, Height: Double.PositiveInfinity}
-        )
-        let pitch = Math.Max(0, unwrapped.Height - Chrome) / float64(Lines)
+        let unwrapped = context.MeasureChild(0, LayoutSize(Double.PositiveInfinity, Double.PositiveInfinity))
+        let pitch = Math.Max(0.0, unwrapped.Height - Chrome) / float64(Math.Max(1, Lines))
         let minimum = Math.Max(Minimum, float64(MinimumRows) * pitch + Chrome)
         let maximum = Math.Max(minimum, float64(MaximumRows) * pitch + Chrome)
-        let size = context.MeasureChild(0, LayoutSize{Width: available.Width, Height: Double.PositiveInfinity})
-        return LayoutSize{
-            Width: Double.IsFinite(available.Width) ? available.Width: size.Width,
-            Height: Math.Min(available.Height, Math.Clamp(size.Height, minimum, maximum))
-        }
+        let size = context.MeasureChild(0, LayoutSize(available.Width, Double.PositiveInfinity))
+        return LayoutSize(
+            Double.IsFinite(available.Width) ? available.Width : size.Width,
+            Math.Min(available.Height, Math.Clamp(size.Height, minimum, maximum))
+        )
     }
 
     public func Arrange(context LayoutContext, finalSize LayoutSize) {
-        context.ArrangeChild(0, ElementRect{Width: finalSize.Width, Height: finalSize.Height})
+        context.ArrangeChild(0, ElementRect(0.0, 0.0, finalSize.Width, finalSize.Height))
     }
 }

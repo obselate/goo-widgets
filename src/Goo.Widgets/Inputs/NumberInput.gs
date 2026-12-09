@@ -1,470 +1,603 @@
-package Goo.Widgets.Inputs
+package Goo.Widgets
 
 import Goo
-import Goo.Widgets
 import System
 import System.Globalization
 
-/// Numeric field configuration. Text is committed on Enter or blur.
-/// Configure callbacks edit only the supplied fresh element. Create callbacks return a fresh element or the supplied default.
-/// Changing a widget-owned scalar throws. Set its input value instead.
-public data struct NumberInputInput {
-    /// Finite controlled numeric value, clamped to Minimum and Maximum for presentation.
-    var Value float64
-    /// Inclusive lower value bound. Nil imposes no lower bound.
-    var Minimum float64?
-    /// Inclusive upper value bound. Nil imposes no upper bound.
-    var Maximum float64?
-    /// Finite positive increment for arrows and spin buttons. Nil uses 1.
-    var Step float64?
-    /// Finite positive Page Up and Page Down increment. Nil uses ten times Step.
-    var PageStep float64?
-    /// Formats the numeric value for display. Nil uses the theme locale.
-    /// Hosts must not change state in this callback.
-    var Format Func[float64, string]?
-    /// Parses draft text to a number. A nil result rejects the draft. Nil uses theme-locale parsing.
-    /// Hosts must not change state in this callback.
-    var Parse Func[string, float64?]?
-    /// Content before the numeric entry. Nil leaves this slot empty.
-    var Prefix Blob?
-    /// Content after the numeric entry. Nil leaves this slot empty.
-    var Suffix Blob?
-    /// Optional unit choices in display order. Nil omits the unit selector.
-    var Units[]?ComboBoxOption
-    /// Controlled selected unit ID. Nil leaves the unit unselected.
-    var Unit string?
-    /// Receives the selected unit ID after user input. Nil ignores the request.
-    var OnUnitChange Action[string]?
-    /// Label that supports pointer dragging to adjust the value. Nil omits scrubbing.
-    var ScrubLabel string?
-    /// Displays increment and decrement buttons. Nil means true.
-    var ShowSpinButtons bool?
-    /// Visible item label. Nil omits the label.
-    var Label string?
-    /// Supporting text shown with the label. Nil omits it.
-    var Description string?
-    /// Validation text shown with invalid presentation. Nil means no validation message.
-    var Error string?
-    /// Rejects user interaction and applies disabled presentation. False permits interaction.
-    var Disabled bool
-    /// Preserves focus, selection and copy while preventing edits and stepping.
-    var ReadOnly bool
-    /// Accessible name override. Nil uses the widget label or localized default.
-    var AccessibilityName string?
-    /// Root layout width. Nil uses 160 logical pixels.
-    var Width Length?
-    /// Receives the new clamped number during valid user edits or stepping. Nil ignores the request.
-    var OnChange Action[float64]?
-    /// Receives the final clamped number after a user commit. Nil ignores the notification.
-    var OnCommit Action[float64]?
-    /// Configures the fresh entry before required behavior is applied.
-    /// Edit only the supplied element. Use content slots for custom child trees.
-    /// Widget-owned fields: Accessibility.Actions, Accessibility.Invalid, Accessibility.Name, Accessibility.OnAction, Accessibility.Range, Accessibility.ReadOnly, Accessibility.Relationships.DescribedBy, Accessibility.Relationships.ErrorMessage, Accessibility.Relationships.LabelledBy, Accessibility.Role, Accessibility.Value, Controlled, Disabled, Focusable, Handle, Key, OnChange, OnSubmit, ReadOnly, Value.
-    var ConfigureEntry Action[NumberInputInput, TextEntry]?
-    /// Receives the widget input and the prepared container, and returns the replacement container. Nil uses the default composition.
-    /// Hosts must not change state in this callback.
-    /// Return a fresh element or the supplied default.
-    var CreateRoot Func[NumberInputInput, Container, Container]?
+/// Displays a numeric text input with optional scrubbing, spin buttons, and form field chrome.
+public data struct NumberInput {
+    private var key string?
+    private var handle ElementHandle?
+    private var value float64
+    private var minimum float64?
+    private var maximum float64?
+    private var step float64?
+    private var pageStep float64?
+    private var format Func[float64, string]?
+    private var parse Func[string, float64?]?
+    private var prefix Blob?
+    private var suffix Blob?
+    private var scrubLabel string?
+    private var showSpinButtons bool?
+    private var label string?
+    private var description string?
+    private var error string?
+    private var required bool
+    private var invalid bool
+    private var density Density
+    private var readOnly bool
+    private var disabled bool
+    private var onChange Callback[float64]
+    private var onCommit Callback[float64]
+    private var accessibilityName string?
+    private var className string?
+    private var style Style?
+    private var entryStyle Style?
+
+    /// Creates a numeric input initialized at zero.
+    public init() { }
+
+    /// Creates a numeric input with a controlled value, optional change callback, bounds, and step size.
+    public init(
+        value float64,
+        onChange Callback[float64] = default(Callback[float64]),
+        minimum float64? = nil,
+        maximum float64? = nil,
+        step float64? = nil
+    ) {
+        this.value = value
+        this.onChange = onChange
+        this.minimum = minimum
+        this.maximum = maximum
+        this.step = step
+    }
+
+    /// Gets the reconciliation key for the mounted numeric input cell.
+    public prop Key string? {
+        get -> key;
+        init -> key = value
+    }
+    /// Gets the element handle bound to the inner text entry.
+    public prop Handle ElementHandle? {
+        get -> handle;
+        init -> handle = value
+    }
+    /// Gets the finite controlled numeric value, clamped to Minimum and Maximum during build.
+    public prop Value float64 {
+        get -> value;
+        init -> this.value = value
+    }
+    /// Gets the optional inclusive lower bound.
+    public prop Minimum float64? {
+        get -> minimum;
+        init -> minimum = value
+    }
+    /// Gets the optional inclusive upper bound.
+    public prop Maximum float64? {
+        get -> maximum;
+        init -> maximum = value
+    }
+    /// Gets the finite positive arrow and spin increment. Nil uses 1.0.
+    public prop Step float64? {
+        get -> step;
+        init -> step = value
+    }
+    /// Gets the finite positive Page Up and Page Down increment. Nil uses ten times Step.
+    public prop PageStep float64? {
+        get -> pageStep;
+        init -> pageStep = value
+    }
+    /// Gets an optional value formatter for display text.
+    public prop Format Func[float64, string]? {
+        get -> format;
+        init -> format = value
+    }
+    /// Gets an optional parser that converts draft text to a number, or nil to reject it.
+    public prop Parse Func[string, float64?]? {
+        get -> parse;
+        init -> parse = value
+    }
+    /// Gets optional content rendered before the numeric entry inside the field frame.
+    public prop Prefix Blob? {
+        get -> prefix;
+        init -> prefix = value
+    }
+    /// Gets optional content rendered after the numeric entry inside the field frame.
+    public prop Suffix Blob? {
+        get -> suffix;
+        init -> suffix = value
+    }
+    /// Gets an optional leading label that supports horizontal pointer scrubbing.
+    public prop ScrubLabel string? {
+        get -> scrubLabel;
+        init -> scrubLabel = value
+    }
+    /// Gets whether increment and decrement spin buttons are shown. Nil means true.
+    public prop ShowSpinButtons bool? {
+        get -> showSpinButtons;
+        init -> showSpinButtons = value
+    }
+    /// Gets the optional visible field label.
+    public prop Label string? {
+        get -> label;
+        init -> label = value
+    }
+    /// Gets optional supporting description text shown below the field.
+    public prop Description string? {
+        get -> description;
+        init -> description = value
+    }
+    /// Gets optional validation error text shown below the field.
+    public prop Error string? {
+        get -> error;
+        init -> error = value
+    }
+    /// Gets whether the field is marked as required.
+    public prop Required bool {
+        get -> required;
+        init -> required = value
+    }
+    /// Gets whether the field is presented in an invalid state.
+    public prop Invalid bool {
+        get -> invalid;
+        init -> invalid = value
+    }
+    /// Gets the control height and padding density preset.
+    public prop Density Density {
+        get -> density;
+        init -> density = value
+    }
+    /// Gets whether edits, stepping, and scrubbing are prevented while retaining focus and selection.
+    public prop ReadOnly bool {
+        get -> readOnly;
+        init -> readOnly = value
+    }
+    /// Gets whether user interaction is rejected and disabled styling is applied.
+    public prop Disabled bool {
+        get -> disabled;
+        init -> disabled = value
+    }
+    /// Gets the callback invoked when the clamped numeric value changes.
+    public prop OnChange Callback[float64] {
+        get -> onChange;
+        init -> onChange = value
+    }
+    /// Gets the callback invoked when a valid draft or scrub gesture is committed.
+    public prop OnCommit Callback[float64] {
+        get -> onCommit;
+        init -> onCommit = value
+    }
+    /// Gets the accessible name override for the spin button entry.
+    public prop AccessibilityName string? {
+        get -> accessibilityName;
+        init -> accessibilityName = value
+    }
+    /// Gets additional style classes applied to the root element.
+    public prop Class string? {
+        get -> className;
+        init -> className = value
+    }
+    /// Gets an optional style override applied through BasedOn on the root element.
+    public prop Style Style? {
+        get -> style;
+        init -> style = value
+    }
+    /// Gets an optional style override applied through BasedOn on the embedded text entry.
+    public prop EntryStyle Style? {
+        get -> entryStyle;
+        init -> entryStyle = value
+    }
+
+    /// Mounts a stateful numeric input cell for these props.
+    public func Build() Blob -> Cell.Mount[NumberInput, NumberInputCell](this, Key)
+
+    /// Converts a NumberInput directly into a Goo Blob tree.
+    public func operator implicit(widget NumberInput) Blob -> widget.Build()
 }
 
-/// A culture-aware numeric editor with keyboard and pointer stepping.
-public open class NumberInput : Cell[NumberInputInput] {
-    private var current NumberInputInput
-    private var source float64 = Double.NaN
-    private var value float64
+internal class NumberInputCell : Cell[NumberInput] {
+    private let internalHandle ElementHandle = ElementHandle()
+    private let labelHandle ElementHandle = ElementHandle()
+    private let descriptionHandle ElementHandle = ElementHandle()
+    private let errorHandle ElementHandle = ElementHandle()
+    private var sourceValue float64 = Double.NaN
+    private var currentValue float64
     private var draft string = ""
-    private var invalid bool
+    private var parseInvalid bool
     private var editing bool
-    private var scrubbing bool
     private var focused bool
+    private var scrubbing bool
+    private var scrubPointer int64 = -1L
     private var scrubX float64
     private var scrubValue float64
     private var rightToLeft bool
-    private var locale CultureInfo = CultureInfo.CurrentCulture
-    private let handle ElementHandle = ElementHandle()
+    private var step float64 = 1.0
+    private var pageStep float64 = 10.0
 
-    protected override func Build(input NumberInputInput) Blob {
-        current = input
-        let theme = Theme.Read()
-        locale = theme.Locale
-        if !Double.IsFinite(input.Value) || (input.Minimum != nil && !Double.IsFinite(input.Minimum!!))
-        || (input.Maximum != nil && !Double.IsFinite(input.Maximum!!))
-        || (input.Minimum != nil && input.Maximum != nil && input.Minimum!!> input.Maximum!!)
-        || !Double.IsFinite(input.Step ?? 1) || (input.Step ?? 1) <= 0
-        || !Double.IsFinite(input.PageStep ?? ((input.Step ?? 1) * 10))
-        || (input.PageStep ?? ((input.Step ?? 1) * 10)) <= 0 {
-            throw ArgumentOutOfRangeException("NumberInput range and steps")
+    public init() { }
+
+    protected override func Build() Blob {
+        let tokens = WidgetStyles.Read()
+        let props = Props
+        validate(props)
+        rightToLeft = tokens.RightToLeft
+
+        currentValue = clamp(props.Value, props.Minimum, props.Maximum)
+        if !editing || sourceValue != props.Value {
+            sourceValue = props.Value
+            draft = format(currentValue)
+            parseInvalid = false
+            editing = false
         }
-        value = Clamp(input.Value)
-        if source != input.Value || !editing {
-            source = input.Value
-            draft = Format(value)
-            invalid = false
+
+        let isInvalid = parseInvalid || props.Invalid || props.Error != nil
+        let effectiveHandle = props.Handle ?? internalHandle
+        let editable = !props.Disabled && !props.ReadOnly
+
+        let frame = Row{
+            Key: "frame",
+            DefaultStyle: tokens.FieldFrameDefault(focused, isInvalid, props.Disabled),
+            Height: tokens.ControlHeightFor(props.Density),
         }
-        rightToLeft = theme.RightToLeft
-        let frame = Container{
-            BasedOn: focused && !input.Disabled ? theme.FieldFocusStyle: nil,
-            Direction: theme.Direction,
-            Width: Percent(100),
-            MinWidth: 0,
-            Height: theme.ControlHeight,
-            FlexDirection: FlexDirection.Row,
-            AlignItems: AlignItems.Center,
-            BackgroundColor: input.Disabled ? theme.PanelColor: theme.FieldColor,
-            BorderWidth: theme.BorderWidth,
-            BorderColor: invalid || input.Error != nil ? theme.DangerColor: theme.InputBorderColor,
-            BorderRadius: theme.ControlRadius!!,
-            BoxShadows: input.Disabled ? []BoxShadow{}: theme.FieldShadows,
-        }
-        if let label = input.ScrubLabel {
-            frame.Children.Add(
+
+        if let scrub = props.ScrubLabel {
+            frame.Add(
                 Text{
-                    Content: label,
-                    Color: theme.MutedTextColor,
-                    PaddingStart: theme.ControlPadding,
+                    Content: scrub,
+                    DefaultStyle: tokens.MutedTextDefault,
+                    PaddingStart: tokens.ControlPadding,
+                    FlexShrink: 0.0,
                     Cursor: Cursor.ResizeHorizontal,
-                    OnPointerDown: ScrubStart,
-                    OnPointerMove: ScrubMove,
-                    OnPointerUp: ScrubEnd,
-                    OnPointerCancel: ScrubEnd
+                    OnPointerDown: (e PointerEvent) -> scrubStart(e),
+                    OnPointerMove: (e PointerEvent) -> scrubMove(e),
+                    OnPointerUp: (e PointerEvent) -> scrubEnd(e),
+                    OnPointerCancel: (e PointerEvent) -> scrubEnd(e),
                 }
             )
         }
-        if let prefix = input.Prefix {
-            frame.Children.Add(prefix)
+
+        if let prefix = props.Prefix {
+            frame.Add(prefix)
         }
-        var entry = TextEntry{
-            Handle: handle,
-            Width: Length.Auto,
-            MinWidth: 0,
-            FlexGrow: 1,
-            Height: Percent(100),
-            Padding: Edges{Left: theme.ControlPadding, Right: theme.ControlPadding},
+
+        let actions = editable
+        ? []AccessibilityAction{
+            AccessibilityAction.Increment,
+            AccessibilityAction.Decrement,
+            AccessibilityAction.SetValue,
+        }
+        : []AccessibilityAction{}
+        let onAction((AccessibilityActionRequest) -> bool)? = if editable {
+            (req AccessibilityActionRequest) -> accessibleAction(req)
+        } else {
+            nil
+        }
+
+        let accessibility = Accessibility{
+            Role: AccessibilityRole.SpinButton,
+            Name: props.AccessibilityName ?? props.Label ?? "Number",
             Value: draft,
-            Controlled: true,
-            Color: theme.TextColor,
-            FontSize: theme.FontSize,
-            FontFamily: theme.FontFamily,
-            Cursor: Cursor.Text,
-            TransitionMs: theme.TransitionMs,
-            TransitionEasing: Easing.EaseOut,
-            TransitionProperties: theme.InteractionTransitions,
-            OnChange: Changed,
-            OnSubmit: text -> Commit(),
-            OnBlur: event -> Commit(),
-            OnKeyDown: HandleKey
+            Invalid: isInvalid,
+            Required: props.Required,
+            ReadOnly: props.ReadOnly,
+            Range: AccessibilityValue{Now: currentValue, Minimum: props.Minimum, Maximum: props.Maximum, Text: draft,},
+            Actions: actions,
+            OnAction: onAction,
         }
-        if let configure = input.ConfigureEntry {
-            let originalAccessibilityInvalid = entry.Accessibility?.Invalid
-            let originalAccessibilityName = (entry.Accessibility?.Name ?? "")
-            let originalAccessibilityOnAction = entry.Accessibility?.OnAction
-            let originalAccessibilityReadOnly = entry.Accessibility?.ReadOnly
-            let originalAccessibilityRole = (entry.Accessibility?.Role ?? AccessibilityRole(0))
-            let originalAccessibilityValue = (entry.Accessibility?.Value ?? "")
-            let originalControlled = entry.Controlled
-            let originalDisabled = entry.Disabled
-            let originalFocusable = entry.Focusable
-            let originalKey = entry.Key
-            let originalOnChange = entry.OnChange
-            let originalOnSubmit = entry.OnSubmit
-            let originalReadOnly = entry.ReadOnly
-            let originalValue = entry.Value
-            configure.Invoke(input, entry)
-            if entry.Accessibility?.Invalid != originalAccessibilityInvalid {
-                throw InvalidOperationException("NumberInput owns Accessibility.Invalid; configure NumberInputInput instead of changing it in ConfigureEntry")
-            }
-            if (entry.Accessibility?.Name ?? "") != originalAccessibilityName {
-                throw InvalidOperationException("NumberInput owns Accessibility.Name; set NumberInputInput.AccessibilityName instead of changing it in ConfigureEntry")
-            }
-            if entry.Accessibility?.OnAction != originalAccessibilityOnAction {
-                throw InvalidOperationException("NumberInput owns Accessibility.OnAction; configure NumberInputInput instead of changing it in ConfigureEntry")
-            }
-            if entry.Accessibility?.ReadOnly != originalAccessibilityReadOnly {
-                throw InvalidOperationException("NumberInput owns Accessibility.ReadOnly; set NumberInputInput.ReadOnly instead of changing it in ConfigureEntry")
-            }
-            if (entry.Accessibility?.Role ?? AccessibilityRole(0)) != originalAccessibilityRole {
-                throw InvalidOperationException("NumberInput owns Accessibility.Role; configure NumberInputInput instead of changing it in ConfigureEntry")
-            }
-            if (entry.Accessibility?.Value ?? "") != originalAccessibilityValue {
-                throw InvalidOperationException("NumberInput owns Accessibility.Value; set NumberInputInput.Value instead of changing it in ConfigureEntry")
-            }
-            if entry.Controlled != originalControlled {
-                throw InvalidOperationException("NumberInput owns Controlled; configure NumberInputInput instead of changing it in ConfigureEntry")
-            }
-            if entry.Disabled != originalDisabled {
-                throw InvalidOperationException("NumberInput owns Disabled; set NumberInputInput.Disabled instead of changing it in ConfigureEntry")
-            }
-            if entry.Focusable != originalFocusable {
-                throw InvalidOperationException("NumberInput owns Focusable; configure NumberInputInput instead of changing it in ConfigureEntry")
-            }
-            if entry.Key != originalKey {
-                throw InvalidOperationException("NumberInput owns Key; configure NumberInputInput instead of changing it in ConfigureEntry")
-            }
-            if entry.OnChange != originalOnChange {
-                throw InvalidOperationException("NumberInput owns OnChange; set NumberInputInput.OnChange instead of changing it in ConfigureEntry")
-            }
-            if entry.OnSubmit != originalOnSubmit {
-                throw InvalidOperationException("NumberInput owns OnSubmit; configure NumberInputInput instead of changing it in ConfigureEntry")
-            }
-            if entry.ReadOnly != originalReadOnly {
-                throw InvalidOperationException("NumberInput owns ReadOnly; set NumberInputInput.ReadOnly instead of changing it in ConfigureEntry")
-            }
-            if entry.Value != originalValue {
-                throw InvalidOperationException("NumberInput owns Value; set NumberInputInput.Value instead of changing it in ConfigureEntry")
+        if props.Label != nil || props.Description != nil || props.Error != nil {
+            accessibility.Relationships = AccessibilityRelationships{
+                LabelledBy: props.Label != nil ? []ElementHandle{labelHandle} : []ElementHandle{},
+                DescribedBy: props.Description != nil ? []ElementHandle{descriptionHandle} : []ElementHandle{},
+                ErrorMessage: props.Error != nil ? []ElementHandle{errorHandle} : []ElementHandle{},
             }
         }
-        entry.Value = draft
-        entry.Controlled = true
-        entry.OnChange = Changed
-        entry.OnSubmit = text -> Commit()
-        theme.ApplyInteraction(entry, InteractionFamily.Field)
-        entry.FocusStyle = Style{BasedOn: entry.FocusStyle, OutlineWidth: 0}
-        let priorFocus = entry.OnFocus
-        let priorBlur = entry.OnBlur
-        entry.OnFocus = event -> {
-            focused = true
-            Rebuild()
-            priorFocus?.Invoke(event)
+
+        let entry = TextEntry{
+            Key: "entry",
+            Handle: effectiveHandle,
+            Value: draft,
+            DefaultStyle: tokens.TextEntryDefault(isInvalid),
+            BasedOn: tokens.EmbeddedEntryReset(props.Density),
+            Disabled: props.Disabled,
+            ReadOnly: props.ReadOnly,
+            Focusable: !props.Disabled,
+            OnChange: (text string) -> changed(text),
+            OnSubmit: (text string) -> commit(),
+            OnFocus: (e FocusEvent) -> onFocus(),
+            OnBlur: (e FocusEvent) -> onBlur(),
+            OnKeyDown: (e KeyEvent) -> handleKey(e),
+            Accessibility: accessibility,
         }
-        entry.OnBlur = event -> {
-            focused = false
-            Rebuild()
-            priorBlur?.Invoke(event)
+        if let es = props.EntryStyle {
+            entry.BasedOn = es
         }
-        entry.Handle ??= handle
-        entry.Key = "entry"
-        entry.Disabled = input.Disabled
-        entry.ReadOnly = input.ReadOnly
-        entry.Focusable = !input.Disabled
-        frame.Children.Add(entry)
-        if let suffix = input.Suffix {
-            frame.Children.Add(suffix)
+        frame.Add(entry)
+
+        if let suffix = props.Suffix {
+            frame.Add(suffix)
         }
-        if input.Units != nil {
-            frame.Children.Add(
-                Cell.Mount[ComboBoxInput, ComboBox](
-                    "units",
-                    ComboBoxInput{
-                        Items: input.Units,
-                        SelectedId: input.Unit,
-                        OnSelect: value -> InvokeInputCallback(input.OnUnitChange, value),
-                        Disabled: input.Disabled || input.ReadOnly,
-                        AccessibilityName: theme.Text("Unit"),
-                        Width: 90,
-                        ConfigureTrigger: (props, button) -> {
-                            button.Height = Percent(100)
-                            button.BorderWidth = 0
-                            button.BorderRadius = 0
-                            button.BackgroundColor = theme.SunkenColor
-                            },
-                        ConfigureRoot: (props, root) -> {
-                            root.Height = Percent(100)
-                            },
+
+        if props.ShowSpinButtons ?? true {
+            let stepDisabled = !editable
+            frame.Add(
+                Column{
+                    Height: Length.Percent(100.0),
+                    FlexShrink: 0.0,
+                    Button{
+                        Key: "increase",
+                        DefaultStyle: tokens.SpinStepButtonDefault,
+                        Class: "ghost",
+                        BasedOn: tokens.SpinStepButtonLayout,
+                        TabStop: false,
+                        Disabled: stepDisabled,
+                        Cursor: stepDisabled ? Cursor.Default : Cursor.Pointer,
+                        OnClick: stepDisabled ? Callback.Empty : Callback(() -> stepBy(1.0)),
+                        Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: "Increase"},
+                        ControlGlyphs.Icon(ControlGlyphs.ChevronUp, 14.0),
+                    },
+                    Button{
+                        Key: "decrease",
+                        DefaultStyle: tokens.SpinStepButtonDefault,
+                        Class: "ghost",
+                        BasedOn: tokens.SpinStepButtonLayout,
+                        TabStop: false,
+                        Disabled: stepDisabled,
+                        Cursor: stepDisabled ? Cursor.Default : Cursor.Pointer,
+                        OnClick: stepDisabled ? Callback.Empty : Callback(() -> stepBy(-1.0)),
+                        Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: "Decrease"},
+                        ControlGlyphs.Icon(ControlGlyphs.ChevronDown, 14.0),
+                    },
+                }
+            )
+        }
+
+        if props.Label != nil || props.Description != nil || props.Error != nil || props.Required {
+            let root = Column{DefaultStyle: tokens.FormFieldDefault, Class: props.Class, BasedOn: props.Style,}
+            if let labelText = props.Label {
+                root.Add(
+                    Text{
+                        Key: "label",
+                        Handle: labelHandle,
+                        Content: props.Required ? "${labelText} *" : labelText,
+                        DefaultStyle: tokens.FieldLabelDefault,
+                        OnClick: () -> {
+                            let _ = effectiveHandle.Focus()
+                        },
                     }
                 )
-            )
-        }
-        if input.ShowSpinButtons ?? true {
-            frame.Children.Add(
-                Container{
-                    Height: Percent(100),
-                    FlexDirection: FlexDirection.Column,
-                    SpinButton(theme.Text("Increase"), ControlIcon.ExpandLess, 1),
-                    SpinButton(theme.Text("Decrease"), ControlIcon.ExpandMore, -1)
-                }
-            )
-        }
-        let content = input.CreateRoot?.Invoke(input, frame) ?? frame
-        let defaultWidth Length = 160
-        return FormField{
-            Label: input.Label,
-            Description: input.Description,
-            Error: input.Error,
-            LabelFor: entry.Handle,
-            Width: input.Width ?? defaultWidth,
-            CreateContent: (relations AccessibilityRelationships) -> {
-                let entryAccessibility = if let configured = entry.Accessibility { Accessibility{...configured} } else { Accessibility{} }
-                entryAccessibility.Role = AccessibilityRole.SpinButton
-                entryAccessibility.Name = input.AccessibilityName ?? input.Label ?? theme.Text("Number")
-                entryAccessibility.Value = draft
-                entryAccessibility.Invalid = invalid || input.Error != nil
-                entryAccessibility.ReadOnly = input.ReadOnly
-                let entryRelationships = if let configured = entryAccessibility.Relationships { AccessibilityRelationships{...configured} } else { AccessibilityRelationships{} }
-                entryRelationships.LabelledBy = relations.LabelledBy
-                entryRelationships.DescribedBy = relations.DescribedBy
-                entryRelationships.ErrorMessage = relations.ErrorMessage
-                entryAccessibility.Relationships = entryRelationships
-                entryAccessibility.Range = AccessibilityValue{Now: value, Minimum: input.Minimum, Maximum: input.Maximum, Text: draft}
-                entryAccessibility.Actions = []AccessibilityAction{
-                        AccessibilityAction.Increment,
-                        AccessibilityAction.Decrement,
-                        AccessibilityAction.SetValue
-                    }
-                entryAccessibility.OnAction = request -> {
-                        if input.Disabled || input.ReadOnly {
-                            return false
-                        }
-                        if request.Action == AccessibilityAction.Increment {
-                            Step(1)
-                            return true
-                        }
-                        if request.Action == AccessibilityAction.Decrement {
-                            Step(-1)
-                            return true
-                        }
-                        if request.Action == AccessibilityAction.SetValue {
-                            draft = request.Value
-                            editing = true
-                            Commit()
-                            return !invalid
-                        }
-                        return false
-                    }
-                entry.Accessibility = entryAccessibility
-                return content
             }
-        }.Build()
-    }
-
-    private func Format(number float64) string -> current.Format?.Invoke(number)
-    ?? number.ToString(locale)
-
-    private func Parsed() float64? {
-        if let parse = current.Parse {
-            return parse(draft)
+            root.Add(frame)
+            if let descText = props.Description {
+                root.Add(
+                    Text{
+                        Key: "description",
+                        Handle: descriptionHandle,
+                        Content: descText,
+                        DefaultStyle: tokens.MutedTextDefault,
+                        Class: "muted",
+                    }
+                )
+            }
+            if let errorText = props.Error {
+                root.Add(
+                    Text{
+                        Key: "error",
+                        Handle: errorHandle,
+                        Content: errorText,
+                        DefaultStyle: tokens.ErrorTextDefault,
+                        Class: "danger",
+                        Accessibility: Accessibility{
+                            Role: AccessibilityRole.Alert,
+                            Name: errorText,
+                            Live: AccessibilityLive.Polite,
+                        },
+                    }
+                )
+            }
+            return root
         }
-        return Double.TryParse(
-            draft,
-            NumberStyles.Float | NumberStyles.AllowThousands,
-            locale,
-            out var result
-        ) ? result: nil
+
+        frame.Class = props.Class
+        if let s = props.Style {
+            frame.BasedOn = s
+        }
+        return frame
     }
 
-    private func Clamp(number float64) float64 -> Math.Clamp(
-        number,
-        current.Minimum ?? Double.MinValue,
-        current.Maximum ?? Double.MaxValue
-    )
-
-    private func Changed(text string) {
-        draft = text
-        invalid = false
-        editing = true
-        Rebuild()
+    private func validate(props NumberInput) {
+        if !Double.IsFinite(props.Value) {
+            throw ArgumentOutOfRangeException("Value")
+        }
+        if let min = props.Minimum {
+            if !Double.IsFinite(min) {
+                throw ArgumentOutOfRangeException("Minimum")
+            }
+        }
+        if let max = props.Maximum {
+            if !Double.IsFinite(max) {
+                throw ArgumentOutOfRangeException("Maximum")
+            }
+        }
+        if let min = props.Minimum, let max = props.Maximum {
+            if min > max {
+                throw ArgumentOutOfRangeException("Minimum")
+            }
+        }
+        let resolvedStep = props.Step ?? 1.0
+        if !Double.IsFinite(resolvedStep) || resolvedStep <= 0.0 {
+            throw ArgumentOutOfRangeException("Step")
+        }
+        let resolvedPageStep = props.PageStep ?? resolvedStep * 10.0
+        if !Double.IsFinite(resolvedPageStep) || resolvedPageStep <= 0.0 {
+            throw ArgumentOutOfRangeException("PageStep")
+        }
+        step = resolvedStep
+        pageStep = resolvedPageStep
     }
 
-    private func Commit() {
-        if current.Disabled || current.ReadOnly {
+    private func clamp(number float64, min float64?, max float64?) float64 ->
+    Math.Clamp(number, min ?? Double.MinValue, max ?? Double.MaxValue)
+
+    private func format(number float64) string ->
+    Props.Format?.Invoke(number) ?? number.ToString(CultureInfo.CurrentCulture)
+
+    private func parseDraft(text string) float64? {
+        if let parse = Props.Parse {
+            return parse(text)
+        }
+        let styles = NumberStyles.Float | NumberStyles.AllowThousands
+        if Double.TryParse(text, styles, CultureInfo.CurrentCulture, out var currentResult) {
+            return currentResult
+        }
+        if Double.TryParse(text, styles, CultureInfo.InvariantCulture, out var invariantResult) {
+            return invariantResult
+        }
+        return nil
+    }
+
+    private func changed(text string) {
+        if Props.Disabled || Props.ReadOnly {
+            SkipRebuild()
             return
         }
-        let parsed = Parsed()
-        if parsed == nil || !Double.IsFinite(parsed) {
-            invalid = true
+        draft = text
+        parseInvalid = false
+        editing = true
+    }
+
+    private func commit() {
+        if Props.Disabled || Props.ReadOnly {
+            return
+        }
+        guard let parsed = parseDraft(draft) else {
+            parseInvalid = true
             Rebuild()
             return
         }
-        SetValue(parsed)
-        InvokeInputCallback(current.OnCommit, value)
+        if !Double.IsFinite(parsed) {
+            parseInvalid = true
+            Rebuild()
+            return
+        }
+        applyValue(parsed, true)
     }
 
-    private func SetValue(number float64) {
-        let next = Clamp(number)
-        let changed = next != value
-        value = next
-        draft = Format(value)
-        invalid = false
+    private func applyValue(number float64, fireCommit bool) {
+        let next = clamp(number, Props.Minimum, Props.Maximum)
+        let didChange = next != currentValue
+        currentValue = next
+        draft = format(currentValue)
+        parseInvalid = false
         editing = false
-        if changed {
-            InvokeInputCallback(current.OnChange, value)
+        if didChange {
+            Props.OnChange.Invoke(currentValue)
+        }
+        if fireCommit {
+            Props.OnCommit.Invoke(currentValue)
         }
         Rebuild()
     }
 
-    private func Step(direction float64, page bool = false) {
-        if current.Disabled || current.ReadOnly {
+    private func stepBy(direction float64, page bool = false) {
+        if Props.Disabled || Props.ReadOnly {
             return
         }
-        let parsed = Parsed()
-        let start = parsed != nil && Double.IsFinite(parsed) ? parsed: value
-        SetValue(start + direction * (page ? current.PageStep ?? ((current.Step ?? 1) * 10): current.Step ?? 1))
-    }
-
-    private func HandleKey(event KeyEvent) {
-        if current.Disabled || current.ReadOnly || event.Modifiers.Ctrl || event.Modifiers.Alt || event.Modifiers.Super {
-            return
-        }
-        if event.Key == Key.Up {
-            Step(1)
-        } else if event.Key == Key.Down {
-            Step(-1)
-        } else if event.Key == Key.PageUp {
-            Step(1, true)
-        } else if event.Key == Key.PageDown {
-            Step(-1, true)
+        let parsed = parseDraft(draft)
+        let start = if let parsedVal = parsed {
+            Double.IsFinite(parsedVal) ? parsedVal : currentValue
         } else {
+            currentValue
+        }
+        applyValue(start + direction * (page ? pageStep : step), false)
+    }
+
+    private func onFocus() {
+        if focused {
+            SkipRebuild()
             return
         }
-        event.PreventDefault()
-        event.StopPropagation()
+        focused = true
     }
 
-    private func SpinButton(name string, icon ControlIcon, direction float64) Blob {
-        let theme = Theme.Read()
-        let radius = Math.Max(0, theme.ControlRadius!! - theme.BorderWidth)
-        let button = Button{
-            Width: 26,
-            Height: Percent(50),
-            Padding: 0,
-            BorderTopLeftRadius: rightToLeft && direction > 0 ? radius: 0,
-            BorderBottomLeftRadius: rightToLeft && direction < 0 ? radius: 0,
-            BorderTopRightRadius: !rightToLeft && direction > 0 ? radius: 0,
-            BorderBottomRightRadius: !rightToLeft && direction < 0 ? radius: 0,
-            AlignItems: AlignItems.Center,
-            JustifyContent: JustifyContent.Center,
-            Disabled: current.Disabled || current.ReadOnly,
-            Focusable: !current.Disabled && !current.ReadOnly,
-            Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: name},
-            FocusStyle: Style{BasedOn: theme.FocusStyle, OutlineOffset: -theme.FocusRingWidth},
-            OnClick: () -> {
-                Step(direction)
-            },
-            TransitionMs: theme.TransitionMs,
-            TransitionEasing: Easing.EaseOut,
-            TransitionProperties: theme.InteractionTransitions,
-            DisabledStyle: Style{BackgroundColor: Color.Transparent},
-            ControlIcons.Create(icon, 14, current.Disabled || current.ReadOnly ? theme.DisabledTextColor: theme.MutedTextColor)
+    private func onBlur() {
+        focused = false
+        if editing {
+            commit()
         }
-        theme.ApplyInteraction(button, InteractionFamily.Button)
-        WidgetKeyBindings.BindActivation(button)
-        return button
     }
 
-    private func ScrubStart(event PointerEvent) {
-        if current.Disabled || current.ReadOnly || event.Button != PointerButton.Primary {
+    private func handleKey(e KeyEvent) bool {
+        if Props.Disabled || Props.ReadOnly || e.Modifiers.HasCtrl || e.Modifiers.HasAlt || e.Modifiers.HasSuper {
+            return false
+        }
+        if e.Key == Key.Up {
+            stepBy(1.0)
+        } else if e.Key == Key.Down {
+            stepBy(-1.0)
+        } else if e.Key == Key.PageUp {
+            stepBy(1.0, true)
+        } else if e.Key == Key.PageDown {
+            stepBy(-1.0, true)
+        } else {
+            return false
+        }
+        e.PreventDefault()
+        e.StopPropagation()
+        return true
+    }
+
+    private func accessibleAction(req AccessibilityActionRequest) bool {
+        if Props.Disabled || Props.ReadOnly {
+            return false
+        }
+        if req.Action == AccessibilityAction.Increment {
+            stepBy(1.0)
+            return true
+        }
+        if req.Action == AccessibilityAction.Decrement {
+            stepBy(-1.0)
+            return true
+        }
+        if req.Action == AccessibilityAction.SetValue {
+            draft = req.Value
+            editing = true
+            commit()
+            return !parseInvalid
+        }
+        return false
+    }
+
+    private func scrubStart(e PointerEvent) {
+        if Props.Disabled || Props.ReadOnly || e.Button != PointerButton.Primary || scrubbing {
+            SkipRebuild()
             return
         }
         scrubbing = true
-        scrubX = event.WindowPosition.X
-        scrubValue = value
-        event.Capture()
+        scrubPointer = e.PointerId
+        scrubX = e.WindowPosition.X
+        scrubValue = currentValue
+        e.Capture()
+        SkipRebuild()
     }
 
-    private func ScrubMove(event PointerEvent) {
-        if scrubbing && !current.Disabled && !current.ReadOnly {
-            let moved = (event.WindowPosition.X - scrubX) * (rightToLeft ? -1.0: 1.0)
-            SetValue(scrubValue + Math.Truncate(moved / 8) * (current.Step ?? 1))
+    private func scrubMove(e PointerEvent) {
+        if !scrubbing || e.PointerId != scrubPointer || Props.Disabled || Props.ReadOnly {
+            return
         }
+        let moved = (e.WindowPosition.X - scrubX) * (rightToLeft ? -1.0 : 1.0)
+        applyValue(scrubValue + Math.Truncate(moved / 8.0) * step, false)
     }
 
-    private func ScrubEnd(event PointerEvent) {
-        if !scrubbing {
+    private func scrubEnd(e PointerEvent) {
+        if !scrubbing || e.PointerId != scrubPointer {
+            SkipRebuild()
             return
         }
         scrubbing = false
-        event.ReleaseCapture()
-        if !current.Disabled && !current.ReadOnly {
-            InvokeInputCallback(current.OnCommit, value)
+        scrubPointer = -1L
+        e.ReleaseCapture()
+        if !Props.Disabled && !Props.ReadOnly {
+            Props.OnCommit.Invoke(currentValue)
         }
     }
 }

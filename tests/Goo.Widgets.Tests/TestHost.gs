@@ -102,6 +102,11 @@ internal class TestHarness : IDisposable {
         Step()
     }
 
+    internal func TypeText(text string) {
+        let _ = Window.PlatformInput.CommitText(text)
+        Step()
+    }
+
     public func Dispose() {
         Host.Dispose()
     }

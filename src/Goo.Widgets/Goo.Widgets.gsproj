@@ -28,14 +28,12 @@
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Wave 3 pending -->
-    <Compile Remove="Inputs/FormField.gs;Inputs/TextField.gs;Inputs/TextArea.gs;Inputs/NumberInput.gs;Inputs/TokenInput.gs;Inputs/SearchList.gs;Inputs/Slider.gs" />
     <!-- Wave 4 pending -->
     <Compile Remove="Layout/AppBar.gs;Layout/Disclosure.gs;Layout/Drawer.gs;Layout/HoverCard.gs;Layout/ListRow.gs;Layout/ModalDialog.gs;Layout/Popover.gs;Layout/SplitPane.gs;Layout/StatusBar.gs;Layout/Tooltip.gs;Layout/WindowChrome.gs;Layout/WindowChrome.State.gs" />
-    <Compile Remove="Feedback/Toast.gs;Inputs/TriggerMenu.gs;Navigation/**/*.gs;Keyboard/TypeAhead.gs;Search/**/*.gs" />
+    <Compile Remove="Feedback/Toast.gs;Inputs/TriggerMenu.gs;Navigation/**/*.gs;Keyboard/TypeAhead.gs" />
     <!-- Wave 5 pending -->
     <Compile Remove="Colors/**/*.gs;Inputs/Calendar.gs;Inputs/ComboBox.gs;Inputs/DatePicker.gs;Inputs/TimePicker.gs" />
-    <Compile Remove="Data/DataGrid*.gs;Data/ListView.gs;Data/SelectionItem.gs;Data/TreeView.gs;Data/Virtual*.gs" />
+    <Compile Remove="Data/DataGrid*.gs;Data/ListView.gs;Data/TreeView.gs;Data/Virtual*.gs" />
   </ItemGroup>
   <Target Name="RegisterWidgetDocumentation" AfterTargets="CoreCompile" Condition="'$(DocumentationFile)' != ''">
     <ItemGroup>

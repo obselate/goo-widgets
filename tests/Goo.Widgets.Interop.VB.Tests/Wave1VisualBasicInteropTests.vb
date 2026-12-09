@@ -28,6 +28,7 @@ Friend NotInheritable Class VbWave1Cell
     Public Property Clicks As Integer
     Public Property Enabled As Boolean
     Public Property Choice As String = "a"
+    Public Property Level As Double = 0.5
 
     Protected Overrides Function Build() As Blob
         Return New Column With {
@@ -49,7 +50,13 @@ Friend NotInheritable Class VbWave1Cell
                 New RadioGroup(New RadioOption() {New RadioOption("a", "VB A"), New RadioOption("b", "VB B")}, Choice, New Callback(Of String)(New Action(Of String)(Sub(v) Choice = v))),
                 New ToggleGroup(New ToggleOption() {New ToggleOption("a", "VB Seg A"), New ToggleOption("b", "VB Seg B")}, Choice, New Callback(Of String)(New Action(Of String)(Sub(v) Choice = v))),
                 New Stepper(New String() {"Step 1", "Step 2"}, 0),
-                New RatingControl(3.0)
+                New RatingControl(3.0),
+                New FormField("VB Field", New TextField("vb")),
+                New TextArea("vb note"),
+                New NumberInput(5.0),
+                New TokenInput(New String() {"tag"}),
+                New SearchList(New SelectionItem() {New SelectionItem("v1", "VB Item")}),
+                New Slider(Level, New Callback(Of Double)(New Action(Of Double)(Sub(v) Level = v)), 0.0, 1.0) With {.Label = "VB Slider", .Step = 0.25}
             }
         }
     End Function
@@ -57,9 +64,9 @@ End Class
 
 Public NotInheritable Class Wave1VisualBasicInteropTests
     <Fact>
-    Public Sub VisualBasicCanComposeAndActivateWave1AndWave2Widgets()
+    Public Sub VisualBasicCanComposeAndActivateWave1ToWave3Widgets()
         Using host As New VbHeadlessHost()
-            host.Resize(800, 600, 800, 600)
+            host.Resize(800, 900, 800, 900)
             Dim a11y As New VbCaptureAccessibility()
             Dim cell As New VbWave1Cell()
             Dim window As New Window With {.Root = cell, .AccessibilityAdapter = a11y}
@@ -84,6 +91,12 @@ Public NotInheritable Class Wave1VisualBasicInteropTests
             Assert.True(window.PerformAccessibilityAction(radioB.Id, New AccessibilityActionRequest(AccessibilityAction.Activate)))
             host.RenderFrame(0.016)
             Assert.Equal("b", cell.Choice)
+
+            Dim slider = FindByName(a11y.Tree?.Root, "VB Slider")
+            Assert.NotNull(slider)
+            Assert.True(window.PerformAccessibilityAction(slider.Id, New AccessibilityActionRequest(AccessibilityAction.Increment)))
+            host.RenderFrame(0.016)
+            Assert.Equal(0.75, cell.Level, 4)
         End Using
     End Sub
 

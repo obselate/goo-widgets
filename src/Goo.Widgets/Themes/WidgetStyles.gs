@@ -82,6 +82,19 @@ internal class WidgetTokens {
     internal let SkeletonDefault Style
     internal let ChipRemoveDefault Style
     internal let StepperRootDefault Style
+    internal let FormFieldDefault Style
+    internal let FieldLabelDefault Style
+    internal let ErrorTextDefault Style
+    internal let InvalidFieldOverride Style
+    internal let FieldAddonDefault Style
+    internal let FieldInlineButtonDefault Style
+    internal let FieldInlineButtonLayout Style
+    internal let SpinStepButtonDefault Style
+    internal let SpinStepButtonLayout Style
+    internal let SuggestionListDefault Style
+    internal let SuggestionRowDefault Style
+    internal let SuggestionRowLayout Style
+    internal let SearchListRootDefault Style
 
     private let badgePillDefaults[]Style
     private let badgeDotDefaults[]Style
@@ -115,6 +128,19 @@ internal class WidgetTokens {
     private let toggleItemLayouts[]Style
     private let stepperPillDefaults[]Style
     private let ratingRootDefaults[]Style
+    private let textEntryDefaults[]Style
+    private let entryDensityLayouts[]Style
+    private let embeddedEntryResets[]Style
+    private let fieldFrameDefaults[]Style
+    private let textAreaEditorDefaults[]Style
+    private let tokenFrameDefaults[]Style
+    private let tokenChipLayouts[]Style
+    private let searchListRowDefaults[]Style
+    private let searchListRowLayouts[]Style
+    private let sliderRootDefaults[]Style
+    private let sliderTrackDefaults[]Style
+    private let sliderFillDefaults[]Style
+    private let sliderThumbDefaults[]Style
 
     internal init(source Theme?) {
         let dark = resolveIsDark(source)
@@ -338,6 +364,139 @@ internal class WidgetTokens {
             DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText},
         }
         StepperRootDefault = Style{Width: Length.Percent(100.0), Gap: ControlGap, LineHeight: LineHeight,}
+        FormFieldDefault = Style{
+            Width: Length.Percent(100.0),
+            MinWidth: 0.0,
+            Gap: Spacing * 1.5,
+            LineHeight: LineHeight,
+        }
+        FieldLabelDefault = Style{Color: Text, FontSize: CaptionFontSize, FontWeight: LabelFontWeight,}
+        ErrorTextDefault = Style{Color: Danger, FontSize: CaptionFontSize, FontWeight: LabelFontWeight,}
+        InvalidFieldOverride = Style{
+            BorderColor: Danger,
+            HoverStyle: Style{BorderColor: Danger},
+            ActiveStyle: Style{BorderColor: Danger},
+        }
+        FieldAddonDefault = Style{
+            Height: Length.Percent(100.0),
+            Padding: Edges(0.0, ControlPadding),
+            BackgroundColor: Sunken,
+            Color: MutedText,
+            FontSize: CaptionFontSize,
+            AlignItems: AlignItems.Center,
+            JustifyContent: JustifyContent.Center,
+            FlexShrink: 0.0,
+        }
+        FieldInlineButtonDefault = Style{
+            Width: ControlHeight - 4.0,
+            Height: Length.Percent(100.0),
+            MinWidth: 0.0,
+            Padding: 0.0,
+            BorderWidth: 0.0,
+            BorderRadius: 0.0,
+            BackgroundColor: Color.Transparent,
+            Color: MutedText,
+            BoxShadows: []BoxShadow{},
+            AlignItems: AlignItems.Center,
+            JustifyContent: JustifyContent.Center,
+            HoverStyle: Style{BackgroundColor: Hover, Color: Text},
+            ActiveStyle: Style{BackgroundColor: Pressed, Color: Text},
+            FocusStyle: FocusStyle,
+            DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText},
+        }
+        FieldInlineButtonLayout = Style{
+            Width: ControlHeight - 4.0,
+            Height: Length.Percent(100.0),
+            MinWidth: 0.0,
+            Padding: 0.0,
+            BorderWidth: 0.0,
+            BorderRadius: 0.0,
+            BoxShadows: []BoxShadow{},
+        }
+        SpinStepButtonDefault = Style{
+            Width: 26.0,
+            Height: Length.Percent(50.0),
+            MinWidth: 0.0,
+            Padding: 0.0,
+            BorderWidth: 0.0,
+            BorderRadius: 0.0,
+            BackgroundColor: Color.Transparent,
+            Color: MutedText,
+            BoxShadows: []BoxShadow{},
+            AlignItems: AlignItems.Center,
+            JustifyContent: JustifyContent.Center,
+            HoverStyle: Style{BackgroundColor: Hover, Color: Text},
+            ActiveStyle: Style{BackgroundColor: Pressed, Color: Text},
+            FocusStyle: Style{
+                OutlineWidth: Math.Max(1.0, FocusRingWidth),
+                OutlineColor: Focus,
+                OutlineOffset: -FocusRingWidth
+            },
+            DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText},
+        }
+        SpinStepButtonLayout = Style{
+            Width: 26.0,
+            Height: Length.Percent(50.0),
+            MinWidth: 0.0,
+            Padding: 0.0,
+            BorderWidth: 0.0,
+            BorderRadius: 0.0,
+            BoxShadows: []BoxShadow{},
+        }
+        SuggestionListDefault = Style{
+            Width: Length.Percent(100.0),
+            MinWidth: 0.0,
+            BackgroundColor: Overlay,
+            BorderWidth: BorderWidth,
+            BorderColor: Border,
+            BorderRadius: ControlRadius,
+            Overflow: Overflow.Hidden,
+        }
+        SuggestionRowDefault = Style{
+            Width: Length.Percent(100.0),
+            Height: ControlHeight,
+            MinWidth: 0.0,
+            Padding: Edges(0.0, ControlPadding),
+            BorderWidth: 0.0,
+            BorderRadius: 0.0,
+            BackgroundColor: Color.Transparent,
+            Color: Text,
+            FontSize: FontSize,
+            FlexDirection: FlexDirection.Row,
+            AlignItems: AlignItems.Center,
+            JustifyContent: JustifyContent.Start,
+            BoxShadows: []BoxShadow{},
+            HoverStyle: Style{BackgroundColor: Hover},
+            ActiveStyle: Style{BackgroundColor: Pressed},
+            FocusStyle: Style{
+                OutlineWidth: Math.Max(1.0, FocusRingWidth),
+                OutlineColor: Focus,
+                OutlineOffset: -FocusRingWidth
+            },
+            DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText},
+        }
+        SuggestionRowLayout = Style{
+            Width: Length.Percent(100.0),
+            MinWidth: 0.0,
+            Padding: Edges(0.0, ControlPadding),
+            BorderWidth: 0.0,
+            BorderRadius: 0.0,
+            JustifyContent: JustifyContent.Start,
+            BoxShadows: []BoxShadow{},
+        }
+        SearchListRootDefault = Style{
+            Width: 280.0,
+            Height: 240.0,
+            MinWidth: 0.0,
+            MinHeight: 0.0,
+            BackgroundColor: Panel,
+            Color: Text,
+            BorderWidth: BorderWidth,
+            BorderColor: Border,
+            BorderRadius: PanelRadius,
+            Overflow: Overflow.Hidden,
+            LineHeight: LineHeight,
+        }
 
         badgePillDefaults = [5]Style
         badgeDotDefaults = [5]Style
@@ -828,6 +987,237 @@ internal class WidgetTokens {
                 ActiveStyle: Style{BackgroundColor: Pressed},
             }
         }
+
+        textEntryDefaults = [2]Style
+        textAreaEditorDefaults = [2]Style
+        for inv in 0 ... 2 {
+            let isInv = inv == 1
+            textEntryDefaults[inv] = Style{
+                Width: Length.Percent(100.0),
+                MinWidth: 0.0,
+                Height: ControlHeight,
+                Padding: Edges(0.0, ControlPadding),
+                BackgroundColor: Field,
+                Color: Text,
+                PlaceholderColor: MutedText,
+                SelectionColor: Accent.WithAlpha(0.28),
+                CaretColor: Accent,
+                BorderWidth: BorderWidth,
+                BorderColor: isInv ? Danger : InputBorder,
+                BorderRadius: ControlRadius,
+                FontSize: FontSize,
+                HoverStyle: Style{BorderColor: isInv ? Danger : Text},
+                FocusStyle: FocusStyle,
+                DisabledStyle: Style{BackgroundColor: Sunken, Color: DisabledText, BorderColor: Border},
+            }
+            textAreaEditorDefaults[inv] = Style{
+                Width: Length.Percent(100.0),
+                MinWidth: 0.0,
+                Padding: ControlPadding,
+                BackgroundColor: Field,
+                Color: Text,
+                PlaceholderColor: MutedText,
+                SelectionColor: Accent.WithAlpha(0.28),
+                CaretColor: Accent,
+                BorderWidth: BorderWidth,
+                BorderColor: isInv ? Danger : InputBorder,
+                BorderRadius: ControlRadius,
+                FontSize: FontSize,
+                LineHeight: LineHeight,
+                HoverStyle: Style{BorderColor: isInv ? Danger : Text},
+                FocusStyle: Style{
+                    OutlineWidth: Math.Max(1.0, FocusRingWidth),
+                    OutlineColor: Focus,
+                    OutlineOffset: -FocusRingWidth
+                },
+                DisabledStyle: Style{BackgroundColor: Sunken, Color: DisabledText, BorderColor: Border},
+            }
+        }
+
+        entryDensityLayouts = [4]Style
+        embeddedEntryResets = [4]Style
+        tokenChipLayouts = [4]Style
+        searchListRowLayouts = [4]Style
+        sliderRootDefaults = [8]Style
+        for d in 0 ... 4 {
+            let density = Density(d)
+            let h = ControlHeightFor(density)
+            let p = ControlPaddingFor(density)
+            entryDensityLayouts[d] = Style{Height: h, Padding: Edges(0.0, p)}
+            embeddedEntryResets[d] = Style{
+                Width: Length.Auto,
+                Height: Length.Percent(100.0),
+                MinWidth: 0.0,
+                FlexGrow: 1.0,
+                Padding: Edges(0.0, p),
+                BackgroundColor: Color.Transparent,
+                BorderWidth: 0.0,
+                BorderColor: Color.Transparent,
+                BorderRadius: 0.0,
+                BoxShadows: []BoxShadow{},
+                HoverStyle: Style{BackgroundColor: Color.Transparent, BorderColor: Color.Transparent},
+                ActiveStyle: Style{BackgroundColor: Color.Transparent, BorderColor: Color.Transparent},
+                FocusStyle: Style{OutlineWidth: 0.0},
+                DisabledStyle: Style{
+                    BackgroundColor: Color.Transparent,
+                    BorderWidth: 0.0,
+                    BorderColor: Color.Transparent,
+                    Color: DisabledText,
+                },
+            }
+            let chipHeight = Math.Max(20.0, h - 8.0)
+            tokenChipLayouts[d] = Style{
+                Height: chipHeight,
+                Padding: Edges(0.0, Spacing * 2.0),
+                BorderRadius: chipHeight * 0.5,
+            }
+            searchListRowLayouts[d] = Style{
+                Width: Length.Percent(100.0),
+                Height: h,
+                MinWidth: 0.0,
+                Padding: Edges(0.0, p),
+                BorderWidth: 0.0,
+                BorderRadius: 0.0,
+                FlexDirection: FlexDirection.Row,
+                AlignItems: AlignItems.Center,
+                JustifyContent: JustifyContent.Start,
+                Gap: ControlGap,
+                BoxShadows: []BoxShadow{},
+            }
+            sliderRootDefaults[d * 2 + 0] = Style{
+                Width: Length.Percent(100.0),
+                Height: h,
+                MinWidth: 0.0,
+                FlexShrink: 0.0,
+                BorderRadius: ControlRadius,
+                BackgroundColor: Color.Transparent,
+                FocusStyle: FocusStyle,
+            }
+            sliderRootDefaults[d * 2 + 1] = Style{
+                Width: Math.Max(20.0, Spacing * 5.0),
+                Height: 160.0,
+                MinWidth: 0.0,
+                FlexShrink: 0.0,
+                BorderRadius: ControlRadius,
+                BackgroundColor: Color.Transparent,
+                FocusStyle: FocusStyle,
+            }
+        }
+
+        fieldFrameDefaults = [8]Style
+        tokenFrameDefaults = [8]Style
+        for f in 0 ... 2 {
+            let focused = f == 1
+            for inv in 0 ... 2 {
+                let isInv = inv == 1
+                for dis in 0 ... 2 {
+                    let disabled = dis == 1
+                    let idx = (f * 2 + inv) * 2 + dis
+                    let borderColor = disabled ? Border : (isInv ? Danger : InputBorder)
+                    let bg = disabled ? Sunken : Field
+                    fieldFrameDefaults[idx] = Style{
+                        Width: Length.Percent(100.0),
+                        MinWidth: 0.0,
+                        Height: ControlHeight,
+                        FlexDirection: FlexDirection.Row,
+                        AlignItems: AlignItems.Center,
+                        BackgroundColor: bg,
+                        BorderWidth: BorderWidth,
+                        BorderColor: borderColor,
+                        BorderRadius: ControlRadius,
+                        OutlineWidth: focused && !disabled ? Math.Max(1.0, FocusRingWidth) : 0.0,
+                        OutlineColor: Focus,
+                        OutlineOffset: FocusRingOffset,
+                        Overflow: Overflow.Hidden,
+                    }
+                    tokenFrameDefaults[idx] = Style{
+                        Width: Length.Percent(100.0),
+                        MinWidth: 0.0,
+                        MinHeight: ControlHeight,
+                        Padding: Spacing,
+                        Gap: Spacing,
+                        FlexDirection: FlexDirection.Row,
+                        FlexWrap: FlexWrap.Wrap,
+                        AlignItems: AlignItems.Center,
+                        BackgroundColor: bg,
+                        BorderWidth: BorderWidth,
+                        BorderColor: borderColor,
+                        BorderRadius: ControlRadius,
+                        OutlineWidth: focused && !disabled ? Math.Max(1.0, FocusRingWidth) : 0.0,
+                        OutlineColor: Focus,
+                        OutlineOffset: FocusRingOffset,
+                    }
+                }
+            }
+        }
+
+        searchListRowDefaults = [2]Style
+        searchListRowDefaults[0] = Style{
+            Width: Length.Percent(100.0),
+            Height: ControlHeight,
+            MinWidth: 0.0,
+            Padding: Edges(0.0, ControlPadding),
+            Gap: ControlGap,
+            BorderWidth: 0.0,
+            BorderRadius: 0.0,
+            BackgroundColor: Color.Transparent,
+            Color: Text,
+            FontSize: FontSize,
+            FlexDirection: FlexDirection.Row,
+            AlignItems: AlignItems.Center,
+            JustifyContent: JustifyContent.Start,
+            BoxShadows: []BoxShadow{},
+            HoverStyle: Style{BackgroundColor: Hover},
+            ActiveStyle: Style{BackgroundColor: Pressed},
+            FocusStyle: Style{
+                OutlineWidth: Math.Max(1.0, FocusRingWidth),
+                OutlineColor: Focus,
+                OutlineOffset: -FocusRingWidth
+            },
+            DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText},
+        }
+        searchListRowDefaults[1] = Style{
+            BasedOn: searchListRowDefaults[0],
+            BackgroundColor: Active,
+            Color: Text,
+            HoverStyle: Style{BackgroundColor: Active},
+            ActiveStyle: Style{BackgroundColor: Active},
+        }
+
+        let trackThickness = Math.Max(4.0, Spacing * 1.5)
+        let thumbDiameter = Math.Max(16.0, Spacing * 4.5)
+        sliderTrackDefaults = [2]Style
+        sliderTrackDefaults[0] = Style{
+            Height: trackThickness,
+            BorderRadius: trackThickness * 0.5,
+            BackgroundColor: Border,
+        }
+        sliderTrackDefaults[1] = Style{
+            Width: trackThickness,
+            BorderRadius: trackThickness * 0.5,
+            BackgroundColor: Border,
+        }
+
+        sliderFillDefaults = [10]Style
+        sliderThumbDefaults = [10]Style
+        for t in 0 ... 5 {
+            let tone = Tone(t)
+            let accent = tone == Tone.Neutral ? Accent : (tone == Tone.Danger ? DangerFill : ToneColor(tone))
+            for dis in 0 ... 2 {
+                let disabled = dis == 1
+                let idx = t * 2 + dis
+                let activeColor = disabled ? DisabledText : accent
+                sliderFillDefaults[idx] = Style{BorderRadius: trackThickness * 0.5, BackgroundColor: activeColor,}
+                sliderThumbDefaults[idx] = Style{
+                    Width: thumbDiameter,
+                    Height: thumbDiameter,
+                    BorderRadius: thumbDiameter * 0.5,
+                    BorderWidth: BorderWidth * 2.0,
+                    BorderColor: OnAccent,
+                    BackgroundColor: activeColor,
+                }
+            }
+        }
     }
 
     internal func ToneColor(tone Tone) Color -> switch tone {
@@ -943,6 +1333,37 @@ internal class WidgetTokens {
     stepperPillDefaults[int32(tone) * 3 + state]
 
     internal func RatingRootDefault(density Density) Style -> ratingRootDefaults[int32(density)]
+
+    internal func TextEntryDefault(invalid bool) Style -> textEntryDefaults[invalid ? 1 : 0]
+
+    internal func EntryDensityLayout(density Density) Style -> entryDensityLayouts[int32(density)]
+
+    internal func EmbeddedEntryReset(density Density) Style -> embeddedEntryResets[int32(density)]
+
+    internal func FieldFrameDefault(focused bool, invalid bool, disabled bool) Style ->
+    fieldFrameDefaults[((focused ? 2 : 0) + (invalid ? 1 : 0)) * 2 + (disabled ? 1 : 0)]
+
+    internal func TextAreaEditorDefault(invalid bool) Style -> textAreaEditorDefaults[invalid ? 1 : 0]
+
+    internal func TokenFrameDefault(focused bool, invalid bool, disabled bool) Style ->
+    tokenFrameDefaults[((focused ? 2 : 0) + (invalid ? 1 : 0)) * 2 + (disabled ? 1 : 0)]
+
+    internal func TokenChipLayout(density Density) Style -> tokenChipLayouts[int32(density)]
+
+    internal func SearchListRowDefault(selected bool) Style -> searchListRowDefaults[selected ? 1 : 0]
+
+    internal func SearchListRowLayout(density Density) Style -> searchListRowLayouts[int32(density)]
+
+    internal func SliderRootDefault(horizontal bool, density Density) Style ->
+    sliderRootDefaults[int32(density) * 2 + (horizontal ? 0 : 1)]
+
+    internal func SliderTrackDefault(horizontal bool) Style -> sliderTrackDefaults[horizontal ? 0 : 1]
+
+    internal func SliderFillDefault(tone Tone, disabled bool) Style ->
+    sliderFillDefaults[int32(tone) * 2 + (disabled ? 1 : 0)]
+
+    internal func SliderThumbDefault(tone Tone, disabled bool) Style ->
+    sliderThumbDefaults[int32(tone) * 2 + (disabled ? 1 : 0)]
 
     shared {
         private func resolveIsDark(source Theme?) bool {
