@@ -11,6 +11,7 @@ public data struct Tooltip {
     private var target Blob?
     private var placement PortalPlacement?
     private var delayMs float64?
+    private var followCursor bool
     private var className string?
     private var style Style?
     private var bubbleStyle Style?
@@ -54,6 +55,11 @@ public data struct Tooltip {
         get -> delayMs;
         init -> delayMs = value
     }
+    /// Gets whether the tooltip positions relative to the pointer cursor while hovered instead of the target bounds.
+    public prop FollowCursor bool {
+        get -> followCursor;
+        init -> followCursor = value
+    }
     /// Gets additional theme class names applied to the target wrapper container.
     public prop Class string? {
         get -> className;
@@ -87,6 +93,8 @@ internal class TooltipCell : Cell[Tooltip], IDisposable {
     private var visible bool
     private var suppressed bool
     private var disposed bool
+    private var cursorPoint Point
+    private var hasCursorPoint bool
 
     public init() {
         previewKey = (key Key, _ KeyModifiers) -> handlePreviewKey(key)
@@ -124,7 +132,8 @@ internal class TooltipCell : Cell[Tooltip], IDisposable {
             Position: PositionType.Relative,
             Class: Props.Class,
             BasedOn: Props.Style,
-            OnPointerEnter: (_ PointerEvent) -> onPointerEnter(),
+            OnPointerEnter: (e PointerEvent) -> onPointerEnter(e),
+            OnPointerMove: (e PointerEvent) -> onPointerMove(e),
             OnPointerLeave: (_ PointerEvent) -> onPointerLeave(),
             OnPointerDown: (_ PointerEvent) -> onPointerDown(),
             OnFocus: (_ FocusEvent) -> onFocus(),
@@ -150,10 +159,18 @@ internal class TooltipCell : Cell[Tooltip], IDisposable {
             let placement = Props.Placement ?? PortalPlacement.Top
             let bubbleStyle = Props.BubbleStyle
             let bubbleContent = Props.Content ?? Text{Content: Props.Text ?? ""}
+            var cursorAnchorRect ElementRect? = nil
+            if Props.FollowCursor && hovered && hasCursorPoint && anchorHandle.IsMounted {
+                let box = anchorHandle.BorderBox
+                let localX = cursorPoint.X - box.X
+                let localY = cursorPoint.Y - box.Y
+                cursorAnchorRect = ElementRect(localX - 6.0, localY - 6.0, 12.0, 18.0)
+            }
             root.Add(
                 tokens.PassThroughPortal(
                     () -> Portal{
                         Anchor: anchorHandle,
+                        AnchorRect: cursorAnchorRect,
                         Placement: placement,
                         ZIndex: 30,
                         HitTestSelf: false,
@@ -187,7 +204,9 @@ internal class TooltipCell : Cell[Tooltip], IDisposable {
         }
     }
 
-    private func onPointerEnter() {
+    private func onPointerEnter(e PointerEvent) {
+        cursorPoint = e.WindowPosition
+        hasCursorPoint = true
         hovered = true
         if suppressed {
             return
@@ -202,6 +221,16 @@ internal class TooltipCell : Cell[Tooltip], IDisposable {
             show()
         } else {
             timer = After(delay, () -> show())
+        }
+    }
+
+    private func onPointerMove(e PointerEvent) {
+        cursorPoint = e.WindowPosition
+        hasCursorPoint = true
+        if Props.FollowCursor && visible {
+            Rebuild()
+        } else {
+            SkipRebuild()
         }
     }
 

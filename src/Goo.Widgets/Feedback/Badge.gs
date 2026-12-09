@@ -92,19 +92,20 @@ public data struct Badge {
     public func Build() Blob {
         let tokens = WidgetStyles.Read()
         if let anchor = Anchor {
-            let badge = (this with{Anchor = nil, Key = nil}).buildBadge(tokens)
+            let isDot = Count == nil && Content == nil && Status == nil
+            let badge = (this with{Anchor = nil, Key = nil}).buildBadge(tokens, true)
             badge.Position = PositionType.Absolute
-            badge.Top = 0.0
-            badge.End = 0.0
+            badge.Top = isDot ? -3.0 : -6.0
+            badge.End = isDot ? -3.0 : -6.0
             return Container{Key: Key, Position: PositionType.Relative, anchor, badge,}
         }
-        return buildBadge(tokens)
+        return buildBadge(tokens, false)
     }
 
     /// Converts a Badge directly into a Goo Blob tree.
     public func operator implicit(widget Badge) Blob -> widget.Build()
 
-    private func buildBadge(tokens WidgetTokens) Element {
+    private func buildBadge(tokens WidgetTokens, anchored bool) Element {
         let liveMode = Live ? AccessibilityLive.Polite : AccessibilityLive.Off
         if let status = Status {
             let effectiveTone = Tone != Tone.Neutral ? Tone : tokens.StatusTone(status)
@@ -119,6 +120,7 @@ public data struct Badge {
             }
             return Row{
                 Key: Key,
+                HitTestSelf: !anchored,
                 AlignItems: AlignItems.Center,
                 Gap: tokens.Spacing,
                 Class: WidgetStyles.MergeClass(tokens.SoftToneClass(effectiveTone), Class),
@@ -140,7 +142,8 @@ public data struct Badge {
             }
             return Container{
                 Key: Key,
-                DefaultStyle: tokens.BadgeDotDefault(Tone),
+                HitTestSelf: !anchored,
+                DefaultStyle: anchored ? tokens.BadgeAnchoredDotDefault(Tone) : tokens.BadgeDotDefault(Tone),
                 Class: Class,
                 BasedOn: Style,
                 Accessibility: semantics,
@@ -162,8 +165,9 @@ public data struct Badge {
         )
         return Container{
             Key: Key,
-            DefaultStyle: tokens.BadgePillDefault(Tone),
-            Class: WidgetStyles.MergeClass(tokens.SoftToneClass(Tone), Class),
+            HitTestSelf: !anchored,
+            DefaultStyle: anchored ? tokens.BadgeSolidDefault(Tone) : tokens.BadgePillDefault(Tone),
+            Class: anchored ? Class : WidgetStyles.MergeClass(tokens.SoftToneClass(Tone), Class),
             BasedOn: Style,
             AlignItems: AlignItems.Center,
             JustifyContent: JustifyContent.Center,

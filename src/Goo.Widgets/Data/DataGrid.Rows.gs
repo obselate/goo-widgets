@@ -186,7 +186,7 @@ internal partial class DataGridCell[TRow] {
             Key: "column:" + column.Id,
             Handle: activeSession?.Anchor ?? CellHandle(id, column.Id),
             DefaultStyle: tokens.DataGridCellDefault,
-            BasedOn: props.CellStyle ?? tokens.DataGridCellLayout(props.Density),
+            BasedOn: tokens.DataGridCellLayout(props.Density),
             Width: widths[index],
             FlexShrink: 0.0,
             MinWidth: 0.0,
@@ -198,6 +198,8 @@ internal partial class DataGridCell[TRow] {
             OnPointerDown: Callback[PointerEvent](
                 (e PointerEvent) -> {
                     if e.Button == PointerButton.Primary && !e.IsFromInteractiveChild {
+                        clickedColumn = index
+                        clickedWasActiveCell = activeId == id && activeColumn == index
                         SetActiveColumn(index, false)
                     }
                 }
@@ -213,9 +215,13 @@ internal partial class DataGridCell[TRow] {
             },
             content,
         }
+        if let cs = props.CellStyle {
+            slot.BasedOn = cs
+        }
         if inlineEditing {
             slot.Padding = Edges(0.0)
         }
+        let showHover = props.ShowRowHover ?? true
         if index < pinnedCount {
             slot.Transform = Transform.Translation(Length.Px(horizontalOffset), Length.Px(0.0))
             slot.ZIndex = 1
@@ -225,7 +231,7 @@ internal partial class DataGridCell[TRow] {
             ? tokens.Active
             : pressedId == id
             ? tokens.Pressed
-            : (hoveredId == id || isActive ? tokens.Hover : tokens.Panel)
+            : ((showHover && hoveredId == id) || isActive ? tokens.RowHover : tokens.Panel)
         }
         return slot
     }
@@ -457,10 +463,11 @@ internal partial class DataGridCell[TRow] {
             }
         }
 
+        let showHover = props.ShowRowHover ?? true
         let root = Container{
             Key: id,
             Handle: HandleFor(rowHandles, id),
-            DefaultStyle: tokens.DataGridRowDefault(isSelected, isActive),
+            DefaultStyle: tokens.DataGridRowDefault(isSelected, isActive, showHover),
             Class: isSelected ? "row selected" : "row",
             BasedOn: props.RowStyle,
             Width: tableWidth,
@@ -471,15 +478,19 @@ internal partial class DataGridCell[TRow] {
             TabStop: false,
             Disabled: rowDisabled,
         }
-        if pinnedCount > 0 {
+        if pinnedCount > 0 && showHover {
             root.OnPointerEnter = (_ PointerEvent) -> {
-                hoveredId = id
-                Rebuild()
+                if hoveredId != id {
+                    hoveredId = id
+                    Rebuild()
+                }
             }
             root.OnPointerLeave = (_ PointerEvent) -> {
-                hoveredId = nil
-                pressedId = nil
-                Rebuild()
+                if hoveredId == id || pressedId == id {
+                    hoveredId = nil
+                    pressedId = nil
+                    Rebuild()
+                }
             }
         }
         root.Add(cells)
@@ -554,11 +565,38 @@ internal partial class DataGridCell[TRow] {
                 }
                 SelectRow(id, clickModifiers.HasPrimary, clickModifiers.HasShift, false)
                 Props.OnRowClick.Invoke(id)
-                if clickCount == 2 {
-                    if !BeginEdit(id, activeColumn) {
+                let trigger = Props.EditTrigger
+                let editCol = clickedColumn >= 0 ? clickedColumn : activeColumn
+                if trigger == DataGridEditTrigger.SingleClick
+                && clickCount == 1
+                && clickedColumn >= 0
+                && !clickModifiers.HasPrimary
+                && !clickModifiers.HasShift {
+                    let _ = BeginEdit(id, editCol)
+                } else if trigger == DataGridEditTrigger.SelectedClick
+                &&
+                    (
+                    (
+                        clickCount == 1
+                        && clickedWasActiveCell
+                        && clickedColumn >= 0
+                        && !clickModifiers.HasPrimary
+                        && !clickModifiers.HasShift
+                    )
+                    || clickCount == 2
+                ) {
+                    if !BeginEdit(id, editCol) && clickCount == 2 {
                         InvokeRow(id)
                     }
+                } else if trigger == DataGridEditTrigger.DoubleClick && clickCount == 2 {
+                    if !BeginEdit(id, editCol) {
+                        InvokeRow(id)
+                    }
+                } else if trigger == DataGridEditTrigger.KeyPress && clickCount == 2 {
+                    InvokeRow(id)
                 }
+                clickedColumn = -1
+                clickedWasActiveCell = false
             }
         )
 
@@ -1071,6 +1109,7 @@ internal partial class DataGridCell[TRow] {
         || !Object.Equals(rowPresentationCanEdit, props.CanEdit)
         || !Object.Equals(rowPresentationRowStyle, props.RowStyle)
         || !Object.Equals(rowPresentationCellStyle, props.CellStyle)
+        || rowPresentationShowHover != (props.ShowRowHover ?? true)
         || rowPresentationRowVersion != props.RowVersion
         if !changed {
             for index in 0 ... widths.Length {
@@ -1117,6 +1156,7 @@ internal partial class DataGridCell[TRow] {
             rowPresentationCanEdit = props.CanEdit
             rowPresentationRowStyle = props.RowStyle
             rowPresentationCellStyle = props.CellStyle
+            rowPresentationShowHover = props.ShowRowHover ?? true
             rowPresentationRowVersion = props.RowVersion
         }
     }

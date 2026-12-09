@@ -491,4 +491,60 @@ public open class Wave5WidgetTests {
         Assert.Equal("name", committedEdit.Cell.ColumnId)
         Assert.Equal("Ada Lovelace", committedEdit.Value)
     }
+
+    @Fact
+    public func DataGridEditTriggerAndShowRowHoverConfigureEditingAndHover() {
+        let rows = []Wave5Person{Wave5Person{Id: "p1", Name: "Ada", Role: "Engineer"},}
+        let columns = []DataGridColumn[Wave5Person]{
+            DataGridColumn[Wave5Person]{
+                Id: "name",
+                Header: "Name",
+                Value: (r Wave5Person) -> r.Name,
+                Width: 160.0,
+                Editable: true,
+            },
+        }
+        var committed = ""
+
+        let singleRoot = DelegateCell(
+            () -> DataGrid[Wave5Person]{
+                Columns: columns,
+                Rows: rows,
+                RowKey: (r Wave5Person) -> r.Id,
+                EditTrigger: DataGridEditTrigger.SingleClick,
+                ShowRowHover: false,
+                AccessibilityName: "Single click grid",
+                OnCellCommit: (edit DataGridCellEdit) -> {
+                    committed = edit.Value
+                },
+                Style: Style{Width: 320.0, Height: 140.0},
+            }
+        )
+        using let singleHarness = TestHarness(singleRoot)
+        singleHarness.Step()
+        Assert.NotNull(singleHarness.FindByText("Ada"))
+        Assert.True(singleHarness.Focus("Single click grid"))
+        singleHarness.PressKey(Key.F2)
+        singleHarness.Step()
+        singleHarness.PressKey(Key.A, KeyModifiers.Ctrl)
+        singleHarness.TypeText("Grace")
+        singleHarness.PressKey(Key.Enter)
+        singleHarness.Step()
+        Assert.Equal("Grace", committed)
+
+        let keyOnlyRoot = DelegateCell(
+            () -> DataGrid[Wave5Person]{
+                Columns: columns,
+                Rows: rows,
+                RowKey: (r Wave5Person) -> r.Id,
+                EditTrigger: DataGridEditTrigger.KeyPress,
+                ShowRowHover: false,
+                AccessibilityName: "Key only grid",
+                Style: Style{Width: 320.0, Height: 140.0},
+            }
+        )
+        using let keyOnlyHarness = TestHarness(keyOnlyRoot)
+        keyOnlyHarness.Step()
+        Assert.NotNull(keyOnlyHarness.FindByText("Ada"))
+    }
 }

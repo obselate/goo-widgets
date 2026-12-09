@@ -320,30 +320,54 @@ internal class BreadcrumbCell : Cell[Breadcrumb], IDisposable {
                 )
                 root.Add(link)
 
+                var renderedSiblingMenu = false
                 if let getSiblings = props.SiblingItems {
                     let rawSiblings IReadOnlyList[BreadcrumbItem] = getSiblings.Invoke(id) ?? []BreadcrumbItem{}
-                    let siblingMenuItems = [rawSiblings.Count]MenuItem
-                    for sIdx in 0 ... rawSiblings.Count {
-                        let sib = rawSiblings[sIdx]
-                        siblingMenuItems[sIdx] = MenuItem{Id: sib.Id, Label: sib.Label ?? sib.Id, Leading: sib.Icon,}
+                    if rawSiblings.Count > 0 {
+                        let siblingMenuItems = [rawSiblings.Count]MenuItem
+                        for sIdx in 0 ... rawSiblings.Count {
+                            let sib = rawSiblings[sIdx]
+                            siblingMenuItems[sIdx] = MenuItem{
+                                Id: sib.Id,
+                                Label: sib.Label ?? sib.Id,
+                                Leading: sib.Icon,
+                            }
+                        }
+                        root.Add(
+                            MenuButton{
+                                Key: "sep:" + id,
+                                Trigger: ControlGlyphs.Icon(chevronPath, 14.0),
+                                Class: "ghost",
+                                Items: siblingMenuItems,
+                                OnSelect: props.OnSelect,
+                                AccessibilityName: "Locations in ${label}",
+                                Style: Style{
+                                    Width: 20.0,
+                                    Height: 22.0,
+                                    MinWidth: 20.0,
+                                    Padding: 0.0,
+                                    BorderWidth: 0.0,
+                                    BorderRadius: 4.0,
+                                    BackgroundColor: Color.Transparent,
+                                    Color: tokens.MutedText,
+                                    AlignItems: AlignItems.Center,
+                                    JustifyContent: JustifyContent.Center,
+                                    BoxShadows: []BoxShadow{},
+                                    HoverStyle: Style{BackgroundColor: tokens.Hover, Color: tokens.Text},
+                                    ActiveStyle: Style{BackgroundColor: tokens.Pressed, Color: tokens.Text},
+                                    FocusStyle: tokens.FocusStyle,
+                                },
+                            }.Build()
+                        )
+                        renderedSiblingMenu = true
                     }
-                    root.Add(
-                        MenuButton{
-                            Key: "sep:" + id,
-                            Trigger: ControlGlyphs.Icon(chevronPath, 14.0),
-                            Class: "ghost",
-                            Disabled: siblingMenuItems.Length == 0,
-                            Items: siblingMenuItems,
-                            OnSelect: props.OnSelect,
-                            AccessibilityName: "Locations in ${label}",
-                            Style: tokens.BreadcrumbLinkDefault,
-                        }.Build()
-                    )
-                } else {
+                }
+                if !renderedSiblingMenu {
                     root.Add(
                         Container{
                             Key: "sep:" + id,
                             FlexShrink: 0.0,
+                            Padding: Edges(0.0, 2.0),
                             Color: tokens.MutedText,
                             Accessibility: Accessibility{Hidden: true},
                             ControlGlyphs.Icon(chevronPath, 14.0),

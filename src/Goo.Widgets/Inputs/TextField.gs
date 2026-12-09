@@ -16,6 +16,7 @@ public data struct TextField {
     private var invalid bool
     private var password bool
     private var revealPassword bool
+    private var peekPassword bool
     private var clearable bool
     private var maxLength int32?
     private var leading Blob?
@@ -104,6 +105,11 @@ public data struct TextField {
     public prop RevealPassword bool {
         get -> revealPassword;
         init -> revealPassword = value
+    }
+    /// Gets whether a press-and-hold password peek button is shown when Password is true.
+    public prop PeekPassword bool {
+        get -> peekPassword;
+        init -> peekPassword = value
     }
     /// Gets whether a clear button is shown while the field is nonempty and editable.
     public prop Clearable bool {
@@ -206,6 +212,7 @@ public data struct TextField {
 internal class TextFieldCell : Cell[TextField] {
     private var hasFocus bool
     private var revealed bool
+    private var peeking bool
     private var uncontrolledText string = ""
     private var initialized bool
     private var clearEpoch int32
@@ -232,7 +239,10 @@ internal class TextFieldCell : Cell[TextField] {
         let isInvalid = props.Invalid || props.Error != nil || overLimit
         let effectiveHandle = props.Handle ?? internalHandle
         let framed = props.Leading != nil || props.Trailing != nil || props.PrefixAddon != nil
-        || props.SuffixAddon != nil || props.Clearable || (props.Password && props.RevealPassword)
+        ||
+            props.SuffixAddon != nil ||
+            props.Clearable ||
+            (props.Password && (props.RevealPassword || props.PeekPassword))
         let hasWrapper = props.Label != nil || props.Description != nil || props.Error != nil || props.MaxLength != nil
 
         let relations = AccessibilityRelationships{
@@ -249,7 +259,7 @@ internal class TextFieldCell : Cell[TextField] {
             Value: props.Value,
             DefaultValue: props.Value == nil ? (clearEpoch > 0 ? "" : props.DefaultValue) : nil,
             Placeholder: props.Placeholder ?? "",
-            Password: props.Password && !revealed,
+            Password: props.Password && !revealed && !peeking,
             ReadOnly: props.ReadOnly,
             Disabled: props.Disabled,
             Focusable: !props.Disabled,
@@ -342,7 +352,27 @@ internal class TextFieldCell : Cell[TextField] {
                     }
                 )
             }
-            if props.Password && props.RevealPassword && !props.Disabled {
+            if props.Password && props.PeekPassword && !props.Disabled {
+                frame.Add(
+                    Button{
+                        Key: "peek",
+                        DefaultStyle: tokens.FieldInlineButtonDefault,
+                        Class: "ghost",
+                        BasedOn: tokens.FieldInlineButtonLayout,
+                        TabStop: false,
+                        Cursor: Cursor.Pointer,
+                        OnPointerDown: (_ PointerEvent) -> startPeek(),
+                        OnPointerUp: (_ PointerEvent) -> stopPeek(),
+                        OnPointerCancel: (_ PointerEvent) -> stopPeek(),
+                        OnPointerLeave: (_ PointerEvent) -> stopPeek(),
+                        OnBlur: (_ FocusEvent) -> stopPeek(),
+                        OnKeyDown: (e KeyEvent) -> handlePeekKeyDown(e),
+                        OnKeyUp: (e KeyEvent) -> handlePeekKeyUp(e),
+                        Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: "Hold to peek password",},
+                        ControlGlyphs.Icon(peeking ? ControlGlyphs.EyeOff : ControlGlyphs.Eye, 14.0),
+                    }
+                )
+            } else if props.Password && props.RevealPassword && !props.Disabled {
                 frame.Add(
                     Button{
                         Key: "reveal",
@@ -477,5 +507,39 @@ internal class TextFieldCell : Cell[TextField] {
 
     private func toggleReveal() {
         revealed = !revealed
+    }
+
+    private func startPeek() {
+        if !peeking {
+            peeking = true
+            Rebuild()
+        }
+    }
+
+    private func stopPeek() {
+        if peeking {
+            peeking = false
+            Rebuild()
+        }
+    }
+
+    private func handlePeekKeyDown(e KeyEvent) bool {
+        if e.Key == Key.Space || e.Key == Key.Enter || e.Key == Key.KeypadEnter {
+            startPeek()
+            e.PreventDefault()
+            e.StopPropagation()
+            return true
+        }
+        return false
+    }
+
+    private func handlePeekKeyUp(e KeyEvent) bool {
+        if e.Key == Key.Space || e.Key == Key.Enter || e.Key == Key.KeypadEnter {
+            stopPeek()
+            e.PreventDefault()
+            e.StopPropagation()
+            return true
+        }
+        return false
     }
 }

@@ -4,6 +4,18 @@ import Goo
 import System
 import System.Collections.Generic
 
+/// Controls how pointer or keyboard actions initiate cell editing in a DataGrid.
+public enum DataGridEditTrigger {
+    /// Double-clicking an editable cell, or pressing F2 or Enter on the active cell, enters edit mode.
+    DoubleClick,
+    /// A single click on any editable cell enters edit mode immediately.
+    SingleClick,
+    /// Clicking an editable cell that is already active enters edit mode.
+    SelectedClick,
+    /// Only keyboard commands (F2, Enter, or printable text) enter edit mode; pointer clicks only select.
+    KeyPress,
+}
+
 /// Describes one column sort entry in precedence order.
 public data struct DataGridSortColumn {
     private var columnId string = ""
@@ -258,6 +270,8 @@ public data struct DataGrid[TRow] {
     private var validateEdit Func[DataGridCellEdit, string?]?
     private var onCellCommit Callback[DataGridCellEdit]
     private var onEditCancel Callback[DataGridCellAddress]
+    private var editTrigger DataGridEditTrigger
+    private var showRowHover bool?
 
     private var key string?
     private var handle ElementHandle?
@@ -577,6 +591,18 @@ public data struct DataGrid[TRow] {
         init -> onEditCancel = value
     }
 
+    /// Gets or initializes how pointer or keyboard interaction enters edit mode on editable cells.
+    public prop EditTrigger DataGridEditTrigger {
+        get -> editTrigger;
+        init -> editTrigger = value
+    }
+
+    /// Gets or initializes whether hovered rows show a hover background tint. Nil defaults to true.
+    public prop ShowRowHover bool? {
+        get -> showRowHover;
+        init -> showRowHover = value
+    }
+
     /// Gets or initializes the reconciliation key for the mounted data grid cell.
     public prop Key string? {
         get -> key;
@@ -791,6 +817,7 @@ internal partial class DataGridCell[TRow] : Cell[DataGrid[TRow]], IDisposable {
     private var rowPresentationCanEdit Func[TRow, DataGridColumn[TRow], bool]?
     private var rowPresentationRowStyle Style?
     private var rowPresentationCellStyle Style?
+    private var rowPresentationShowHover bool = true
     private var rowPresentationRowVersion int64
 
     private let buildRow((TRow) -> Blob)
@@ -804,6 +831,8 @@ internal partial class DataGridCell[TRow] : Cell[DataGrid[TRow]], IDisposable {
     private var clickModifiers KeyModifiers
     private var clickFromInteractiveChild bool
     private var clickCount int32
+    private var clickedColumn int32 = -1
+    private var clickedWasActiveCell bool
     private var reorderColumn string?
     private var reorderTarget int32 = -1
     private var reorderPosition float64

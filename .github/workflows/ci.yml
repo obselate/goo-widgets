@@ -19,16 +19,24 @@ env:
   DOTNET_NOLOGO: 1
 
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+      - name: Read SDK version
+        id: sdk
+        run: printf 'version=%s\n' "$(jq -er '.sdk.version' global.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/goo-dotnet
+          DOTNET_MULTILEVEL_LOOKUP: 0
         with:
-          global-json-file: global.json
+          dotnet-version: |
+            10.0.404
+            ${{ steps.sdk.outputs.version }}
       - name: Cache NuGet packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
@@ -53,6 +61,112 @@ jobs:
         run: |
           dotnet pack src/Goo.Widgets/Goo.Widgets.gsproj -c Release --no-build --no-restore -o artifacts/packages
           (cd artifacts/packages && sha256sum "Goo.Widgets.${{ steps.version.outputs.version }}.nupkg" > SHA256SUMS)
+      - name: Verify clean package consumer
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          gsharp_sdk="$(jq -er '."msbuild-sdks"."Gsharp.NET.Sdk"' global.json)"
+          work="$RUNNER_TEMP/pkg-consumer"
+          rm -rf "$work"
+          mkdir -p "$work/cs" "$work/gs"
+          cat > "$work/NuGet.Config" <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="local" value="$GITHUB_WORKSPACE/artifacts/packages" />
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+            </packageSources>
+          </configuration>
+          EOF
+          cat > "$work/global.json" <<EOF
+          {
+            "sdk": {
+              "version": "${{ steps.sdk.outputs.version }}",
+              "rollForward": "major",
+              "allowPrerelease": false
+            },
+            "msbuild-sdks": {
+              "Gsharp.NET.Sdk": "$gsharp_sdk"
+            }
+          }
+          EOF
+          cat > "$work/cs/ConsumerCs.csproj" <<EOF
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <OutputType>Library</OutputType>
+              <TargetFramework>net10.0</TargetFramework>
+              <Nullable>enable</Nullable>
+              <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+            </PropertyGroup>
+            <ItemGroup>
+              <PackageReference Include="Goo.Widgets" Version="$version" />
+            </ItemGroup>
+          </Project>
+          EOF
+          cat > "$work/cs/Smoke.cs" <<'EOF'
+          using Goo;
+          using Goo.Widgets;
+
+          public static class Smoke
+          {
+              public static Blob Build() => new Card
+              {
+                  Title = "Consumer",
+                  Content = new Column
+                  {
+                      Children =
+                      {
+                          new ActionButton { Content = "Run" },
+                          new TextField { Label = "Name", PeekPassword = true },
+                          new DataGrid<string>
+                          {
+                              Columns = new[] { new DataGridColumn<string>("v", "Value", s => s) },
+                              Rows = new[] { "a" },
+                              RowKey = s => s,
+                          },
+                      },
+                  },
+              };
+          }
+          EOF
+          cat > "$work/gs/ConsumerGs.gsproj" <<EOF
+          <Project Sdk="Gsharp.NET.Sdk">
+            <PropertyGroup>
+              <OutputType>Library</OutputType>
+              <TargetFramework>net10.0</TargetFramework>
+              <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+            </PropertyGroup>
+            <ItemGroup>
+              <PackageReference Include="Goo.Widgets" Version="$version" />
+            </ItemGroup>
+          </Project>
+          EOF
+          cat > "$work/gs/Smoke.gs" <<'EOF'
+          package ConsumerGs
+
+          import Goo
+          import Goo.Widgets
+
+          public shared class Smoke {
+              public func Build() Blob {
+                  return Card{
+                      Title: "Consumer",
+                      Content: Column{
+                          Gap: 8.0,
+                          ActionButton{Content: "Run"},
+                          TextField{Label: "Name", PeekPassword: true},
+                          DataGrid[string]{
+                              Columns: []DataGridColumn[string]{DataGridColumn[string]("v", "Value", (s string) -> s)},
+                              Rows: []string{"a"},
+                              RowKey: (s string) -> s,
+                          },
+                      },
+                  }
+              }
+          }
+          EOF
+          dotnet build "$work/cs/ConsumerCs.csproj" -c Release
+          dotnet build "$work/gs/ConsumerGs.gsproj" -c Release
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: Goo.Widgets
@@ -61,7 +175,7 @@ jobs:
 
   release:
     if: github.repository == 'obselate/goo-widgets' && startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: release
@@ -70,14 +184,22 @@ jobs:
       id-token: write
       packages: write
     env:
-      WIDGETS_VERSION: ${{ needs.build.outputs.version }}
+      WIDGETS_VERSION: ${{ needs.verify.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+      - name: Read SDK version
+        id: sdk
+        run: printf 'version=%s\n' "$(jq -er '.sdk.version' global.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/goo-dotnet
+          DOTNET_MULTILEVEL_LOOKUP: 0
         with:
-          global-json-file: global.json
+          dotnet-version: |
+            10.0.404
+            ${{ steps.sdk.outputs.version }}
       - name: Validate release tag
         run: |
           test "$GITHUB_REF_NAME" = "v$WIDGETS_VERSION"
@@ -121,6 +243,10 @@ jobs:
           if [[ "$WIDGETS_VERSION" == *-* ]]; then
             flags+=(--prerelease)
           fi
+          awk -v ver="$WIDGETS_VERSION" '$0 ~ "^## " ver " " {flag=1; next} /^## / {if (flag) exit} flag' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          if [[ ! -s "$RUNNER_TEMP/release-notes.md" ]]; then
+            cp CHANGELOG.md "$RUNNER_TEMP/release-notes.md"
+          fi
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release create "$GITHUB_REF_NAME" \
               "artifacts/packages/Goo.Widgets.$WIDGETS_VERSION.nupkg" \
@@ -128,5 +254,5 @@ jobs:
               "${flags[@]}" \
               --verify-tag \
               --title "Goo Widgets $WIDGETS_VERSION" \
-              --notes-file CHANGELOG.md
+              --notes-file "$RUNNER_TEMP/release-notes.md"
           fi

@@ -461,10 +461,16 @@ internal class ComboBoxCell : Cell[ComboBox], IDisposable {
         let anchorHandle = showClear ? anchorRowHandle : effectiveTriggerHandle
         bindAnchor(anchorHandle)
 
+        let h = tokens.ControlHeightFor(props.Density)
+        let pad = tokens.ControlPaddingFor(props.Density)
+        let chevronEndPad = Math.Max(5.0, (h - tokens.BorderWidth * 2.0 - 16.0) * 0.5)
+
         let triggerDefault = Style{
             BasedOn: tokens.ComboTriggerDefault(focused || isOpen, hasError, props.Disabled),
-            Height: tokens.ControlHeightFor(props.Density),
-            Padding: Edges(0.0, tokens.ControlPaddingFor(props.Density)),
+            Height: h,
+            Padding: 0.0,
+            PaddingStart: pad,
+            PaddingEnd: chevronEndPad,
         }
         let triggerButton = Button{
             Key: "trigger",
@@ -508,37 +514,83 @@ internal class ComboBoxCell : Cell[ComboBox], IDisposable {
                 TextTrimming: TextTrimming.Ellipsis,
             }
         )
-        triggerButton.Add(
-            ControlGlyphs.Icon(ControlGlyphs.ChevronDown, 16.0, props.Disabled ? tokens.DisabledText : tokens.MutedText)
-        )
 
         let triggerArea Blob = if showClear {
-            triggerButton.Width = Length.Auto
-            triggerButton.FlexGrow = 1.0
-            triggerButton.FlexBasis = 0.0
+            triggerButton.DefaultStyle = Style{
+                Width: Length.Auto,
+                Height: Length.Percent(100.0),
+                FlexGrow: 1.0,
+                FlexBasis: 0.0,
+                MinWidth: 0.0,
+                Padding: 0.0,
+                PaddingStart: pad,
+                PaddingEnd: 4.0,
+                Gap: tokens.ControlGap,
+                BorderWidth: 0.0,
+                BorderRadius: 0.0,
+                BackgroundColor: Color.Transparent,
+                Color: props.Disabled ? tokens.DisabledText : tokens.Text,
+                FontSize: tokens.FontSize,
+                LineHeight: tokens.LineHeight,
+                FlexDirection: FlexDirection.Row,
+                AlignItems: AlignItems.Center,
+                JustifyContent: JustifyContent.Start,
+                BoxShadows: []BoxShadow{},
+                HoverStyle: Style{BackgroundColor: Color.Transparent},
+                ActiveStyle: Style{BackgroundColor: Color.Transparent},
+                FocusStyle: Style{},
+            }
+            if let ts = props.TriggerStyle {
+                triggerButton.BasedOn = ts
+            }
             Row{
                 Key: "trigger-row",
                 Handle: anchorRowHandle,
+                DefaultStyle: tokens.FieldFrameDefault(focused || isOpen, hasError, props.Disabled),
+                Height: h,
                 Width: Length.Percent(100.0),
                 MinWidth: 0.0,
                 AlignItems: AlignItems.Center,
-                Gap: tokens.Spacing,
+                Gap: 0.0,
                 triggerButton,
                 Button{
                     Key: "clear",
-                    DefaultStyle: tokens.FieldInlineButtonDefault,
+                    DefaultStyle: tokens.TabCloseButtonDefault,
                     Class: "ghost",
-                    Width: tokens.ControlHeightFor(props.Density),
-                    Height: tokens.ControlHeightFor(props.Density),
-                    BorderRadius: tokens.ControlRadius,
+                    BasedOn: tokens.TabCloseButtonLayout,
+                    FlexShrink: 0.0,
                     TabStop: false,
                     Cursor: Cursor.Pointer,
                     OnClick: () -> clearSelection(),
                     Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: "Clear"},
-                    ControlGlyphs.Icon(ControlGlyphs.Close, 14.0),
+                    ControlGlyphs.Icon(ControlGlyphs.Close, 13.0),
+                },
+                Container{
+                    Key: "chevron",
+                    Height: Length.Percent(100.0),
+                    PaddingStart: 4.0,
+                    PaddingEnd: chevronEndPad,
+                    FlexShrink: 0.0,
+                    AlignItems: AlignItems.Center,
+                    JustifyContent: JustifyContent.Center,
+                    Cursor: props.Disabled ? Cursor.Default : Cursor.Pointer,
+                    OnClick: props.Disabled ? Callback.Empty : Callback(() -> setOpen(!isOpen)),
+                    Accessibility: Accessibility{Hidden: true},
+                    ControlGlyphs.Icon(
+                        ControlGlyphs.ChevronDown,
+                        16.0,
+                        props.Disabled ? tokens.DisabledText : tokens.MutedText
+                    ),
                 },
             }
         } else {
+            triggerButton.Add(
+                ControlGlyphs.Icon(
+                    ControlGlyphs.ChevronDown,
+                    16.0,
+                    props.Disabled ? tokens.DisabledText : tokens.MutedText
+                )
+            )
             triggerButton
         }
 

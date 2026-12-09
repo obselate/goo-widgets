@@ -302,4 +302,34 @@ public open class Wave3WidgetTests {
             }
         )
     }
+
+    @Fact
+    public func TextFieldPeekPasswordAndSliderShowTicksWork() {
+        var stepped = 25.0
+        let root = DelegateCell(
+            () -> Column{
+                Gap: 8.0,
+                TextField{Label: "Secret", Value: "hunter2", Password: true, PeekPassword: true},
+                Slider{
+                    Label: "Stepped",
+                    Value: stepped,
+                    Minimum: 0.0,
+                    Maximum: 100.0,
+                    Step: 25.0,
+                    ShowTicks: true,
+                    OnChange: (next float64) -> {
+                        stepped = next
+                    },
+                },
+            }
+        )
+        using let harness = TestHarness(root)
+        harness.Step()
+
+        Assert.NotNull(harness.FindByName("Hold to peek password"))
+        Assert.True(harness.PerformAction("Stepped", AccessibilityActionRequest(AccessibilityAction.Increment)))
+        Assert.Equal(50.0, stepped, 4)
+        Assert.True(harness.PerformAction("Stepped", AccessibilityActionRequest.SetValue("63")))
+        Assert.Equal(75.0, stepped, 4)
+    }
 }

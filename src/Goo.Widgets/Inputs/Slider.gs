@@ -15,6 +15,7 @@ public data struct Slider {
     private var orientation AccessibilityOrientation?
     private var label string?
     private var showValue bool
+    private var showTicks bool
     private var formatValue Func[float64, string]?
     private var tone Tone
     private var density Density
@@ -89,6 +90,11 @@ public data struct Slider {
     public prop ShowValue bool {
         get -> showValue;
         init -> showValue = value
+    }
+    /// Gets whether discrete step tick marks are rendered along the slider track when Step divides the range into at most 40 intervals.
+    public prop ShowTicks bool {
+        get -> showTicks;
+        init -> showTicks = value
     }
     /// Gets an optional formatter for the displayed and accessible value text.
     public prop FormatValue Func[float64, string]? {
@@ -285,8 +291,34 @@ internal class SliderCell : Cell[Slider] {
             },
             track,
             fill,
-            thumb,
         }
+        if props.ShowTicks {
+            let span = maxVal - minVal
+            let steps = int32(Math.Round(span / stepVal))
+            if steps >= 1 && steps <= 40 && Math.Abs(minVal + float64(steps) * stepVal - maxVal) <= stepVal * 0.001 {
+                for i in 0 ... steps + 1 {
+                    let tickFrac = float64(i) / float64(steps)
+                    let activeTick = tickFrac <= fraction + 0.0001
+                    control.Add(
+                        Container{
+                            Position: PositionType.Absolute,
+                            Start: horizontal ? Length.Percent(tickFrac * 100.0) : Length.Percent(50.0),
+                            Top: horizontal ? Length.Percent(50.0) : Length.Percent((1.0 - tickFrac) * 100.0),
+                            Width: 4.0,
+                            Height: 4.0,
+                            Margin: Edges{Top: -2.0},
+                            MarginStart: -2.0,
+                            BorderRadius: 2.0,
+                            BackgroundColor: activeTick ? tokens.OnAccent : tokens.MutedText,
+                            Opacity: activeTick ? 0.85 : 0.55,
+                            HitTestSelf: false,
+                            Accessibility: Accessibility{Hidden: true},
+                        }
+                    )
+                }
+            }
+        }
+        control.Add(thumb)
 
         let hasHeader = props.Label != nil || props.ShowValue
         if !hasHeader {

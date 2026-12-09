@@ -196,7 +196,7 @@ internal class MenuButtonCell : Cell[MenuButton] {
         return Container{
             FlexDirection: FlexDirection.Row,
             AlignItems: AlignItems.Center,
-            FlexShrink: 1.0,
+            FlexShrink: 0.0,
             MinWidth: 0.0,
             triggerNode,
             menu,

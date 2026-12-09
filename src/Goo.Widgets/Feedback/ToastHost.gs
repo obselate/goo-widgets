@@ -235,6 +235,7 @@ internal class ToastHostCell : Cell[ToastHost] {
             () -> Portal{
                 Width: Length.Percent(100.0),
                 Height: Length.Percent(100.0),
+                BackgroundColor: Color.Transparent,
                 HitTestSelf: false,
                 ZIndex: 30,
                 AlignItems: isRight ? AlignItems.End : AlignItems.Start,

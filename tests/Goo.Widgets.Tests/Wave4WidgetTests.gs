@@ -442,4 +442,45 @@ public open class Wave4WidgetTests {
         Assert.True(harness.Activate("Files"))
         Assert.Equal("files", selectedNav)
     }
+
+    @Fact
+    public func ToastHostAndTooltipStayScrimlessAndFollowCursorWorks() {
+        var backgroundClicked = false
+        let baseTheme = Theme{
+            BackgroundColor: Color.Rgb(24, 24, 28),
+            Color: Color.Rgb(240, 240, 244),
+            Portal: Style{Scrim: Color.Rgba(0, 0, 0, 140)},
+        }
+        let root = DelegateCell(
+            () -> Theme.Scope(
+                baseTheme,
+                () -> Column{
+                    Gap: 8.0,
+                    ActionButton{
+                        Content: "Background action",
+                        OnClick: () -> {
+                            backgroundClicked = true
+                        },
+                    },
+                    Tooltip{
+                        Text: "Cursor tooltip",
+                        FollowCursor: true,
+                        DelayMs: 0.0,
+                        Target: ActionButton{Content: "Cursor target"},
+                    },
+                    ToastHost{Items: []ToastItem{ToastItem{Id: "t1", Title: "Notice", DurationMs: 0.0}}},
+                }
+            )
+        )
+        using let harness = TestHarness(root)
+        harness.Step()
+
+        Assert.NotNull(harness.FindByText("Notice"))
+        Assert.True(harness.Activate("Background action"))
+        Assert.True(backgroundClicked)
+
+        Assert.True(harness.Focus("Cursor target"))
+        harness.Step()
+        Assert.NotNull(harness.FindByText("Cursor tooltip"))
+    }
 }

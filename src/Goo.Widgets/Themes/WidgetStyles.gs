@@ -14,6 +14,7 @@ internal class WidgetTokens {
     internal let Field Color
     internal let Sunken Color
     internal let Hover Color
+    internal let RowHover Color
     internal let Pressed Color
     internal let Active Color
     internal let Border Color
@@ -136,7 +137,9 @@ internal class WidgetTokens {
     internal let DataGridResizeHandleDefault Style
 
     private let badgePillDefaults[]Style
+    private let badgeSolidDefaults[]Style
     private let badgeDotDefaults[]Style
+    private let badgeAnchoredDotDefaults[]Style
     private let bannerFilledDefaults[]Style
     private let bannerRuleDefaults[]Style
     private let bannerInlineDefaults[]Style
@@ -250,6 +253,7 @@ internal class WidgetTokens {
         Field = source?.GetColor("field", fallbackField) ?? fallbackField
         Sunken = source?.GetColor("sunken", fallbackSunken) ?? fallbackSunken
         Hover = source?.GetColor("hover", fallbackHover) ?? fallbackHover
+        RowHover = Color.Lerp(Panel, Hover, 0.45)
         Pressed = source?.GetColor("pressed", fallbackPressed) ?? fallbackPressed
         Active = source?.GetColor("active", fallbackActive) ?? fallbackActive
         Border = source?.GetColor("border", fallbackBorder) ?? fallbackBorder
@@ -565,7 +569,9 @@ internal class WidgetTokens {
         }
 
         badgePillDefaults = [5]Style
+        badgeSolidDefaults = [5]Style
         badgeDotDefaults = [5]Style
+        badgeAnchoredDotDefaults = [5]Style
         bannerFilledDefaults = [5]Style
         bannerRuleDefaults = [5]Style
         bannerInlineDefaults = [5]Style
@@ -596,11 +602,32 @@ internal class WidgetTokens {
                 FontWeight: LabelFontWeight,
                 LineHeight: LineHeight,
             }
+            badgeSolidDefaults[index] = Style{
+                Height: 18.0,
+                MinWidth: 18.0,
+                Padding: Edges(0.0, 5.0),
+                BorderRadius: 9.0,
+                BorderWidth: Math.Max(1.5, BorderWidth * 2.0),
+                BorderColor: Panel,
+                BackgroundColor: fillColor,
+                Color: OnAccent,
+                FontSize: 11.0,
+                FontWeight: 600,
+                LineHeight: 1.0,
+            }
             badgeDotDefaults[index] = Style{
                 Width: Spacing * 2.0,
                 Height: Spacing * 2.0,
                 BorderRadius: Spacing,
                 BackgroundColor: fg,
+            }
+            badgeAnchoredDotDefaults[index] = Style{
+                Width: 10.0,
+                Height: 10.0,
+                BorderRadius: 5.0,
+                BorderWidth: Math.Max(1.5, BorderWidth * 2.0),
+                BorderColor: Panel,
+                BackgroundColor: fillColor,
             }
             bannerFilledDefaults[index] = Style{
                 Width: Length.Percent(100.0),
@@ -882,6 +909,10 @@ internal class WidgetTokens {
         }
 
         let boxSize = Spacing * 4.5
+        let radioBorder = Math.Max(1.0, Math.Round(BorderWidth))
+        let radioOuter = Math.Max(16.0, Math.Round((Spacing * 4.5) / 2.0) * 2.0)
+        let radioInner = radioOuter - radioBorder * 2.0
+        let radioDotSize = Math.Max(6.0, Math.Round((radioInner * 0.5) / 2.0) * 2.0)
         checkboxIndicatorDefaults = [4]Style
         radioIndicatorDefaults = [4]Style
         switchTrackDefaults = [4]Style
@@ -903,11 +934,11 @@ internal class WidgetTokens {
                     JustifyContent: JustifyContent.Center,
                 }
                 radioIndicatorDefaults[idx] = Style{
-                    Width: boxSize,
-                    Height: boxSize,
+                    Width: radioOuter,
+                    Height: radioOuter,
                     FlexShrink: 0.0,
-                    BorderWidth: BorderWidth,
-                    BorderRadius: boxSize * 0.5,
+                    BorderWidth: radioBorder,
+                    BorderRadius: radioOuter * 0.5,
                     BorderColor: disabled ? Border : (active ? Accent : InputBorder),
                     BackgroundColor: disabled ? Sunken : Field,
                     AlignItems: AlignItems.Center,
@@ -937,15 +968,15 @@ internal class WidgetTokens {
 
         radioDotDefaults = [2]Style
         radioDotDefaults[0] = Style{
-            Width: Spacing * 2.25,
-            Height: Spacing * 2.25,
-            BorderRadius: Spacing * 1.125,
+            Width: radioDotSize,
+            Height: radioDotSize,
+            BorderRadius: radioDotSize * 0.5,
             BackgroundColor: Accent,
         }
         radioDotDefaults[1] = Style{
-            Width: Spacing * 2.25,
-            Height: Spacing * 2.25,
-            BorderRadius: Spacing * 1.125,
+            Width: radioDotSize,
+            Height: radioDotSize,
+            BorderRadius: radioDotSize * 0.5,
             BackgroundColor: DisabledText,
         }
 
@@ -1195,6 +1226,7 @@ internal class WidgetTokens {
                         OutlineColor: Focus,
                         OutlineOffset: FocusRingOffset,
                         Overflow: Overflow.Hidden,
+                        HoverStyle: disabled ? Style{} : Style{BorderColor: isInv ? Danger : Text},
                     }
                     tokenFrameDefaults[idx] = Style{
                         Width: Length.Percent(100.0),
@@ -1289,7 +1321,8 @@ internal class WidgetTokens {
         if let activeTheme = source {
             if activeTheme.Portal?.Scrim != nil {
                 let copy = Theme(activeTheme)
-                copy.Portal = Style{}
+                copy.Portal = nil
+                copy.BackgroundColor = Color.Transparent
                 ScrimlessTheme = copy
             } else {
                 ScrimlessTheme = nil
@@ -1399,7 +1432,8 @@ internal class WidgetTokens {
             Color: Text,
             BorderWidth: BorderWidth,
             BorderColor: Border,
-            BorderRadius: ControlRadius,
+            BorderRadius: PanelRadius,
+            Overflow: Overflow.Hidden,
             FontSize: FontSize,
             LineHeight: LineHeight,
         }
@@ -1448,8 +1482,8 @@ internal class WidgetTokens {
             BoxShadows: []BoxShadow{},
             AlignItems: AlignItems.Center,
             JustifyContent: JustifyContent.Center,
-            HoverStyle: Style{BackgroundColor: Hover, Color: Text},
-            ActiveStyle: Style{BackgroundColor: Pressed, Color: Text},
+            HoverStyle: Style{BackgroundColor: Text.WithAlpha(dark ? 0.16 : 0.11), Color: Text},
+            ActiveStyle: Style{BackgroundColor: Text.WithAlpha(dark ? 0.24 : 0.18), Color: Text},
             FocusStyle: FocusStyle,
             DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText},
         }
@@ -1596,7 +1630,7 @@ internal class WidgetTokens {
             Padding: Edges(Spacing * 1.5, ControlPadding),
             Gap: ControlGap,
             BorderWidth: 0.0,
-            BorderRadius: Math.Max(0.0, ControlRadius - BorderWidth),
+            BorderRadius: 0.0,
             BackgroundColor: Color.Transparent,
             Color: Text,
             FontSize: FontSize,
@@ -1610,11 +1644,7 @@ internal class WidgetTokens {
             FocusStyle: FocusStyle,
             DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText},
         }
-        disclosureHeaderDefaults[1] = Style{
-            BasedOn: disclosureHeaderDefaults[0],
-            BorderBottomLeftRadius: 0.0,
-            BorderBottomRightRadius: 0.0,
-        }
+        disclosureHeaderDefaults[1] = Style{BasedOn: disclosureHeaderDefaults[0],}
 
         splitDividerDefaults = [2]Style
         splitDividerDefaults[0] = Style{
@@ -1706,14 +1736,22 @@ internal class WidgetTokens {
         }
 
         tabItemDefaults = [8]Style
+        let tabCorner = ControlRadius * 0.75
         for p in 0 ... 4 {
+            let roundTop = p == 0
+            let roundBottom = p == 1
+            let roundLeft = (p == 2 && !RightToLeft) || (p == 3 && RightToLeft)
+            let roundRight = (p == 3 && !RightToLeft) || (p == 2 && RightToLeft)
             tabItemDefaults[p * 2 + 0] = Style{
                 Height: ControlHeight,
                 MinWidth: 0.0,
-                Padding: Edges(0.0, ControlPadding),
-                Gap: ControlGap,
+                Padding: 0.0,
+                Gap: 0.0,
                 BorderWidth: 0.0,
-                BorderRadius: ControlRadius * 0.75,
+                BorderTopLeftRadius: (roundTop || roundLeft) ? tabCorner : 0.0,
+                BorderTopRightRadius: (roundTop || roundRight) ? tabCorner : 0.0,
+                BorderBottomLeftRadius: (roundBottom || roundLeft) ? tabCorner : 0.0,
+                BorderBottomRightRadius: (roundBottom || roundRight) ? tabCorner : 0.0,
                 BackgroundColor: Color.Transparent,
                 Color: MutedText,
                 FontSize: FontSize,
@@ -1854,7 +1892,7 @@ internal class WidgetTokens {
             tabItemLayouts[d * 2 + 0] = Style{
                 Height: h,
                 MinWidth: 0.0,
-                Padding: Edges(0.0, p),
+                Padding: 0.0,
                 BorderWidth: 0.0,
                 JustifyContent: JustifyContent.Start,
                 BoxShadows: []BoxShadow{},
@@ -1863,7 +1901,7 @@ internal class WidgetTokens {
                 Width: Length.Percent(100.0),
                 Height: h,
                 MinWidth: 0.0,
-                Padding: Edges(0.0, p),
+                Padding: 0.0,
                 BorderWidth: 0.0,
                 JustifyContent: JustifyContent.Start,
                 BoxShadows: []BoxShadow{},
@@ -2093,21 +2131,25 @@ internal class WidgetTokens {
             AlignItems: AlignItems.Center,
             Overflow: Overflow.Hidden,
         }
-        dataGridRowDefaults = [4]Style
+        dataGridRowDefaults = [8]Style
         for sel in 0 ... 2 {
             for act in 0 ... 2 {
-                let isSelected = sel == 1
-                let isActive = act == 1
-                dataGridRowDefaults[sel * 2 + act] = Style{
-                    Width: Length.Percent(100.0),
-                    MinWidth: 0.0,
-                    BackgroundColor: isSelected ? Active : (isActive ? Hover : Panel),
-                    Color: Text,
-                    BorderWidth: Edges(0.0, 0.0, BorderWidth, 0.0),
-                    BorderColor: Border,
-                    FontSize: FontSize,
-                    LineHeight: LineHeight,
-                    HoverStyle: Style{BackgroundColor: isSelected ? Active : Hover},
+                for hov in 0 ... 2 {
+                    let isSelected = sel == 1
+                    let isActive = act == 1
+                    let showHover = hov == 1
+                    let idx = ((sel * 2) + act) * 2 + hov
+                    dataGridRowDefaults[idx] = Style{
+                        Width: Length.Percent(100.0),
+                        MinWidth: 0.0,
+                        BackgroundColor: isSelected ? Active : (isActive ? RowHover : Panel),
+                        Color: Text,
+                        BorderWidth: Edges(0.0, 0.0, BorderWidth, 0.0),
+                        BorderColor: Border,
+                        FontSize: FontSize,
+                        LineHeight: LineHeight,
+                        HoverStyle: showHover ? Style{BackgroundColor: isSelected ? Active : RowHover} : nil,
+                    }
                 }
             }
         }
@@ -2160,7 +2202,11 @@ internal class WidgetTokens {
 
     internal func BadgePillDefault(tone Tone) Style -> badgePillDefaults[int32(tone)]
 
+    internal func BadgeSolidDefault(tone Tone) Style -> badgeSolidDefaults[int32(tone)]
+
     internal func BadgeDotDefault(tone Tone) Style -> badgeDotDefaults[int32(tone)]
+
+    internal func BadgeAnchoredDotDefault(tone Tone) Style -> badgeAnchoredDotDefaults[int32(tone)]
 
     internal func BannerFilledDefault(tone Tone) Style -> bannerFilledDefaults[int32(tone)]
 
@@ -2334,8 +2380,8 @@ internal class WidgetTokens {
 
     internal func DataGridHeaderCellLayout(density Density) Style -> dataGridHeaderCellLayouts[int32(density)]
 
-    internal func DataGridRowDefault(selected bool, active bool) Style ->
-    dataGridRowDefaults[(selected ? 2 : 0) + (active ? 1 : 0)]
+    internal func DataGridRowDefault(selected bool, active bool, showHover bool) Style ->
+    dataGridRowDefaults[((selected ? 2 : 0) + (active ? 1 : 0)) * 2 + (showHover ? 1 : 0)]
 
     internal func DataGridCellLayout(density Density) Style -> dataGridCellLayouts[int32(density)]
 

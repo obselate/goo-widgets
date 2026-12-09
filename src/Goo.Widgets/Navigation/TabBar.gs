@@ -284,13 +284,40 @@ internal class TabBarCell : Cell[TabBar] {
             let dirty = containsId(props.DirtyIds, id)
             let tabDisabled = props.Disabled || item.Disabled
             let showClose = !props.OnClose.IsEmpty && !pinned && !tabDisabled
+            let h = tokens.ControlHeightFor(props.Density)
+            let pad = tokens.ControlPaddingFor(props.Density)
+            let closeInset = Math.Max(4.0, pad - 6.0)
+            let endPad = showClose ? (closeInset + 20.0 + 6.0) : pad
 
             let btn = Button{
                 Key: "tab",
                 Handle: handles[id],
-                DefaultStyle: tokens.TabItemDefault(selected, placementIndex),
-                Class: WidgetStyles.MergeClass("ghost", selected ? "selected" : nil),
-                BasedOn: tokens.TabItemLayout(vertical, props.Density),
+                DefaultStyle: Style{
+                    Gap: tokens.ControlGap,
+                    FlexDirection: FlexDirection.Row,
+                    AlignItems: AlignItems.Center,
+                    JustifyContent: JustifyContent.Start,
+                    FocusStyle: Style{
+                        OutlineWidth: Math.Max(1.0, tokens.FocusRingWidth),
+                        OutlineColor: tokens.Focus,
+                        OutlineOffset: -tokens.FocusRingWidth,
+                    },
+                },
+                Class: "ghost",
+                BasedOn: Style{
+                    Width: vertical ? Length.Percent(100.0) : Length.Auto,
+                    Height: Length.Percent(100.0),
+                    MinWidth: 0.0,
+                    Padding: 0.0,
+                    PaddingStart: pad,
+                    PaddingEnd: endPad,
+                    BorderWidth: 0.0,
+                    BorderRadius: 0.0,
+                    BackgroundColor: Color.Transparent,
+                    BoxShadows: []BoxShadow{},
+                    HoverStyle: Style{BackgroundColor: Color.Transparent},
+                    ActiveStyle: Style{BackgroundColor: Color.Transparent},
+                },
                 FlexGrow: vertical ? 1.0 : 0.0,
                 FlexShrink: vertical ? 1.0 : 0.0,
                 Disabled: tabDisabled,
@@ -306,9 +333,6 @@ internal class TabBarCell : Cell[TabBar] {
                     Name: item.AccessibilityName ?? item.Label ?? id,
                     Selected: selected,
                 },
-            }
-            if let ts = props.TabStyle {
-                btn.BasedOn = ts
             }
             if let icon = item.Icon {
                 btn.Add(icon)
@@ -347,12 +371,28 @@ internal class TabBarCell : Cell[TabBar] {
                 FlexShrink: 0.0,
                 Width: vertical ? Length.Percent(100.0) : Length.Auto,
                 MinWidth: 0.0,
+                DefaultStyle: tokens.TabItemDefault(selected, placementIndex),
+                Class: WidgetStyles.MergeClass("ghost", selected ? "selected" : nil),
+                BasedOn: tokens.TabItemLayout(vertical, props.Density),
                 btn,
+            }
+            if let ts = props.TabStyle {
+                wrapper.BasedOn = ts
+            }
+            if tabDisabled {
+                wrapper.Color = tokens.DisabledText
+                wrapper.HoverStyle = Style{
+                    BackgroundColor: selected ? tokens.Active : Color.Transparent,
+                    Color: tokens.DisabledText,
+                }
             }
             if showClose {
                 wrapper.Add(
                     Button{
                         Key: "close",
+                        Position: PositionType.Absolute,
+                        End: closeInset,
+                        Top: Math.Max(0.0, (h - 20.0) * 0.5),
                         DefaultStyle: tokens.TabCloseButtonDefault,
                         Class: "ghost",
                         BasedOn: tokens.TabCloseButtonLayout,

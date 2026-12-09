@@ -14,7 +14,7 @@ public data struct TimePicker {
     private var use24Hour bool?
     private var minuteIncrement int32?
     private var allowEmpty bool?
-    private var clearable bool
+    private var clearable bool?
     private var label string?
     private var description string?
     private var error string?
@@ -77,8 +77,8 @@ public data struct TimePicker {
         get -> allowEmpty;
         init -> allowEmpty = value
     }
-    /// Gets whether an inline clear action is requested when a time is set and AllowEmpty is permitted.
-    public prop Clearable bool {
+    /// Gets whether an inline clear action is shown when a time is set. Nil defaults to AllowEmpty.
+    public prop Clearable bool? {
         get -> clearable;
         init -> clearable = value
     }
@@ -342,7 +342,7 @@ internal class TimePickerCell : Cell[TimePicker] {
 
         frame.Add(Container{FlexGrow: 1.0, MinWidth: 0.0})
 
-        if (props.AllowEmpty ?? true) && hasValue && editable {
+        if (props.Clearable ?? (props.AllowEmpty ?? true)) && hasValue && editable {
             frame.Add(
                 Button{
                     Key: "clear",
