@@ -90,10 +90,12 @@ public data struct Drawer {
         }
 
         let surface = Column{
-            DefaultStyle: tokens.DrawerSurfaceDefault,
-            BorderWidth: fromEnd
-            ? Edges(0.0, 0.0, 0.0, tokens.BorderWidth)
-            : Edges(0.0, tokens.BorderWidth, 0.0, 0.0),
+            DefaultStyle: Style{
+                BasedOn: tokens.DrawerSurfaceDefault,
+                BorderWidth: fromEnd
+                ? Edges(0.0, 0.0, 0.0, tokens.BorderWidth)
+                : Edges(0.0, tokens.BorderWidth, 0.0, 0.0),
+            },
             Class: WidgetStyles.MergeClass(modal ? "overlay" : "panel", className),
             Style: style,
         }

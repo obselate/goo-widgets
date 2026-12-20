@@ -236,8 +236,10 @@ internal class NumberInputCell : Cell[NumberInput] {
 
         let frame = Row{
             Key: "frame",
-            DefaultStyle: tokens.FieldFrameDefault(focused, isInvalid, props.Disabled),
-            Height: tokens.ControlHeightFor(props.Density),
+            DefaultStyle: Style{
+                BasedOn: tokens.FieldFrameDefault(focused, isInvalid, props.Disabled),
+                Height: tokens.ControlHeightFor(props.Density),
+            },
         }
 
         if let scrub = props.ScrubLabel {

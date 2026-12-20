@@ -362,15 +362,15 @@ internal class SliderCell : Cell[Slider] {
 
         control.Key = "slider-control"
         let root = Column{
-            Width: horizontal ? Length.Percent(100.0) : Length.Auto,
-            AlignItems: horizontal ? AlignItems.Stretch : AlignItems.Center,
-            Gap: tokens.Spacing * 1.5,
+            DefaultStyle: Style{
+                Width: horizontal ? Length.Percent(100.0) : Length.Auto,
+                AlignItems: horizontal ? AlignItems.Stretch : AlignItems.Center,
+                Gap: tokens.Spacing * 1.5,
+            },
             Class: props.Class,
+            Style: props.Style,
             header,
             control,
-        }
-        if let s = props.Style {
-            root.Style = s
         }
         return root
     }

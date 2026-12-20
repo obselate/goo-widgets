@@ -312,11 +312,13 @@ internal class SplitPaneCell : Cell[SplitPane], IDisposable {
 
         return Container{
             Handle: rootHandle,
-            FlexDirection: horizontal ? FlexDirection.Row : FlexDirection.Column,
-            Width: Length.Percent(100.0),
-            Height: Length.Percent(100.0),
-            MinWidth: 0.0,
-            MinHeight: 0.0,
+            DefaultStyle: Style{
+                FlexDirection: horizontal ? FlexDirection.Row : FlexDirection.Column,
+                Width: Length.Percent(100.0),
+                Height: Length.Percent(100.0),
+                MinWidth: 0.0,
+                MinHeight: 0.0,
+            },
             Class: props.Class,
             Style: props.Style,
             firstPane,

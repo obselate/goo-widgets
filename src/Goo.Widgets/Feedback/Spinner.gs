@@ -140,9 +140,7 @@ internal class SpinnerCell : Cell[Spinner] {
 
         let color = Props.Tone == Tone.Neutral ? tokens.Accent : tokens.ToneColor(Props.Tone)
         let root = Container{
-            Position: PositionType.Relative,
-            Width: size,
-            Height: size,
+            DefaultStyle: Style{Position: PositionType.Relative, Width: size, Height: size},
             Class: Props.Class,
             Style: Props.Style,
             Accessibility: Accessibility{

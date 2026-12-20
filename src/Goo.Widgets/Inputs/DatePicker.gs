@@ -444,9 +444,7 @@ internal class DatePickerCell : Cell[DatePicker], IDisposable {
         }
 
         let root = Column{
-            Width: Length.Percent(100.0),
-            MinWidth: 0.0,
-            Gap: tokens.Spacing * 1.5,
+            DefaultStyle: Style{Width: Length.Percent(100.0), MinWidth: 0.0, Gap: tokens.Spacing * 1.5},
             Class: props.Class,
             Style: props.Style,
             field,

@@ -148,8 +148,7 @@ internal class RatingControlCell : Cell[RatingControl] {
 
         let root = Container{
             Handle: rootHandle,
-            DefaultStyle: tokens.RatingRootDefault(props.Density),
-            Width: float64(maximum) * height,
+            DefaultStyle: Style{BasedOn: tokens.RatingRootDefault(props.Density), Width: float64(maximum) * height},
             Class: props.Class,
             Style: props.Style,
             Disabled: props.Disabled,

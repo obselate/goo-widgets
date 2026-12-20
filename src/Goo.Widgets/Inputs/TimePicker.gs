@@ -284,8 +284,10 @@ internal class TimePickerCell : Cell[TimePicker] {
 
         let frame = Row{
             Key: "field",
-            DefaultStyle: tokens.FieldFrameDefault(focused, hasError, props.Disabled),
-            Height: tokens.ControlHeightFor(props.Density),
+            DefaultStyle: Style{
+                BasedOn: tokens.FieldFrameDefault(focused, hasError, props.Disabled),
+                Height: tokens.ControlHeightFor(props.Density),
+            },
             Disabled: props.Disabled,
             Accessibility: Accessibility{
                 Role: AccessibilityRole.Group,

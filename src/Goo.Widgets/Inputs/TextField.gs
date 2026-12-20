@@ -305,8 +305,10 @@ internal class TextFieldCell : Cell[TextField] {
 
         let control Blob = if framed {
             let frame = Row{
-                DefaultStyle: tokens.FieldFrameDefault(hasFocus, isInvalid, props.Disabled),
-                Height: tokens.ControlHeightFor(props.Density),
+                DefaultStyle: Style{
+                    BasedOn: tokens.FieldFrameDefault(hasFocus, isInvalid, props.Disabled),
+                    Height: tokens.ControlHeightFor(props.Density),
+                },
                 Direction: props.ContentDirection,
             }
             if let addon = props.PrefixAddon {

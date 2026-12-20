@@ -641,8 +641,7 @@ internal class ComboBoxCell : Cell[ComboBox], IDisposable {
         }
 
         return Column{
-            Width: Length.Percent(100.0),
-            MinWidth: 0.0,
+            DefaultStyle: Style{Width: Length.Percent(100.0), MinWidth: 0.0},
             Class: props.Class,
             Style: props.Style,
             triggerArea,

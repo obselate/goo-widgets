@@ -309,9 +309,7 @@ internal class TextAreaCell : Cell[TextArea], IDisposable {
 
         let control Blob = if let maxRows = props.MaximumRows {
             let growth = Container{
-                Width: Length.Percent(100.0),
-                MinWidth: 0.0,
-                FlexShrink: 0.0,
+                DefaultStyle: Style{Width: Length.Percent(100.0), MinWidth: 0.0, FlexShrink: 0.0},
                 Layout: TextAreaGrowth(rows, maxRows, editorController.Document.LineCount, chrome, minHeight),
                 editor,
             }

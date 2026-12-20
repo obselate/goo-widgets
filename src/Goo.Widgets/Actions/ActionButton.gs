@@ -133,12 +133,19 @@ public data struct ActionButton {
         let isSolid = variant == ButtonVariant.Primary || variant == ButtonVariant.Danger
         let pressedClass string? = pressed == true && !isSolid ? "selected" : nil
         let mergedClass = WidgetStyles.MergeClasses(VariantClass(variant), pressedClass, className)
+        let baseDefault = tokens.ActionButtonDefault(int32(variant), pressed == true)
         let root = Button{
             Key: key,
             Handle: handle,
-            DefaultStyle: tokens.ActionButtonDefault(int32(variant), pressed == true),
+            DefaultStyle: density != Density.Standard && style != nil
+            ? Style{
+                BasedOn: baseDefault,
+                Height: tokens.ControlHeightFor(density),
+                Padding: Edges(0.0, tokens.ControlPaddingFor(density)),
+            }
+            : baseDefault,
             Class: mergedClass,
-            Style: density != Density.Standard ? tokens.ButtonDensityLayout(density) : style,
+            Style: style ?? (density != Density.Standard ? tokens.ButtonDensityLayout(density) : nil),
             Disabled: effectiveDisabled,
             OnClick: effectiveDisabled ? nil : onClick,
             Cursor: effectiveDisabled ? Cursor.Default : Cursor.Pointer,
@@ -150,11 +157,6 @@ public data struct ActionButton {
                 ? AccessibilityChecked.Unspecified
                 : (pressed == true ? AccessibilityChecked.True : AccessibilityChecked.False),
             },
-        }
-        if density != Density.Standard {
-            if let s = style {
-                root.Style = s
-            }
         }
         if loading {
             root.Position = PositionType.Relative

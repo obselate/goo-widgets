@@ -123,14 +123,16 @@ public data struct Avatar {
         }
         let circle = Container{
             Key: hasPresence ? nil : Key,
-            Width: resolvedSize,
-            Height: resolvedSize,
-            BorderRadius: resolvedSize / 2.0,
-            DefaultStyle: defaultStyle,
+            DefaultStyle: Style{
+                BasedOn: defaultStyle,
+                Width: resolvedSize,
+                Height: resolvedSize,
+                BorderRadius: resolvedSize / 2.0,
+                AlignItems: AlignItems.Center,
+                JustifyContent: JustifyContent.Center,
+            },
             Class: WidgetStyles.MergeClass(tokens.SoftToneClass(Tone), Class),
             Style: Style,
-            AlignItems: AlignItems.Center,
-            JustifyContent: JustifyContent.Center,
             Accessibility: circleSemantics,
             child,
         }
@@ -251,13 +253,15 @@ public data struct AvatarGroup {
         let displayed = count + (itemCount > count ? 1 : 0)
         let root = Row{
             Key: Key,
+            DefaultStyle: Style{
+                AlignItems: AlignItems.Center,
+                Position: PositionType.Relative,
+                Overflow: Overflow.Visible,
+                Width: displayed == 0 ? 0.0 : resolvedSize * float64(displayed) - resolvedOverlap * float64(displayed - 1),
+                Height: resolvedSize,
+            },
             Class: Class,
             Style: Style,
-            AlignItems: AlignItems.Center,
-            Position: PositionType.Relative,
-            Overflow: Overflow.Visible,
-            Width: displayed == 0 ? 0.0 : resolvedSize * float64(displayed) - resolvedOverlap * float64(displayed - 1),
-            Height: resolvedSize,
             Accessibility: Accessibility{Role: AccessibilityRole.Group, Name: AccessibilityName ?? "People",},
         }
         let onSelect = OnSelect
