@@ -6,7 +6,7 @@ Composable desktop UI widgets for [Goo](https://github.com/obselate/goo) across 
 
 ## Install
 
-Goo Widgets `0.24.0` requires Goo `0.33.0`, targets `net10.0` and `net11.0`, and builds with `Gsharp.NET.Sdk/0.6.23`.
+Goo Widgets `0.24.0` requires Goo `0.34.0`, targets `net10.0` and `net11.0`, and builds with `Gsharp.NET.Sdk/0.6.85`.
 
 ```sh
 dotnet add YourApp.gsproj package Goo.Widgets --version 0.24.0
