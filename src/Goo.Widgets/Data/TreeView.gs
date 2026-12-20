@@ -150,19 +150,19 @@ public data struct TreeView {
     private var viewportHandle ElementHandle?
     private var nodes IReadOnlyList[TreeNode]?
     private var expandedIds IReadOnlyList[string]?
-    private var onExpandedIdsChange Callback[IReadOnlyList[string]]
+    private var onExpandedIdsChange Action[IReadOnlyList[string]]?
     private var selectionMode SelectionMode?
     private var selectedId string?
     private var selectedIds IReadOnlyList[string]?
-    private var onSelect Callback[string]
-    private var onSelectionChange Callback[IReadOnlyList[string]]
-    private var onInvoke Callback[string]
+    private var onSelect Action[string]?
+    private var onSelectionChange Action[IReadOnlyList[string]]?
+    private var onInvoke Action[string]?
     private var expandOnActivate bool
-    private var onCheckChange Callback[TreeCheckChange]
+    private var onCheckChange Action[TreeCheckChange]?
     private var loadingIds IReadOnlyList[string]?
-    private var onLoadChildren Callback[string]
-    private var onRename Callback[string]
-    private var onDrop Callback[TreeDropRequest]
+    private var onLoadChildren Action[string]?
+    private var onRename Action[string]?
+    private var onDrop Action[TreeDropRequest]?
     private var virtualize bool?
     private var rowHeight float64?
     private var indent float64?
@@ -180,7 +180,7 @@ public data struct TreeView {
     public init(
         nodes IReadOnlyList[TreeNode],
         selectedId string? = nil,
-        onSelect Callback[string] = default(Callback[string])
+        onSelect Action[string]? = nil
     ) {
         this.nodes = nodes
         this.selectedId = selectedId
@@ -213,7 +213,7 @@ public data struct TreeView {
         init -> expandedIds = value
     }
     /// Gets or initializes the callback invoked with the updated ordered list of expanded node identifiers.
-    public prop OnExpandedIdsChange Callback[IReadOnlyList[string]] {
+    public prop OnExpandedIdsChange Action[IReadOnlyList[string]]? {
         get -> onExpandedIdsChange;
         init -> onExpandedIdsChange = value
     }
@@ -233,17 +233,17 @@ public data struct TreeView {
         init -> selectedIds = value
     }
     /// Gets or initializes the callback invoked with the newly selected node identifier.
-    public prop OnSelect Callback[string] {
+    public prop OnSelect Action[string]? {
         get -> onSelect;
         init -> onSelect = value
     }
     /// Gets or initializes the callback invoked with the ordered list of selected node identifiers.
-    public prop OnSelectionChange Callback[IReadOnlyList[string]] {
+    public prop OnSelectionChange Action[IReadOnlyList[string]]? {
         get -> onSelectionChange;
         init -> onSelectionChange = value
     }
     /// Gets or initializes the callback invoked when a row is double-clicked or activated with Enter.
-    public prop OnInvoke Callback[string] {
+    public prop OnInvoke Action[string]? {
         get -> onInvoke;
         init -> onInvoke = value
     }
@@ -253,7 +253,7 @@ public data struct TreeView {
         init -> expandOnActivate = value
     }
     /// Gets or initializes the callback invoked when a node checkbox is toggled.
-    public prop OnCheckChange Callback[TreeCheckChange] {
+    public prop OnCheckChange Action[TreeCheckChange]? {
         get -> onCheckChange;
         init -> onCheckChange = value
     }
@@ -263,17 +263,17 @@ public data struct TreeView {
         init -> loadingIds = value
     }
     /// Gets or initializes the callback invoked when expanding a branch with HasChildren and no loaded Children.
-    public prop OnLoadChildren Callback[string] {
+    public prop OnLoadChildren Action[string]? {
         get -> onLoadChildren;
         init -> onLoadChildren = value
     }
     /// Gets or initializes the callback invoked when F2 is pressed on the active node.
-    public prop OnRename Callback[string] {
+    public prop OnRename Action[string]? {
         get -> onRename;
         init -> onRename = value
     }
     /// Gets or initializes the callback invoked when dragged nodes are dropped onto a valid target row.
-    public prop OnDrop Callback[TreeDropRequest] {
+    public prop OnDrop Action[TreeDropRequest]? {
         get -> onDrop;
         init -> onDrop = value
     }
@@ -312,12 +312,12 @@ public data struct TreeView {
         get -> className;
         init -> className = value
     }
-    /// Gets or initializes a style override applied through BasedOn on the root container.
+    /// Gets or initializes a style override applied through Element.Style on the root container.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets or initializes a style override applied through BasedOn on each tree row.
+    /// Gets or initializes a style override applied through Element.Style on each tree row.
     public prop RowStyle Style? {
         get -> rowStyle;
         init -> rowStyle = value
@@ -413,7 +413,7 @@ internal class TreeViewCell : Cell[TreeView] {
         let rowHeight = props.RowHeight ?? tokens.ControlHeightFor(props.Density)
         let indent = props.Indent ?? tokens.Spacing * 5.0
         let mode = resolveSelectionMode(props)
-        let isControlledExpansion = props.ExpandedIds != nil || !props.OnExpandedIdsChange.IsEmpty
+        let isControlledExpansion = props.ExpandedIds != nil || props.OnExpandedIdsChange != nil
 
         let nextExpanded = HashSet[string](StringComparer.Ordinal)
         if isControlledExpansion {
@@ -612,7 +612,7 @@ internal class TreeViewCell : Cell[TreeView] {
             Handle: rootHandle,
             DefaultStyle: tokens.TreeViewRootDefault,
             Class: WidgetStyles.MergeClass("panel", props.Class),
-            BasedOn: props.Style,
+            Style: props.Style,
             Focusable: !props.Disabled,
             Disabled: props.Disabled,
             FocusTarget: activeHandle,
@@ -724,7 +724,7 @@ internal class TreeViewCell : Cell[TreeView] {
         let id = entry.Node.Id
         let labelText = entry.Node.Label ?? id
         let isDropTarget = dropSnapshot == id
-        let canToggleExpand = !entry.Disabled && (!isControlledExpansion || !props.OnExpandedIdsChange.IsEmpty)
+        let canToggleExpand = !entry.Disabled && (!isControlledExpansion || props.OnExpandedIdsChange != nil)
 
         let actions = List[AccessibilityAction]()
         if !entry.Disabled {
@@ -756,7 +756,7 @@ internal class TreeViewCell : Cell[TreeView] {
             Handle: rowHandle(id),
             DefaultStyle: tokens.TreeRowDefault(entry.Selected, isDropTarget),
             Class: entry.Selected ? "row selected" : "row",
-            BasedOn: tokens.TreeRowLayout(props.Density),
+            Style: tokens.TreeRowLayout(props.Density),
             Height: rowHeight,
             FlexShrink: 0.0,
             Overflow: Overflow.Hidden,
@@ -766,19 +766,19 @@ internal class TreeViewCell : Cell[TreeView] {
             TabStop: false,
             Cursor: entry.Disabled ? Cursor.Default : Cursor.Pointer,
             OnPointerDown: entry.Disabled
-            ? Callback[PointerEvent].Empty
-            : Callback[PointerEvent]((e PointerEvent) -> handleRowPointerDown(e)),
-            OnClick: entry.Disabled ? Callback.Empty : Callback(() -> handleRowClick(id)),
+            ? nil
+            : (e PointerEvent) -> handleRowPointerDown(e),
+            OnClick: entry.Disabled ? nil : () -> handleRowClick(id),
             Accessibility: rowAccessibility,
         }
         if assignKey {
             row.Key = entry.VirtualKey
         }
         if let rs = props.RowStyle {
-            row.BasedOn = rs
+            row.Style = rs
         }
 
-        if !props.OnDrop.IsEmpty && !entry.Disabled {
+        if props.OnDrop != nil && !entry.Disabled {
             row.DragSource = DragSource((_ DragStartEvent) -> createDragData(id))
             row.DropTarget = DropTarget(
                 (e DragEvent) -> canDrop(e, id) ? DragEffect.Move : DragEffect.None,
@@ -808,7 +808,7 @@ internal class TreeViewCell : Cell[TreeView] {
                     TabStop: false,
                     Disabled: !canToggleExpand,
                     Cursor: canToggleExpand ? Cursor.Pointer : Cursor.Default,
-                    OnClick: canToggleExpand ? Callback(() -> toggleExpand(id, !entry.Expanded)) : Callback.Empty,
+                    OnClick: canToggleExpand ? () -> toggleExpand(id, !entry.Expanded) : nil,
                     Accessibility: Accessibility{Hidden: true},
                     ControlGlyphs.Icon(chevron, 16.0, entry.Disabled ? tokens.DisabledText : tokens.MutedText),
                 }
@@ -828,7 +828,7 @@ internal class TreeViewCell : Cell[TreeView] {
         if entry.Node.CheckState != AccessibilityChecked.Unspecified {
             let state = entry.Node.CheckState
             let isCheckedOrMixed = state == AccessibilityChecked.True || state == AccessibilityChecked.Mixed
-            let canCheck = !entry.Disabled && !props.OnCheckChange.IsEmpty
+            let canCheck = !entry.Disabled && props.OnCheckChange != nil
             let indicator = Container{
                 DefaultStyle: tokens.CheckboxIndicatorDefault(isCheckedOrMixed, !canCheck),
                 HitTestSelf: false,
@@ -859,7 +859,7 @@ internal class TreeViewCell : Cell[TreeView] {
                     TabStop: false,
                     Disabled: !canCheck,
                     Cursor: canCheck ? Cursor.Pointer : Cursor.Default,
-                    OnClick: canCheck ? Callback(() -> toggleCheck(id)) : Callback.Empty,
+                    OnClick: canCheck ? () -> toggleCheck(id) : nil,
                     Accessibility: Accessibility{Hidden: true},
                     indicator,
                 }
@@ -957,9 +957,9 @@ internal class TreeViewCell : Cell[TreeView] {
         }
         if mode == SelectionMode.Single {
             anchorId = id
-            Props.OnSelect.Invoke(id)
-            if !Props.OnSelectionChange.IsEmpty {
-                Props.OnSelectionChange.Invoke([]string{id})
+            Dispatch(Props.OnSelect, id)
+            if Props.OnSelectionChange != nil {
+                Dispatch(Props.OnSelectionChange, []string{id})
             }
             return
         }
@@ -999,11 +999,11 @@ internal class TreeViewCell : Cell[TreeView] {
                 ordered.Add(item.Node.Id)
             }
         }
-        if !Props.OnSelectionChange.IsEmpty {
-            Props.OnSelectionChange.Invoke(ordered.ToArray())
+        if Props.OnSelectionChange != nil {
+            Dispatch(Props.OnSelectionChange, ordered.ToArray())
         }
-        if !Props.OnSelect.IsEmpty && next.Contains(id) {
-            Props.OnSelect.Invoke(id)
+        if Props.OnSelect != nil && next.Contains(id) {
+            Dispatch(Props.OnSelect, id)
         }
     }
 
@@ -1018,7 +1018,7 @@ internal class TreeViewCell : Cell[TreeView] {
         }
         activateItem(id)
 
-        let isControlled = Props.ExpandedIds != nil || !Props.OnExpandedIdsChange.IsEmpty
+        let isControlled = Props.ExpandedIds != nil || Props.OnExpandedIdsChange != nil
         if isControlled {
             let next = HashSet[string](expandedSet, StringComparer.Ordinal)
             if wantExpanded {
@@ -1033,8 +1033,8 @@ internal class TreeViewCell : Cell[TreeView] {
                     ordered.Add(nodeId)
                 }
             }
-            if !Props.OnExpandedIdsChange.IsEmpty {
-                Props.OnExpandedIdsChange.Invoke(ordered.ToArray())
+            if Props.OnExpandedIdsChange != nil {
+                Dispatch(Props.OnExpandedIdsChange, ordered.ToArray())
             }
         } else {
             if wantExpanded {
@@ -1047,7 +1047,7 @@ internal class TreeViewCell : Cell[TreeView] {
 
         let hasLoadedChildren = (row.Node.Children?.Count ?? 0) > 0
         if wantExpanded && row.Node.HasChildren && !hasLoadedChildren && !loadingSet.Contains(id) {
-            Props.OnLoadChildren.Invoke(id)
+            Dispatch(Props.OnLoadChildren, id)
         }
     }
 
@@ -1064,7 +1064,7 @@ internal class TreeViewCell : Cell[TreeView] {
         let nextState = row.Node.CheckState == AccessibilityChecked.True
         ? AccessibilityChecked.False
         : AccessibilityChecked.True
-        Props.OnCheckChange.Invoke(TreeCheckChange(id, nextState))
+        Dispatch(Props.OnCheckChange, TreeCheckChange(id, nextState))
     }
 
     private func createDragData(id string) DragData? {
@@ -1133,7 +1133,7 @@ internal class TreeViewCell : Cell[TreeView] {
                     let pos = e.Position.Y < rowHeight * 0.25
                     ? TreeDropPosition.Before
                     : (e.Position.Y > rowHeight * 0.75 ? TreeDropPosition.After : TreeDropPosition.Into)
-                    Props.OnDrop.Invoke(TreeDropRequest(payload.Ids, targetId, pos))
+                    Dispatch(Props.OnDrop, TreeDropRequest(payload.Ids, targetId, pos))
                 }
             }
         }
@@ -1180,7 +1180,7 @@ internal class TreeViewCell : Cell[TreeView] {
             toggleExpand(id, !row.Expanded)
         }
         if pointerClickCount >= 2 {
-            Props.OnInvoke.Invoke(id)
+            Dispatch(Props.OnInvoke, id)
         }
     }
 
@@ -1205,10 +1205,10 @@ internal class TreeViewCell : Cell[TreeView] {
                     selectItem(id, false, false)
                 }
                 toggleExpand(id, !row.Expanded)
-                Props.OnInvoke.Invoke(id)
+                Dispatch(Props.OnInvoke, id)
                 return true
             }
-            if row.Node.CheckState != AccessibilityChecked.Unspecified && !Props.OnCheckChange.IsEmpty {
+            if row.Node.CheckState != AccessibilityChecked.Unspecified && Props.OnCheckChange != nil {
                 toggleCheck(id)
                 return true
             }
@@ -1217,13 +1217,13 @@ internal class TreeViewCell : Cell[TreeView] {
             } else {
                 activateItem(id)
             }
-            Props.OnInvoke.Invoke(id)
+            Dispatch(Props.OnInvoke, id)
             return true
         }
         if (request.Action == AccessibilityAction.Expand || request.Action == AccessibilityAction.Collapse)
         && row.IsBranch {
-            let isControlled = Props.ExpandedIds != nil || !Props.OnExpandedIdsChange.IsEmpty
-            if !isControlled || !Props.OnExpandedIdsChange.IsEmpty {
+            let isControlled = Props.ExpandedIds != nil || Props.OnExpandedIdsChange != nil
+            if !isControlled || Props.OnExpandedIdsChange != nil {
                 toggleExpand(id, request.Action == AccessibilityAction.Expand)
                 return true
             }
@@ -1253,8 +1253,8 @@ internal class TreeViewCell : Cell[TreeView] {
                     allIds.Add(rows[i].Node.Id)
                 }
             }
-            if !Props.OnSelectionChange.IsEmpty {
-                Props.OnSelectionChange.Invoke(allIds.ToArray())
+            if Props.OnSelectionChange != nil {
+                Dispatch(Props.OnSelectionChange, allIds.ToArray())
             }
             e.PreventDefault()
             e.StopPropagation()
@@ -1326,14 +1326,14 @@ internal class TreeViewCell : Cell[TreeView] {
             if Props.ExpandOnActivate && row.IsBranch {
                 toggleExpand(id, !row.Expanded)
             }
-            Props.OnInvoke.Invoke(id)
+            Dispatch(Props.OnInvoke, id)
             e.PreventDefault()
             e.StopPropagation()
             return true
         }
 
         if e.Key == Key.F2 {
-            Props.OnRename.Invoke(id)
+            Dispatch(Props.OnRename, id)
             e.PreventDefault()
             e.StopPropagation()
             return true
@@ -1363,7 +1363,7 @@ internal class TreeViewCell : Cell[TreeView] {
             if let explicit = props.SelectionMode {
                 return explicit
             }
-            if props.SelectedIds != nil || !props.OnSelectionChange.IsEmpty {
+            if props.SelectedIds != nil || props.OnSelectionChange != nil {
                 return SelectionMode.Multiple
             }
             return SelectionMode.Single

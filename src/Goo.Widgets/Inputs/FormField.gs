@@ -83,7 +83,7 @@ public data struct FormField {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root container.
+    /// Gets an optional style override applied through Element.Style on the root container.
     public prop Style Style? {
         get -> style;
         init -> style = value
@@ -101,12 +101,12 @@ public data struct FormField {
             Handle: handle,
             DefaultStyle: tokens.FormFieldDefault,
             Class: className,
-            BasedOn: style,
+            Style: style,
         }
 
         if let labelText = label {
             let focusTarget = labelFor
-            var onLabelClick Callback = Callback.Empty
+            var onLabelClick Action? = nil
             if let target = focusTarget {
                 onLabelClick = () -> {
                     let _ = target.Focus()

@@ -12,7 +12,7 @@ public data struct IconButton {
     private var active bool
     private var loading bool
     private var disabled bool
-    private var onClick Callback
+    private var onClick Action?
     private var accessibilityName string?
     private var className string?
     private var style Style?
@@ -24,7 +24,7 @@ public data struct IconButton {
     public init(
         icon Blob,
         accessibilityName string,
-        onClick Callback = default(Callback),
+        onClick Action? = nil,
         variant ButtonVariant = ButtonVariant.Ghost
     ) {
         this.icon = icon
@@ -74,7 +74,7 @@ public data struct IconButton {
         init -> disabled = value
     }
     /// Gets or initializes the callback invoked when the button is activated.
-    public prop OnClick Callback {
+    public prop OnClick Action? {
         get -> onClick;
         init -> onClick = value
     }
@@ -111,9 +111,9 @@ public data struct IconButton {
             Handle: handle,
             DefaultStyle: tokens.IconButtonDefault(int32(resolvedVariant), active),
             Class: mergedClass,
-            BasedOn: tokens.IconButtonLayout(density, clearShadow),
+            Style: tokens.IconButtonLayout(density, clearShadow),
             Disabled: effectiveDisabled,
-            OnClick: effectiveDisabled ? Callback.Empty : onClick,
+            OnClick: effectiveDisabled ? nil : onClick,
             Cursor: effectiveDisabled ? Cursor.Default : Cursor.Pointer,
             Accessibility: Accessibility{
                 Role: AccessibilityRole.Button,
@@ -123,7 +123,7 @@ public data struct IconButton {
             },
         }
         if let s = style {
-            root.BasedOn = s
+            root.Style = s
         }
         if loading {
             root.Children.Add(Spinner{Key: "loading", Size: 16.0}.Build())

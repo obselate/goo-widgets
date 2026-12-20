@@ -234,42 +234,42 @@ public data struct DataGrid[TRow] {
 
     private var sorts IReadOnlyList[DataGridSortColumn]?
     private var multiSort bool
-    private var onSortChange Callback[IReadOnlyList[DataGridSortColumn]]
+    private var onSortChange Action[IReadOnlyList[DataGridSortColumn]]?
 
     private var columnWidths IReadOnlyDictionary[string, float64]?
-    private var onColumnWidthsChange Callback[IReadOnlyDictionary[string, float64]]
-    private var onColumnWidthsCommit Callback[IReadOnlyDictionary[string, float64]]
+    private var onColumnWidthsChange Action[IReadOnlyDictionary[string, float64]]?
+    private var onColumnWidthsCommit Action[IReadOnlyDictionary[string, float64]]?
     private var fitColumnsToViewport bool
     private var virtualizeColumns bool
     private var pinnedColumns IReadOnlyList[string]?
     private var columnOrder IReadOnlyList[string]?
-    private var onColumnOrderChange Callback[IReadOnlyList[string]]
+    private var onColumnOrderChange Action[IReadOnlyList[string]]?
 
     private var selectionMode SelectionMode?
     private var showSelectionColumn bool
     private var selectedId string?
     private var selectedIds IReadOnlyList[string]?
     private var allSelected bool
-    private var onSelect Callback[string]
-    private var onSelectionChange Callback[IReadOnlyList[string]]
-    private var onSelectAll Callback
-    private var onCopy Callback
+    private var onSelect Action[string]?
+    private var onSelectionChange Action[IReadOnlyList[string]]?
+    private var onSelectAll Action?
+    private var onCopy Action?
     private var activeCell DataGridCellAddress?
-    private var onActiveCellChange Callback[DataGridCellAddress]
-    private var onRowClick Callback[string]
-    private var onRowInvoke Callback[string]
+    private var onActiveCellChange Action[DataGridCellAddress]?
+    private var onRowClick Action[string]?
+    private var onRowInvoke Action[string]?
 
     private var rowDetail Func[TRow, Blob?]?
     private var expandedIds IReadOnlyList[string]?
-    private var onExpandedIdsChange Callback[IReadOnlyList[string]]
+    private var onExpandedIdsChange Action[IReadOnlyList[string]]?
     private var expandedGroupIds IReadOnlyList[string]?
-    private var onExpandedGroupIdsChange Callback[IReadOnlyList[string]]
+    private var onExpandedGroupIdsChange Action[IReadOnlyList[string]]?
     private var rowHeader Func[TRow, Blob]?
 
     private var canEdit Func[TRow, DataGridColumn[TRow], bool]?
     private var validateEdit Func[DataGridCellEdit, string?]?
-    private var onCellCommit Callback[DataGridCellEdit]
-    private var onEditCancel Callback[DataGridCellAddress]
+    private var onCellCommit Action[DataGridCellEdit]?
+    private var onEditCancel Action[DataGridCellAddress]?
     private var editTrigger DataGridEditTrigger
     private var showRowHover bool?
 
@@ -400,7 +400,7 @@ public data struct DataGrid[TRow] {
     }
 
     /// Gets or initializes the callback invoked with the next sort order when a sortable header is activated.
-    public prop OnSortChange Callback[IReadOnlyList[DataGridSortColumn]] {
+    public prop OnSortChange Action[IReadOnlyList[DataGridSortColumn]]? {
         get -> onSortChange;
         init -> onSortChange = value
     }
@@ -412,13 +412,13 @@ public data struct DataGrid[TRow] {
     }
 
     /// Gets or initializes the callback invoked with updated column widths during a column resize.
-    public prop OnColumnWidthsChange Callback[IReadOnlyDictionary[string, float64]] {
+    public prop OnColumnWidthsChange Action[IReadOnlyDictionary[string, float64]]? {
         get -> onColumnWidthsChange;
         init -> onColumnWidthsChange = value
     }
 
     /// Gets or initializes the callback invoked with final column widths when a column resize commits.
-    public prop OnColumnWidthsCommit Callback[IReadOnlyDictionary[string, float64]] {
+    public prop OnColumnWidthsCommit Action[IReadOnlyDictionary[string, float64]]? {
         get -> onColumnWidthsCommit;
         init -> onColumnWidthsCommit = value
     }
@@ -448,7 +448,7 @@ public data struct DataGrid[TRow] {
     }
 
     /// Gets or initializes the callback invoked with the next column order after a drag or keyboard reorder.
-    public prop OnColumnOrderChange Callback[IReadOnlyList[string]] {
+    public prop OnColumnOrderChange Action[IReadOnlyList[string]]? {
         get -> onColumnOrderChange;
         init -> onColumnOrderChange = value
     }
@@ -484,25 +484,25 @@ public data struct DataGrid[TRow] {
     }
 
     /// Gets or initializes the callback invoked with the primary selected row identifier.
-    public prop OnSelect Callback[string] {
+    public prop OnSelect Action[string]? {
         get -> onSelect;
         init -> onSelect = value
     }
 
     /// Gets or initializes the callback invoked with the next set of selected row identifiers.
-    public prop OnSelectionChange Callback[IReadOnlyList[string]] {
+    public prop OnSelectionChange Action[IReadOnlyList[string]]? {
         get -> onSelectionChange;
         init -> onSelectionChange = value
     }
 
     /// Gets or initializes the callback invoked on Ctrl+A in multiple-selection mode for lazy sources.
-    public prop OnSelectAll Callback {
+    public prop OnSelectAll Action? {
         get -> onSelectAll;
         init -> onSelectAll = value
     }
 
     /// Gets or initializes the callback invoked on Ctrl+C or Ctrl+Insert.
-    public prop OnCopy Callback {
+    public prop OnCopy Action? {
         get -> onCopy;
         init -> onCopy = value
     }
@@ -514,19 +514,19 @@ public data struct DataGrid[TRow] {
     }
 
     /// Gets or initializes the callback invoked when keyboard or pointer navigation changes the active cell.
-    public prop OnActiveCellChange Callback[DataGridCellAddress] {
+    public prop OnActiveCellChange Action[DataGridCellAddress]? {
         get -> onActiveCellChange;
         init -> onActiveCellChange = value
     }
 
     /// Gets or initializes the callback invoked when a row is clicked.
-    public prop OnRowClick Callback[string] {
+    public prop OnRowClick Action[string]? {
         get -> onRowClick;
         init -> onRowClick = value
     }
 
     /// Gets or initializes the callback invoked when a row is activated via double-click, Enter, or accessibility action.
-    public prop OnRowInvoke Callback[string] {
+    public prop OnRowInvoke Action[string]? {
         get -> onRowInvoke;
         init -> onRowInvoke = value
     }
@@ -544,7 +544,7 @@ public data struct DataGrid[TRow] {
     }
 
     /// Gets or initializes the callback invoked with the next list of expanded row identifiers.
-    public prop OnExpandedIdsChange Callback[IReadOnlyList[string]] {
+    public prop OnExpandedIdsChange Action[IReadOnlyList[string]]? {
         get -> onExpandedIdsChange;
         init -> onExpandedIdsChange = value
     }
@@ -556,7 +556,7 @@ public data struct DataGrid[TRow] {
     }
 
     /// Gets or initializes the callback invoked with the next list of expanded group identifiers.
-    public prop OnExpandedGroupIdsChange Callback[IReadOnlyList[string]] {
+    public prop OnExpandedGroupIdsChange Action[IReadOnlyList[string]]? {
         get -> onExpandedGroupIdsChange;
         init -> onExpandedGroupIdsChange = value
     }
@@ -580,13 +580,13 @@ public data struct DataGrid[TRow] {
     }
 
     /// Gets or initializes the callback invoked when a cell edit passes validation and commits.
-    public prop OnCellCommit Callback[DataGridCellEdit] {
+    public prop OnCellCommit Action[DataGridCellEdit]? {
         get -> onCellCommit;
         init -> onCellCommit = value
     }
 
     /// Gets or initializes the callback invoked when an in-progress cell edit is cancelled.
-    public prop OnEditCancel Callback[DataGridCellAddress] {
+    public prop OnEditCancel Action[DataGridCellAddress]? {
         get -> onEditCancel;
         init -> onEditCancel = value
     }
@@ -932,7 +932,7 @@ internal partial class DataGridCell[TRow] : Cell[DataGrid[TRow]], IDisposable {
         }
 
         selectionMode = ResolveSelectionMode(props)
-        hasSelectionHandler = !props.OnSelectionChange.IsEmpty || !props.OnSelect.IsEmpty
+        hasSelectionHandler = props.OnSelectionChange != nil || props.OnSelect != nil
 
         let inputColumns = props.Columns
         let rawColumns = if let list = inputColumns {
@@ -1155,7 +1155,7 @@ internal partial class DataGridCell[TRow] : Cell[DataGrid[TRow]], IDisposable {
         if EffectiveRowCount == 0 {
             let emptyView = props.EmptyContent ??
                 Text{Content: "No rows", DefaultStyle: tokens.MutedTextDefault, Class: "muted",}
-            body = Container{
+            let emptyBody = Container{
                 OverflowY: Overflow.Scroll,
                 Container{
                     Width: Math.Max(tableWidth, Math.Max(0.0, available - verticalGutter)),
@@ -1171,6 +1171,13 @@ internal partial class DataGridCell[TRow] : Cell[DataGrid[TRow]], IDisposable {
                     },
                 },
             }
+            if let sx = props.ScrollbarX {
+                emptyBody.ScrollbarX = sx
+            }
+            if let sy = props.ScrollbarY {
+                emptyBody.ScrollbarY = sy
+            }
+            body = emptyBody
         } else {
             let source = VirtualRowsSource[TRow](
                 rows,
@@ -1194,21 +1201,22 @@ internal partial class DataGridCell[TRow] : Cell[DataGrid[TRow]], IDisposable {
             source.Identity = props.RowAt
             source.ContentWidth = tableWidth
             virtualRows = source
-            body = Virtual{
+            let virtualBody = Virtual{
                 Source: source,
                 OverflowY: Overflow.Scroll,
                 Accessibility: Accessibility{Role: AccessibilityRole.None},
             }
+            if let sx = props.ScrollbarX {
+                virtualBody.ScrollbarX = sx
+            }
+            if let sy = props.ScrollbarY {
+                virtualBody.ScrollbarY = sy
+            }
+            body = virtualBody
         }
         body.Key = "body"
         body.Handle = viewport
         body.OverflowX = Overflow.Scroll
-        if let sx = props.ScrollbarX {
-            body.ScrollbarX = sx
-        }
-        if let sy = props.ScrollbarY {
-            body.ScrollbarY = sy
-        }
         body.Width = Length.Percent(100.0)
         body.FlexGrow = 1.0
         body.FlexBasis = 0.0
@@ -1236,18 +1244,18 @@ internal partial class DataGridCell[TRow] : Cell[DataGrid[TRow]], IDisposable {
             OverflowX: Overflow.Scroll,
             OverflowY: Overflow.Hidden,
             ScrollbarX: Scrollbar.Hidden,
-            OnFocus: Callback[FocusEvent](
+            OnFocus: 
                 (e FocusEvent) -> {
                     e.StopPropagation()
                     SkipRebuild()
                 }
-            ),
-            OnBlur: Callback[FocusEvent](
+            ,
+            OnBlur: 
                 (e FocusEvent) -> {
                     e.StopPropagation()
                     SkipRebuild()
                 }
-            ),
+            ,
             canvas,
         }
 
@@ -1255,7 +1263,7 @@ internal partial class DataGridCell[TRow] : Cell[DataGrid[TRow]], IDisposable {
             Handle: rootHandle,
             DefaultStyle: tokens.DataGridRootDefault,
             Class: WidgetStyles.MergeClass("panel", props.Class),
-            BasedOn: props.Style,
+            Style: props.Style,
             FlexDirection: FlexDirection.Column,
             Disabled: props.Disabled,
             Focusable: !props.Disabled,
@@ -1289,14 +1297,14 @@ internal partial class DataGridCell[TRow] : Cell[DataGrid[TRow]], IDisposable {
             pointerFocus = false
             return KeyDown(e)
         }
-        root.OnPointerDown = Callback[PointerEvent](
+        root.OnPointerDown = 
             (_ PointerEvent) -> {
                 pointerFocus = true
                 SkipRebuild()
             }
-        )
-        if !props.OnCellCommit.IsEmpty {
-            root.OnTextInput = Callback[string](
+        
+        if props.OnCellCommit != nil {
+            root.Ime = TextIme(
                 (text string) -> {
                     if editSession == nil && activeId != nil && text.Length > 0 && !Char.IsControl(text[0]) {
                         if !BeginEdit(activeId!!, activeColumn, text) {
@@ -1308,7 +1316,7 @@ internal partial class DataGridCell[TRow] : Cell[DataGrid[TRow]], IDisposable {
                 }
             )
         }
-        root.OnFocus = Callback[FocusEvent](
+        root.OnFocus = 
             (_ FocusEvent) -> {
                 hasFocus = true
                 if !pointerFocus {
@@ -1316,14 +1324,14 @@ internal partial class DataGridCell[TRow] : Cell[DataGrid[TRow]], IDisposable {
                 }
                 SkipRebuild()
             }
-        )
-        root.OnBlur = Callback[FocusEvent](
+        
+        root.OnBlur = 
             (_ FocusEvent) -> {
                 hasFocus = false
                 pointerFocus = false
                 SkipRebuild()
             }
-        )
+        
 
         var activeDescendant ElementHandle? = nil
         if editSession == nil {
@@ -1363,10 +1371,10 @@ internal partial class DataGridCell[TRow] : Cell[DataGrid[TRow]], IDisposable {
                 }
                 return mode
             }
-            if props.SelectedIds != nil || !props.OnSelectionChange.IsEmpty || props.ShowSelectionColumn {
+            if props.SelectedIds != nil || props.OnSelectionChange != nil || props.ShowSelectionColumn {
                 return SelectionMode.Multiple
             }
-            if props.SelectedId != nil || !props.OnSelect.IsEmpty {
+            if props.SelectedId != nil || props.OnSelect != nil {
                 return SelectionMode.Single
             }
             return SelectionMode.None

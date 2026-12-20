@@ -10,9 +10,9 @@ public data struct Calendar {
     private var key string?
     private var handle ElementHandle?
     private var value DateOnly?
-    private var onChange Callback[DateOnly]
+    private var onChange Action[DateOnly]?
     private var month DateOnly?
-    private var onMonthChange Callback[DateOnly]
+    private var onMonthChange Action[DateOnly]?
     private var minimum DateOnly?
     private var maximum DateOnly?
     private var isDateDisabled Func[DateOnly, bool]?
@@ -24,7 +24,7 @@ public data struct Calendar {
     private var density Density
     private var readOnly bool
     private var disabled bool
-    private var onEscape Callback
+    private var onEscape Action?
     private var accessibilityName string?
     private var className string?
     private var style Style?
@@ -35,7 +35,7 @@ public data struct Calendar {
     public init() { }
 
     /// Creates a calendar with a selected date, optional selection callback, and optional visible month.
-    public init(value DateOnly?, onChange Callback[DateOnly] = default(Callback[DateOnly]), month DateOnly? = nil) {
+    public init(value DateOnly?, onChange Action[DateOnly]? = nil, month DateOnly? = nil) {
         this.value = value
         this.onChange = onChange
         this.month = month
@@ -57,7 +57,7 @@ public data struct Calendar {
         init -> this.value = value
     }
     /// Gets the callback invoked with the chosen civil date after activation.
-    public prop OnChange Callback[DateOnly] {
+    public prop OnChange Action[DateOnly]? {
         get -> onChange;
         init -> onChange = value
     }
@@ -67,7 +67,7 @@ public data struct Calendar {
         init -> month = value
     }
     /// Gets the callback invoked with the first day of the newly visible month after navigation.
-    public prop OnMonthChange Callback[DateOnly] {
+    public prop OnMonthChange Action[DateOnly]? {
         get -> onMonthChange;
         init -> onMonthChange = value
     }
@@ -127,7 +127,7 @@ public data struct Calendar {
         init -> disabled = value
     }
     /// Gets the callback invoked when Escape is pressed inside the calendar.
-    public prop OnEscape Callback {
+    public prop OnEscape Action? {
         get -> onEscape;
         init -> onEscape = value
     }
@@ -141,17 +141,17 @@ public data struct Calendar {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root container.
+    /// Gets an optional style override applied through Element.Style on the root container.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets an optional style override applied through BasedOn on the header navigation row.
+    /// Gets an optional style override applied through Element.Style on the header navigation row.
     public prop HeaderStyle Style? {
         get -> headerStyle;
         init -> headerStyle = value
     }
-    /// Gets an optional style override applied through BasedOn on each day button.
+    /// Gets an optional style override applied through Element.Style on each day button.
     public prop DayStyle Style? {
         get -> dayStyle;
         init -> dayStyle = value
@@ -273,7 +273,7 @@ internal class CalendarCell : Cell[Calendar], IDisposable {
             Width: Length.Percent(100.0),
             AlignItems: AlignItems.Center,
             Gap: tokens.ControlGap,
-            BasedOn: props.HeaderStyle,
+            Style: props.HeaderStyle,
             OnFocus: (e FocusEvent) -> e.StopPropagation(),
             IconButton{
                 Key: "previous",
@@ -285,7 +285,7 @@ internal class CalendarCell : Cell[Calendar], IDisposable {
                 Variant: ButtonVariant.Ghost,
                 Density: props.Density,
                 Disabled: !canMoveMonth(-1),
-                OnClick: Callback(() -> moveMonth(-1)),
+                OnClick: () -> moveMonth(-1),
             }.Build(),
             Text{
                 Key: "month",
@@ -312,7 +312,7 @@ internal class CalendarCell : Cell[Calendar], IDisposable {
                 Variant: ButtonVariant.Ghost,
                 Density: props.Density,
                 Disabled: !canMoveMonth(1),
-                OnClick: Callback(() -> moveMonth(1)),
+                OnClick: () -> moveMonth(1),
             }.Build(),
         }
 
@@ -403,7 +403,7 @@ internal class CalendarCell : Cell[Calendar], IDisposable {
             Handle: props.Handle ?? rootHandle,
             DefaultStyle: tokens.CalendarRootDefault,
             Class: WidgetStyles.MergeClass("panel", props.Class),
-            BasedOn: props.Style,
+            Style: props.Style,
             Disabled: props.Disabled,
             Focusable: !props.Disabled,
             TabStop: activeDate == nil && !props.Disabled,
@@ -438,7 +438,7 @@ internal class CalendarCell : Cell[Calendar], IDisposable {
             Handle: handleFor(date),
             DefaultStyle: tokens.CalendarDayDefault(isSelected, isToday, !inCurrentMonth),
             Class: isSelected ? "selected" : "ghost",
-            BasedOn: tokens.CalendarDayLayout(props.Density),
+            Style: tokens.CalendarDayLayout(props.Density),
             FlexGrow: 1.0,
             FlexBasis: 0.0,
             MinWidth: 0.0,
@@ -446,7 +446,7 @@ internal class CalendarCell : Cell[Calendar], IDisposable {
             Focusable: !dayDisabled,
             TabStop: isActive && !dayDisabled,
             Cursor: interactive ? Cursor.Pointer : Cursor.Default,
-            OnClick: interactive ? Callback(() -> selectDate(date)) : Callback.Empty,
+            OnClick: interactive ? () -> selectDate(date) : nil,
             OnFocus: (e FocusEvent) -> onDayFocus(date, e),
             OnBlur: (_ FocusEvent) -> onDayBlur(date),
             Accessibility: Accessibility{
@@ -458,7 +458,7 @@ internal class CalendarCell : Cell[Calendar], IDisposable {
             Text{Content: date.Day.ToString(culture)},
         }
         if let customDayStyle = props.DayStyle {
-            button.BasedOn = customDayStyle
+            button.Style = customDayStyle
         }
         return button
     }
@@ -586,7 +586,7 @@ internal class CalendarCell : Cell[Calendar], IDisposable {
     private func showMonth(target DateOnly) {
         let normalized = startOfMonth(target)
         ownedMonth = normalized
-        Props.OnMonthChange.Invoke(normalized)
+        Dispatch(Props.OnMonthChange, normalized)
         Rebuild()
     }
 
@@ -610,7 +610,7 @@ internal class CalendarCell : Cell[Calendar], IDisposable {
         if startOfMonth(date) != visibleMonth {
             showMonth(date)
         }
-        Props.OnChange.Invoke(date)
+        Dispatch(Props.OnChange, date)
     }
 
     private func handleKeyDown(e KeyEvent) bool {
@@ -618,11 +618,11 @@ internal class CalendarCell : Cell[Calendar], IDisposable {
             return false
         }
         if e.Key == Key.Escape {
-            if !Props.OnEscape.IsEmpty {
+            if Props.OnEscape != nil {
                 e.PreventDefault()
                 e.StopPropagation()
                 if !e.Repeat {
-                    Props.OnEscape.Invoke()
+                    Dispatch(Props.OnEscape)
                 }
                 return true
             }

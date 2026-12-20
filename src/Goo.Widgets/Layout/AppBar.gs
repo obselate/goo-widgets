@@ -70,7 +70,7 @@ public data struct AppBar {
         get -> className;
         init -> className = value
     }
-    /// Gets or initializes the style override applied through BasedOn on the bar root.
+    /// Gets or initializes the style override applied through Element.Style on the bar root.
     public prop Style Style? {
         get -> style;
         init -> style = value
@@ -85,7 +85,7 @@ public data struct AppBar {
             Handle: handle,
             DefaultStyle: tokens.AppBarDefault,
             Class: WidgetStyles.MergeClass("panel", className),
-            BasedOn: style,
+            Style: style,
             Accessibility: Accessibility{Role: AccessibilityRole.Group, Name: accessibilityName ?? title ?? ""},
         }
         if let leadingSlot = leading {

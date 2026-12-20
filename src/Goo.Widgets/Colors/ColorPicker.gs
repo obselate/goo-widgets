@@ -18,9 +18,9 @@ public data struct ColorPicker {
     private var density Density
     private var readOnly bool
     private var disabled bool
-    private var onChange Callback[Color]
-    private var onCommit Callback[Color]
-    private var onModeChange Callback[ColorMode]
+    private var onChange Action[Color]?
+    private var onCommit Action[Color]?
+    private var onModeChange Action[ColorMode]?
     private var accessibilityName string?
     private var className string?
     private var style Style?
@@ -32,7 +32,7 @@ public data struct ColorPicker {
     public init() { }
 
     /// Creates a color picker with an initial color, optional change callback, and optional color model.
-    public init(value Color, onChange Callback[Color] = default(Callback[Color]), mode ColorMode? = nil) {
+    public init(value Color, onChange Action[Color]? = nil, mode ColorMode? = nil) {
         this.value = value
         this.onChange = onChange
         this.mode = mode
@@ -99,17 +99,17 @@ public data struct ColorPicker {
         init -> disabled = value
     }
     /// Gets the callback invoked with preview colors during pointer, keyboard, or text input.
-    public prop OnChange Callback[Color] {
+    public prop OnChange Action[Color]? {
         get -> onChange;
         init -> onChange = value
     }
     /// Gets the callback invoked when a color selection is committed.
-    public prop OnCommit Callback[Color] {
+    public prop OnCommit Action[Color]? {
         get -> onCommit;
         init -> onCommit = value
     }
     /// Gets the callback invoked when the user switches the color model.
-    public prop OnModeChange Callback[ColorMode] {
+    public prop OnModeChange Action[ColorMode]? {
         get -> onModeChange;
         init -> onModeChange = value
     }
@@ -123,22 +123,22 @@ public data struct ColorPicker {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root container.
+    /// Gets an optional style override applied through Element.Style on the root container.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets an optional style override applied through BasedOn on the interactive wheel.
+    /// Gets an optional style override applied through Element.Style on the interactive wheel.
     public prop WheelStyle Style? {
         get -> wheelStyle;
         init -> wheelStyle = value
     }
-    /// Gets an optional style override applied through BasedOn on the tone and alpha sliders.
+    /// Gets an optional style override applied through Element.Style on the tone and alpha sliders.
     public prop SliderStyle Style? {
         get -> sliderStyle;
         init -> sliderStyle = value
     }
-    /// Gets an optional style override applied through BasedOn on the preview color swatch.
+    /// Gets an optional style override applied through Element.Style on the preview color swatch.
     public prop SwatchStyle Style? {
         get -> swatchStyle;
         init -> swatchStyle = value
@@ -239,7 +239,7 @@ internal class ColorPickerCell : Cell[ColorPicker], IDisposable {
             Handle: props.Handle,
             DefaultStyle: tokens.ColorPickerRootDefault,
             Class: props.Class,
-            BasedOn: props.Style,
+            Style: props.Style,
         }
         if props.WheelSize != nil {
             root.Width = wheelSize
@@ -255,7 +255,7 @@ internal class ColorPickerCell : Cell[ColorPicker], IDisposable {
                         ToggleOption("oklch", "OKLCH"),
                     },
                     SelectedId: modeId(currentMode),
-                    OnSelect: Callback[string]((id string) -> selectModeById(id)),
+                    OnSelect: (id string) -> selectModeById(id),
                     Variant: ToggleGroupVariant.Segmented,
                     Stretch: true,
                     Density: props.Density,
@@ -278,12 +278,12 @@ internal class ColorPickerCell : Cell[ColorPicker], IDisposable {
                 ReadOnly: props.ReadOnly,
                 Disabled: props.Disabled,
                 AccessibilityName: currentMode == ColorMode.Hsv ? "Color value" : "Color lightness",
-                OnChange: Callback[float64]((next float64) -> toneChanged(next)),
-                OnCommit: Callback[float64]((next float64) -> toneCommitted(next)),
+                OnChange: (next float64) -> toneChanged(next),
+                OnCommit: (next float64) -> toneCommitted(next),
                 Style: props.SliderStyle,
                 TrackStyle: Style{BackgroundGradient: toneGradient()},
                 FillStyle: Style{BackgroundColor: Color.Transparent},
-                ThumbStyle: Style{BackgroundColor: currentColor.WithAlpha(uint8(255)), BorderColor: tokens.Text},
+                ThumbStyle: Style{BackgroundColor: currentColor.WithAlphaByte(uint8(255)), BorderColor: tokens.Text},
             }.Build()
         )
 
@@ -299,8 +299,8 @@ internal class ColorPickerCell : Cell[ColorPicker], IDisposable {
                     ReadOnly: props.ReadOnly,
                     Disabled: props.Disabled,
                     AccessibilityName: "Alpha",
-                    OnChange: Callback[float64]((next float64) -> alphaChanged(next)),
-                    OnCommit: Callback[float64]((next float64) -> alphaCommitted(next)),
+                    OnChange: (next float64) -> alphaChanged(next),
+                    OnCommit: (next float64) -> alphaCommitted(next),
                     Style: props.SliderStyle,
                     TrackStyle: Style{BackgroundGradient: alphaGradient()},
                     FillStyle: Style{BackgroundColor: Color.Transparent},
@@ -335,7 +335,7 @@ internal class ColorPickerCell : Cell[ColorPicker], IDisposable {
             Width: markerSize,
             Height: markerSize,
             BorderRadius: markerSize * 0.5,
-            BackgroundColor: currentColor.WithAlpha(uint8(255)),
+            BackgroundColor: currentColor.WithAlphaByte(uint8(255)),
             Accessibility: Accessibility{Hidden: true},
         }
         let valueText = Math.Round(hue).ToString(CultureInfo.InvariantCulture)
@@ -360,7 +360,7 @@ internal class ColorPickerCell : Cell[ColorPicker], IDisposable {
             Focusable: !props.Disabled,
             HitTestSelf: !props.Disabled,
             Opacity: props.Disabled ? tokens.DisabledOpacity : 1.0,
-            BasedOn: props.WheelStyle,
+            Style: props.WheelStyle,
             OnPointerDrag: (e PointerDragEvent) -> drag(e),
             OnKeyDown: (e KeyEvent) -> handleWheelKey(e),
             Accessibility: Accessibility{
@@ -399,7 +399,7 @@ internal class ColorPickerCell : Cell[ColorPicker], IDisposable {
             Key: "color-preview-swatch",
             DefaultStyle: tokens.ColorSwatchDefault,
             BackgroundColor: currentColor,
-            BasedOn: props.SwatchStyle,
+            Style: props.SwatchStyle,
             Accessibility: Accessibility{Role: AccessibilityRole.Image, Name: "Selected color ${hexLabel}"},
         }
         let hexEntry = TextEntry{
@@ -415,11 +415,11 @@ internal class ColorPickerCell : Cell[ColorPicker], IDisposable {
             ReadOnly: props.ReadOnly,
             Focusable: !props.Disabled,
             OnChange: props.Disabled || props.ReadOnly
-            ? Callback[string].Empty
-            : Callback[string]((text string) -> onHexChange(text)),
+            ? nil
+            : (text string) -> onHexChange(text),
             OnSubmit: props.Disabled || props.ReadOnly
-            ? Callback[string].Empty
-            : Callback[string]((_ string) -> commitHex()),
+            ? nil
+            : (_ string) -> commitHex(),
             OnBlur: (_ FocusEvent) -> commitHex(),
             Accessibility: Accessibility{
                 Role: AccessibilityRole.TextInput,
@@ -429,7 +429,7 @@ internal class ColorPickerCell : Cell[ColorPicker], IDisposable {
             },
         }
         if props.Density != Density.Standard {
-            hexEntry.BasedOn = tokens.EntryDensityLayout(props.Density)
+            hexEntry.Style = tokens.EntryDensityLayout(props.Density)
         }
         return Row{
             Key: "color-preview",
@@ -470,7 +470,7 @@ internal class ColorPickerCell : Cell[ColorPicker], IDisposable {
         }
         currentMode = next
         readCoordinates(currentColor)
-        Props.OnModeChange.Invoke(next)
+        Dispatch(Props.OnModeChange, next)
         Rebuild()
     }
 
@@ -502,10 +502,10 @@ internal class ColorPickerCell : Cell[ColorPicker], IDisposable {
         if next != currentColor {
             currentColor = next
             syncHex(Props.ShowAlpha)
-            Props.OnChange.Invoke(next)
+            Dispatch(Props.OnChange, next)
         }
         if commit {
-            Props.OnCommit.Invoke(currentColor)
+            Dispatch(Props.OnCommit, currentColor)
         }
     }
 
@@ -527,13 +527,13 @@ internal class ColorPickerCell : Cell[ColorPicker], IDisposable {
     }
 
     private func alphaChanged(value float64) {
-        let next = currentColor.WithAlpha(Math.Clamp(value, 0.0, 1.0))
+        let next = currentColor.WithOpacity(Math.Clamp(value, 0.0, 1.0))
         applyColor(next, false)
         Rebuild()
     }
 
     private func alphaCommitted(value float64) {
-        let next = currentColor.WithAlpha(Math.Clamp(value, 0.0, 1.0))
+        let next = currentColor.WithOpacity(Math.Clamp(value, 0.0, 1.0))
         applyColor(next, true)
         Rebuild()
     }
@@ -571,8 +571,8 @@ internal class ColorPickerCell : Cell[ColorPicker], IDisposable {
         currentColor = next
         readCoordinates(currentColor)
         syncHex(Props.ShowAlpha)
-        Props.OnChange.Invoke(currentColor)
-        Props.OnCommit.Invoke(currentColor)
+        Dispatch(Props.OnChange, currentColor)
+        Dispatch(Props.OnCommit, currentColor)
         Rebuild()
     }
 
@@ -668,7 +668,7 @@ internal class ColorPickerCell : Cell[ColorPicker], IDisposable {
 
     private func alphaGradient() LinearGradient -> LinearGradient(
         90.0,
-        GradientStop(0.0, currentColor.WithAlpha(uint8(0))),
-        GradientStop(1.0, currentColor.WithAlpha(uint8(255)))
+        GradientStop(0.0, currentColor.WithAlphaByte(uint8(0))),
+        GradientStop(1.0, currentColor.WithAlphaByte(uint8(255)))
     )
 }

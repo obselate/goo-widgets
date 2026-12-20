@@ -115,7 +115,7 @@ internal class Wave2InteractiveCell : Cell {
 public open class Wave2WidgetTests {
     @Fact
     public func ActionButtonVariantsLoadingAndToggleButtonSemantics() {
-        let primary = (ActionButton("Save", Callback.Empty, ButtonVariant.Primary).Build() as Button)!!
+        let primary = (ActionButton("Save", nil, ButtonVariant.Primary).Build() as Button)!!
         Assert.Equal("primary", primary.Class)
         Assert.NotNull(primary.DefaultStyle)
         Assert.Null(primary.BackgroundColor)

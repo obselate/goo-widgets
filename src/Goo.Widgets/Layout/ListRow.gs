@@ -16,8 +16,8 @@ public data struct ListRow {
     private var selected bool
     private var density Density
     private var disabled bool
-    private var onClick Callback
-    private var onInvoke Callback
+    private var onClick Action?
+    private var onInvoke Action?
     private var accessibilityName string?
     private var className string?
     private var style Style?
@@ -26,7 +26,7 @@ public data struct ListRow {
     public init() { }
 
     /// Creates a list row with a title, optional caption, and optional click callback.
-    public init(title string, caption string? = nil, onClick Callback = default(Callback)) {
+    public init(title string, caption string? = nil, onClick Action? = nil) {
         this.title = title
         this.caption = caption
         this.onClick = onClick
@@ -88,12 +88,12 @@ public data struct ListRow {
         init -> disabled = value
     }
     /// Gets or initializes the callback invoked on click or Space activation.
-    public prop OnClick Callback {
+    public prop OnClick Action? {
         get -> onClick;
         init -> onClick = value
     }
     /// Gets or initializes the callback invoked on double-click or Enter activation.
-    public prop OnInvoke Callback {
+    public prop OnInvoke Action? {
         get -> onInvoke;
         init -> onInvoke = value
     }
@@ -107,7 +107,7 @@ public data struct ListRow {
         get -> className;
         init -> className = value
     }
-    /// Gets or initializes the style override applied through BasedOn on the row root.
+    /// Gets or initializes the style override applied through Element.Style on the row root.
     public prop Style Style? {
         get -> style;
         init -> style = value
@@ -132,13 +132,13 @@ internal class ListRowCell : Cell[ListRow] {
     protected override func Build() Blob {
         let tokens = WidgetStyles.Read()
         let props = Props
-        let interactive = !props.Disabled && (!props.OnClick.IsEmpty || !props.OnInvoke.IsEmpty)
+        let interactive = !props.Disabled && (props.OnClick != nil || props.OnInvoke != nil)
 
         let root = Row{
             Handle: props.Handle,
             DefaultStyle: tokens.ListRowDefault(props.Selected),
             Class: WidgetStyles.MergeClasses("row", props.Selected ? "selected" : nil, props.Class),
-            BasedOn: tokens.ListRowLayout(props.Density),
+            Style: tokens.ListRowLayout(props.Density),
             Disabled: props.Disabled,
             Focusable: interactive,
             Cursor: interactive ? Cursor.Pointer : Cursor.Default,
@@ -148,7 +148,7 @@ internal class ListRowCell : Cell[ListRow] {
             OnPointerUp: (e PointerEvent) -> handlePointerUp(e),
             OnFocus: (e FocusEvent) -> handleFocus(e),
             OnBlur: (e FocusEvent) -> handleBlur(e),
-            OnClick: interactive ? Callback(() -> handleClick()) : Callback.Empty,
+            OnClick: interactive ? () -> handleClick() : nil,
             OnKeyDown: (e KeyEvent) -> handleKeyDown(e),
             Accessibility: Accessibility{
                 Role: AccessibilityRole.ListItem,
@@ -157,7 +157,7 @@ internal class ListRowCell : Cell[ListRow] {
             },
         }
         if let s = props.Style {
-            root.BasedOn = s
+            root.Style = s
         }
 
         if let leading = props.Leading {
@@ -256,29 +256,29 @@ internal class ListRowCell : Cell[ListRow] {
         if pointerFromChild || Props.Disabled {
             return
         }
-        Props.OnClick.Invoke()
+        Dispatch(Props.OnClick)
         if lastClickCount == 2 {
-            Props.OnInvoke.Invoke()
+            Dispatch(Props.OnInvoke)
         }
     }
 
     private func handleKeyDown(e KeyEvent) bool {
-        if Props.Disabled || (Props.OnClick.IsEmpty && Props.OnInvoke.IsEmpty) || e.Modifiers.HasCtrl
+        if Props.Disabled || (Props.OnClick == nil && Props.OnInvoke == nil) || e.Modifiers.HasCtrl
         || e.Modifiers.HasAlt || e.Modifiers.HasSuper {
             return false
         }
         if e.Key == Key.Enter || e.Key == Key.KeypadEnter {
-            if !Props.OnInvoke.IsEmpty {
-                Props.OnInvoke.Invoke()
+            if Props.OnInvoke != nil {
+                Dispatch(Props.OnInvoke)
             } else {
-                Props.OnClick.Invoke()
+                Dispatch(Props.OnClick)
             }
             e.PreventDefault()
             e.StopPropagation()
             return true
         }
         if e.Key == Key.Space {
-            Props.OnClick.Invoke()
+            Dispatch(Props.OnClick)
             e.PreventDefault()
             e.StopPropagation()
             return true

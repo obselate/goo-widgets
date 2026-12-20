@@ -9,7 +9,7 @@ public data struct RatingControl {
     private var key string?
     private var handle ElementHandle?
     private var value float64
-    private var onChange Callback[float64]
+    private var onChange Action[float64]?
     private var maximum int32?
     private var step float64?
     private var density Density
@@ -24,7 +24,7 @@ public data struct RatingControl {
     public init() { }
 
     /// Creates a rating control with a value, an optional change callback, and a maximum star count.
-    public init(value float64, onChange Callback[float64] = default(Callback[float64]), maximum int32 = 5) {
+    public init(value float64, onChange Action[float64]? = nil, maximum int32 = 5) {
         this.value = value
         this.onChange = onChange
         this.maximum = maximum
@@ -46,7 +46,7 @@ public data struct RatingControl {
         init -> this.value = value
     }
     /// Gets the callback invoked with the requested rating after pointer, keyboard, or accessibility input.
-    public prop OnChange Callback[float64] {
+    public prop OnChange Action[float64]? {
         get -> onChange;
         init -> onChange = value
     }
@@ -90,7 +90,7 @@ public data struct RatingControl {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root container.
+    /// Gets an optional style override applied through Element.Style on the root container.
     public prop Style Style? {
         get -> style;
         init -> style = value
@@ -151,7 +151,7 @@ internal class RatingControlCell : Cell[RatingControl] {
             DefaultStyle: tokens.RatingRootDefault(props.Density),
             Width: float64(maximum) * height,
             Class: props.Class,
-            BasedOn: props.Style,
+            Style: props.Style,
             Disabled: props.Disabled,
             Focusable: !props.Disabled,
             Cursor: editable ? Cursor.Pointer : Cursor.Default,
@@ -242,7 +242,7 @@ internal class RatingControlCell : Cell[RatingControl] {
         }
         let selected = Math.Clamp(next, 0.0, float64(maximum))
         if selected != currentValue {
-            Props.OnChange.Invoke(selected)
+            Dispatch(Props.OnChange, selected)
         }
     }
 

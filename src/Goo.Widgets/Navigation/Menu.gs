@@ -14,13 +14,13 @@ public data struct MenuItem {
     private var separator bool
     private var disabled bool
     private var children IReadOnlyList[MenuItem]?
-    private var onClick Callback
+    private var onClick Action?
 
     /// Initializes an empty menu item.
     public init() { }
 
     /// Initializes a menu item with an identifier, visible label, optional activation callback, and optional shortcut hint.
-    public init(id string, label string, onClick Callback = default(Callback), shortcut string? = nil) {
+    public init(id string, label string, onClick Action? = nil, shortcut string? = nil) {
         this.id = id
         this.label = label
         this.onClick = onClick
@@ -68,7 +68,7 @@ public data struct MenuItem {
         init -> children = value
     }
     /// Gets or initializes the item-specific callback invoked on activation.
-    public prop OnClick Callback {
+    public prop OnClick Action? {
         get -> onClick;
         init -> onClick = value
     }
@@ -90,8 +90,8 @@ public data struct Menu {
     private var initialFocusId string?
     private var dismissOnActivate bool?
     private var items IReadOnlyList[MenuItem]?
-    private var onSelect Callback[string]
-    private var onOpenChange Callback[bool]
+    private var onSelect Action[string]?
+    private var onOpenChange Action[bool]?
     private var accessibilityName string?
     private var className string?
     private var style Style?
@@ -105,8 +105,8 @@ public data struct Menu {
         isOpen bool,
         anchor ElementHandle?,
         items IReadOnlyList[MenuItem],
-        onSelect Callback[string] = default(Callback[string]),
-        onOpenChange Callback[bool] = default(Callback[bool])
+        onSelect Action[string]? = nil,
+        onOpenChange Action[bool]? = nil
     ) {
         this.isOpen = isOpen
         this.anchor = anchor
@@ -161,12 +161,12 @@ public data struct Menu {
         init -> items = value
     }
     /// Gets or initializes the callback invoked with the activated leaf item identifier.
-    public prop OnSelect Callback[string] {
+    public prop OnSelect Action[string]? {
         get -> onSelect;
         init -> onSelect = value
     }
     /// Gets or initializes the callback invoked when the menu requests an open-state change.
-    public prop OnOpenChange Callback[bool] {
+    public prop OnOpenChange Action[bool]? {
         get -> onOpenChange;
         init -> onOpenChange = value
     }
@@ -276,13 +276,13 @@ internal class MenuCell : Cell[Menu] {
                     AccessibilityName: subName,
                     Content: subPanel,
                     Style: transparentPopoverStyle(),
-                    OnOpenChange: Callback[bool](
+                    OnOpenChange: 
                         (next bool) -> {
                             if !next {
                                 closeLevel(capturedDepth)
                             }
                         }
-                    ),
+                    ,
                 }.Build()
             )
             levelItems = children
@@ -312,13 +312,13 @@ internal class MenuCell : Cell[Menu] {
             Content: rootPanel,
             Overlays: menuOverlays,
             Style: transparentPopoverStyle(),
-            OnOpenChange: Callback[bool](
+            OnOpenChange: 
                 (next bool) -> {
                     if !next {
                         closeLevel(0)
                     }
                 }
-            ),
+            ,
         }.Build()
     }
 
@@ -395,7 +395,7 @@ internal class MenuCell : Cell[Menu] {
             Key: "panel-" + depth.ToString(),
             DefaultStyle: tokens.MenuPanelDefault,
             Class: Props.Class,
-            BasedOn: Props.Style,
+            Style: Props.Style,
             Accessibility: Accessibility{Role: AccessibilityRole.Menu, Name: name},
         }
 
@@ -425,15 +425,15 @@ internal class MenuCell : Cell[Menu] {
                 Handle: handles[itemId],
                 DefaultStyle: tokens.MenuItemDefault(isActive),
                 Class: WidgetStyles.MergeClass("row", isActive ? "selected" : nil),
-                BasedOn: tokens.MenuItemLayout(Density.Standard),
+                Style: tokens.MenuItemLayout(Density.Standard),
                 Disabled: item.Disabled,
                 Focusable: !item.Disabled,
                 TabStop: false,
                 Cursor: item.Disabled ? Cursor.Default : Cursor.Pointer,
-                OnClick: item.Disabled ? Callback.Empty : Callback(() -> activate(item, depth)),
+                OnClick: item.Disabled ? nil : () -> activate(item, depth),
                 OnFocus: item.Disabled
-                ? Callback[FocusEvent].Empty
-                : Callback[FocusEvent]((e FocusEvent) -> onItemFocus(itemId, depth, e)),
+                ? nil
+                : (e FocusEvent) -> onItemFocus(itemId, depth, e),
                 OnPointerEnter: (_ PointerEvent) -> onHover(item, depth),
                 OnKeyDown: (e KeyEvent) -> handleKey(levelItems, item, depth, e),
                 Accessibility: Accessibility{
@@ -447,7 +447,7 @@ internal class MenuCell : Cell[Menu] {
                 },
             }
             if let isStyle = Props.ItemStyle {
-                btn.BasedOn = isStyle
+                btn.Style = isStyle
             }
 
             if item.Checked == true {
@@ -638,16 +638,16 @@ internal class MenuCell : Cell[Menu] {
             openSubmenu(depth, item.Id, true)
             return
         }
-        item.OnClick.Invoke()
-        Props.OnSelect.Invoke(item.Id)
+        Dispatch(item.OnClick)
+        Dispatch(Props.OnSelect, item.Id)
         if Props.DismissOnActivate ?? true {
-            Props.OnOpenChange.Invoke(false)
+            Dispatch(Props.OnOpenChange, false)
         }
     }
 
     private func closeLevel(depth int32) {
         if depth == 0 {
-            Props.OnOpenChange.Invoke(false)
+            Dispatch(Props.OnOpenChange, false)
             return
         }
         let parentId = openPath.Count >= depth ? openPath[depth - 1] : ""

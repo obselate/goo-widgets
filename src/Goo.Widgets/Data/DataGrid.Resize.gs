@@ -7,7 +7,7 @@ import System.Globalization
 
 internal partial class DataGridCell[TRow] {
     private func CanResize(index int32) bool -> index >= 0 && index < columns.Length
-    && !Props.OnColumnWidthsChange.IsEmpty
+    && Props.OnColumnWidthsChange != nil
     && (!Props.FitColumnsToViewport || index < columns.Length - 1)
 
     private func ResizeMinimum(index int32) float64 {
@@ -65,9 +65,9 @@ internal partial class DataGridCell[TRow] {
             }
             lastWidth = requested
             lastWidths = resolved
-            Props.OnColumnWidthsChange.Invoke(resolved)
+            Dispatch(Props.OnColumnWidthsChange, resolved)
             if commit {
-                Props.OnColumnWidthsCommit.Invoke(resolved)
+                Dispatch(Props.OnColumnWidthsCommit, resolved)
             }
             return
         }
@@ -81,9 +81,9 @@ internal partial class DataGridCell[TRow] {
         resolved[id] = clamped
         lastWidth = clamped
         lastWidths = resolved
-        Props.OnColumnWidthsChange.Invoke(resolved)
+        Dispatch(Props.OnColumnWidthsChange, resolved)
         if commit {
-            Props.OnColumnWidthsCommit.Invoke(resolved)
+            Dispatch(Props.OnColumnWidthsCommit, resolved)
         }
     }
 
@@ -114,7 +114,7 @@ internal partial class DataGridCell[TRow] {
         } else if e.Phase == GesturePhase.Completed || e.Phase == GesturePhase.Canceled {
             if e.Phase == GesturePhase.Completed && resizeId != nil {
                 if let resolved = lastWidths {
-                    Props.OnColumnWidthsCommit.Invoke(resolved)
+                    Dispatch(Props.OnColumnWidthsCommit, resolved)
                 }
             }
             resizeId = nil

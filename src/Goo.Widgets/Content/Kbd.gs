@@ -125,7 +125,7 @@ public data struct Kbd {
             AlignItems: AlignItems.Center,
             Gap: tokens.Spacing,
             Class: className,
-            BasedOn: style,
+            Style: style,
             Accessibility: Accessibility{
                 Role: AccessibilityRole.Text,
                 Name: accessibilityName ?? String.Join(", ", labels),

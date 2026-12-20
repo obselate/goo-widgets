@@ -26,9 +26,9 @@ public data struct TextArea {
     private var inputOptions TextInputOptions?
     private var readOnly bool
     private var disabled bool
-    private var onChange Callback[string]
-    private var onSubmit Callback[string]
-    private var onCancel Callback
+    private var onChange Action[string]?
+    private var onSubmit Action[string]?
+    private var onCancel Action?
     private var accessibilityName string?
     private var className string?
     private var style Style?
@@ -38,7 +38,7 @@ public data struct TextArea {
     public init() { }
 
     /// Creates a text area with an optional controlled value, change callback, and placeholder.
-    public init(value string?, onChange Callback[string] = default(Callback[string]), placeholder string? = nil) {
+    public init(value string?, onChange Action[string]? = nil, placeholder string? = nil) {
         this.value = value
         this.onChange = onChange
         this.placeholder = placeholder
@@ -145,17 +145,17 @@ public data struct TextArea {
         init -> disabled = value
     }
     /// Gets the callback invoked when the document text changes.
-    public prop OnChange Callback[string] {
+    public prop OnChange Action[string]? {
         get -> onChange;
         init -> onChange = value
     }
     /// Gets the callback invoked on Enter when SubmitOnEnter is enabled.
-    public prop OnSubmit Callback[string] {
+    public prop OnSubmit Action[string]? {
         get -> onSubmit;
         init -> onSubmit = value
     }
     /// Gets the callback invoked when Escape is pressed outside an active composition.
-    public prop OnCancel Callback {
+    public prop OnCancel Action? {
         get -> onCancel;
         init -> onCancel = value
     }
@@ -169,12 +169,12 @@ public data struct TextArea {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root element.
+    /// Gets an optional style override applied through Element.Style on the root element.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets an optional style override applied through BasedOn on the inner text editor.
+    /// Gets an optional style override applied through Element.Style on the inner text editor.
     public prop EditorStyle Style? {
         get -> editorStyle;
         init -> editorStyle = value
@@ -295,16 +295,16 @@ internal class TextAreaCell : Cell[TextArea], IDisposable {
             },
         }
         if isInvalid {
-            editor.BasedOn = tokens.InvalidFieldOverride
+            editor.Style = tokens.InvalidFieldOverride
         }
         if props.MaximumRows == nil && !hasWrapper {
             editor.Class = props.Class
             if let s = props.Style {
-                editor.BasedOn = s
+                editor.Style = s
             }
         }
         if let es = props.EditorStyle {
-            editor.BasedOn = es
+            editor.Style = es
         }
 
         let control Blob = if let maxRows = props.MaximumRows {
@@ -318,7 +318,7 @@ internal class TextAreaCell : Cell[TextArea], IDisposable {
             if !hasWrapper {
                 growth.Class = props.Class
                 if let s = props.Style {
-                    growth.BasedOn = s
+                    growth.Style = s
                 }
             }
             growth
@@ -330,7 +330,7 @@ internal class TextAreaCell : Cell[TextArea], IDisposable {
             return control
         }
 
-        let root = Column{DefaultStyle: tokens.FormFieldDefault, Class: props.Class, BasedOn: props.Style,}
+        let root = Column{DefaultStyle: tokens.FormFieldDefault, Class: props.Class, Style: props.Style,}
 
         if let labelText = props.Label {
             let focusTarget = effectiveHandle
@@ -403,7 +403,7 @@ internal class TextAreaCell : Cell[TextArea], IDisposable {
             return
         }
         if let editorController = controller {
-            Props.OnChange.Invoke(editorController.Document.GetText())
+            Dispatch(Props.OnChange, editorController.Document.GetText())
         }
     }
 
@@ -417,15 +417,15 @@ internal class TextAreaCell : Cell[TextArea], IDisposable {
         && editorController.Composition == nil {
             e.PreventDefault()
             e.StopPropagation()
-            Props.OnSubmit.Invoke(editorController.Document.GetText())
+            Dispatch(Props.OnSubmit, editorController.Document.GetText())
             return true
         }
         if !Props.Disabled && e.Key == Key.Escape
         && !e.Modifiers.HasCtrl && !e.Modifiers.HasAlt && !e.Modifiers.HasSuper
-        && editorController.Composition == nil && !Props.OnCancel.IsEmpty {
+        && editorController.Composition == nil && Props.OnCancel != nil {
             e.PreventDefault()
             e.StopPropagation()
-            Props.OnCancel.Invoke()
+            Dispatch(Props.OnCancel)
             return true
         }
         return false

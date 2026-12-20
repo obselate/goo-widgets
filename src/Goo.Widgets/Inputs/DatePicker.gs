@@ -9,7 +9,7 @@ public data struct DatePicker {
     private var key string?
     private var handle ElementHandle?
     private var value DateOnly?
-    private var onChange Callback[DateOnly?]
+    private var onChange Action[DateOnly?]?
     private var minimum DateOnly?
     private var maximum DateOnly?
     private var isDateDisabled Func[DateOnly, bool]?
@@ -21,9 +21,9 @@ public data struct DatePicker {
     private var allowEmpty bool?
     private var placeholder string?
     private var invalidMessage string?
-    private var onInvalid Callback[string]
+    private var onInvalid Action[string]?
     private var isOpen bool?
-    private var onOpenChange Callback[bool]
+    private var onOpenChange Action[bool]?
     private var placement PortalPlacement?
     private var label string?
     private var description string?
@@ -46,7 +46,7 @@ public data struct DatePicker {
     /// Creates a date picker with an optional selected date, change callback, and placeholder text.
     public init(
         value DateOnly?,
-        onChange Callback[DateOnly?] = default(Callback[DateOnly?]),
+        onChange Action[DateOnly?]? = nil,
         placeholder string? = nil
     ) {
         this.value = value
@@ -70,7 +70,7 @@ public data struct DatePicker {
         init -> this.value = value
     }
     /// Gets the callback invoked when a valid date is committed or cleared.
-    public prop OnChange Callback[DateOnly?] {
+    public prop OnChange Action[DateOnly?]? {
         get -> onChange;
         init -> onChange = value
     }
@@ -130,7 +130,7 @@ public data struct DatePicker {
         init -> invalidMessage = value
     }
     /// Gets the callback invoked with the rejected draft string after invalid submission.
-    public prop OnInvalid Callback[string] {
+    public prop OnInvalid Action[string]? {
         get -> onInvalid;
         init -> onInvalid = value
     }
@@ -140,7 +140,7 @@ public data struct DatePicker {
         init -> isOpen = value
     }
     /// Gets the callback invoked when the calendar popup open state changes.
-    public prop OnOpenChange Callback[bool] {
+    public prop OnOpenChange Action[bool]? {
         get -> onOpenChange;
         init -> onOpenChange = value
     }
@@ -204,17 +204,17 @@ public data struct DatePicker {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root element.
+    /// Gets an optional style override applied through Element.Style on the root element.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets an optional style override applied through BasedOn on the popover panel.
+    /// Gets an optional style override applied through Element.Style on the popover panel.
     public prop PopupStyle Style? {
         get -> popupStyle;
         init -> popupStyle = value
     }
-    /// Gets an optional style override applied through BasedOn on the hosted calendar.
+    /// Gets an optional style override applied through Element.Style on the hosted calendar.
     public prop CalendarStyle Style? {
         get -> calendarStyle;
         init -> calendarStyle = value
@@ -312,16 +312,16 @@ internal class DatePickerCell : Cell[DatePicker], IDisposable {
             Value: draft,
             Placeholder: props.Placeholder ?? "Choose a date",
             DefaultStyle: tokens.TextEntryDefault(hasError),
-            BasedOn: tokens.EmbeddedEntryReset(props.Density),
+            Style: tokens.EmbeddedEntryReset(props.Density),
             Disabled: props.Disabled,
             ReadOnly: props.ReadOnly,
             Focusable: !props.Disabled,
             OnChange: props.Disabled || props.ReadOnly
-            ? Callback[string].Empty
-            : Callback[string]((text string) -> onEdited(text)),
+            ? nil
+            : (text string) -> onEdited(text),
             OnSubmit: props.Disabled || props.ReadOnly
-            ? Callback[string].Empty
-            : Callback[string]((_ string) -> submit()),
+            ? nil
+            : (_ string) -> submit(),
             OnFocus: (_ FocusEvent) -> onFocus(),
             OnBlur: (_ FocusEvent) -> onBlur(),
             OnKeyDown: (e KeyEvent) -> handleInputKey(e),
@@ -358,7 +358,7 @@ internal class DatePickerCell : Cell[DatePicker], IDisposable {
                     Key: "clear",
                     DefaultStyle: tokens.FieldInlineButtonDefault,
                     Class: "ghost",
-                    BasedOn: tokens.FieldInlineButtonLayout,
+                    Style: tokens.FieldInlineButtonLayout,
                     TabStop: false,
                     Cursor: Cursor.Pointer,
                     OnClick: () -> clearValue(),
@@ -374,11 +374,11 @@ internal class DatePickerCell : Cell[DatePicker], IDisposable {
                 Key: "open",
                 DefaultStyle: tokens.FieldInlineButtonDefault,
                 Class: "ghost",
-                BasedOn: tokens.FieldInlineButtonLayout,
+                Style: tokens.FieldInlineButtonLayout,
                 Disabled: triggerDisabled,
                 Focusable: !triggerDisabled,
                 Cursor: triggerDisabled ? Cursor.Default : Cursor.Pointer,
-                OnClick: triggerDisabled ? Callback.Empty : Callback(() -> setOpen(!isOpen)),
+                OnClick: triggerDisabled ? nil : () -> setOpen(!isOpen),
                 Accessibility: Accessibility{
                     Role: AccessibilityRole.Button,
                     Name: "Open calendar",
@@ -394,7 +394,7 @@ internal class DatePickerCell : Cell[DatePicker], IDisposable {
             Key: "calendar",
             Handle: calendarHandle,
             Value: props.Value,
-            OnChange: Callback[DateOnly]((date DateOnly) -> onCalendarSelected(date)),
+            OnChange: (date DateOnly) -> onCalendarSelected(date),
             Minimum: props.Minimum,
             Maximum: props.Maximum,
             IsDateDisabled: props.IsDateDisabled,
@@ -404,7 +404,7 @@ internal class DatePickerCell : Cell[DatePicker], IDisposable {
             Density: props.Density,
             ReadOnly: props.ReadOnly,
             Disabled: props.Disabled,
-            OnEscape: Callback(() -> escape()),
+            OnEscape: () -> escape(),
             AccessibilityName: "${accessibilityName} calendar",
             Style: props.CalendarStyle ?? Style{BorderWidth: 0.0},
         }.Build()
@@ -423,7 +423,7 @@ internal class DatePickerCell : Cell[DatePicker], IDisposable {
             Anchor: fieldHandle,
             Placement: props.Placement ?? PortalPlacement.BottomStart,
             InitialFocus: calendarHandle,
-            OnDismiss: Callback[PopupDismissReason]((reason PopupDismissReason) -> onDismiss(reason)),
+            OnDismiss: (reason PopupDismissReason) -> onDismiss(reason),
             AccessibilityName: "${accessibilityName} calendar",
             Style: popupPanelStyle,
             Content: calendar,
@@ -448,7 +448,7 @@ internal class DatePickerCell : Cell[DatePicker], IDisposable {
             MinWidth: 0.0,
             Gap: tokens.Spacing * 1.5,
             Class: props.Class,
-            BasedOn: props.Style,
+            Style: props.Style,
             field,
         }
         if let alertMessage = internalError {
@@ -556,7 +556,7 @@ internal class DatePickerCell : Cell[DatePicker], IDisposable {
 
     private func reject() {
         parseInvalid = true
-        Props.OnInvalid.Invoke(draft)
+        Dispatch(Props.OnInvalid, draft)
         Rebuild()
     }
 
@@ -565,7 +565,7 @@ internal class DatePickerCell : Cell[DatePicker], IDisposable {
         dirty = false
         parseInvalid = false
         if next != Props.Value {
-            Props.OnChange.Invoke(next)
+            Dispatch(Props.OnChange, next)
         }
         Rebuild()
     }
@@ -594,7 +594,7 @@ internal class DatePickerCell : Cell[DatePicker], IDisposable {
         if Props.Open == nil {
             ownedOpen = next
         }
-        Props.OnOpenChange.Invoke(next)
+        Dispatch(Props.OnOpenChange, next)
         Rebuild()
     }
 

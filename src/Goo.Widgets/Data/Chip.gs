@@ -12,8 +12,8 @@ public data struct Chip {
     private var tone Tone
     private var selected bool
     private var disabled bool
-    private var onClick Callback
-    private var onRemove Callback
+    private var onClick Action?
+    private var onRemove Action?
     private var removeLabel string?
     private var accessibilityName string?
     private var className string?
@@ -23,7 +23,7 @@ public data struct Chip {
     public init() { }
 
     /// Initializes a chip with a label and an optional click callback.
-    public init(label string, onClick Callback = default(Callback)) {
+    public init(label string, onClick Action? = nil) {
         this.label = label
         this.onClick = onClick
     }
@@ -64,12 +64,12 @@ public data struct Chip {
         init -> disabled = value
     }
     /// Gets or initializes the callback invoked when the chip is activated.
-    public prop OnClick Callback {
+    public prop OnClick Action? {
         get -> onClick;
         init -> onClick = value
     }
     /// Gets or initializes the callback invoked when the remove button is activated.
-    public prop OnRemove Callback {
+    public prop OnRemove Action? {
         get -> onRemove;
         init -> onRemove = value
     }
@@ -88,7 +88,7 @@ public data struct Chip {
         get -> className;
         init -> className = value
     }
-    /// Gets or initializes an optional style override applied through BasedOn.
+    /// Gets or initializes an optional style override applied through Element.Style.
     public prop Style Style? {
         get -> style;
         init -> style = value
@@ -107,22 +107,22 @@ public data struct Chip {
             MinWidth: 0.0,
             FlexShrink: 1.0,
         }
-        let interactive = !OnClick.IsEmpty || Selected
-        if OnRemove.IsEmpty {
+        let interactive = OnClick != nil || Selected
+        if OnRemove == nil {
             if interactive {
                 let button = Button{
                     Key: Key,
                     Handle: Handle,
                     DefaultStyle: tokens.ChipDefault(Tone, Selected),
                     Class: mergedClass,
-                    BasedOn: Style,
+                    Style: Style,
                     FlexDirection: FlexDirection.Row,
                     AlignItems: AlignItems.Center,
                     FlexShrink: 1.0,
                     MinWidth: 0.0,
                     Disabled: Disabled,
                     Cursor: Disabled ? Cursor.Default : Cursor.Pointer,
-                    OnClick: Disabled ? Callback.Empty : OnClick,
+                    OnClick: Disabled ? nil : OnClick,
                     Accessibility: Accessibility{
                         Role: AccessibilityRole.Checkbox,
                         Name: a11yName,
@@ -140,7 +140,7 @@ public data struct Chip {
                 Handle: Handle,
                 DefaultStyle: tokens.ChipDefault(Tone, false),
                 Class: mergedClass,
-                BasedOn: Style,
+                Style: Style,
                 AlignItems: AlignItems.Center,
                 FlexShrink: 1.0,
                 MinWidth: 0.0,
@@ -166,7 +166,7 @@ public data struct Chip {
                 Padding: 0.0,
                 Disabled: Disabled,
                 Cursor: Disabled ? Cursor.Default : Cursor.Pointer,
-                OnClick: Disabled ? Callback.Empty : OnClick,
+                OnClick: Disabled ? nil : OnClick,
                 Accessibility: Accessibility{
                     Role: AccessibilityRole.Checkbox,
                     Name: a11yName,
@@ -208,7 +208,7 @@ public data struct Chip {
             JustifyContent: JustifyContent.Center,
             Disabled: Disabled,
             Cursor: Disabled ? Cursor.Default : Cursor.Pointer,
-            OnClick: Disabled ? Callback.Empty : OnRemove,
+            OnClick: Disabled ? nil : OnRemove,
             Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: RemoveLabel ?? "Remove ${label}",},
             ControlGlyphs.Icon(ControlGlyphs.Close, 14.0),
         }
@@ -217,7 +217,7 @@ public data struct Chip {
             Key: Key,
             DefaultStyle: tokens.ChipDefault(Tone, Selected),
             Class: mergedClass,
-            BasedOn: Style,
+            Style: Style,
             AlignItems: AlignItems.Center,
             FlexShrink: 1.0,
             MinWidth: 0.0,

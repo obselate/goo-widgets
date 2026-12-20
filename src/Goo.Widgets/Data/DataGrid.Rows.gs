@@ -123,7 +123,7 @@ internal partial class DataGridCell[TRow] {
         if RowIsDisabled(row) {
             return -1
         }
-        if RowIsGroup(row) && Props.OnExpandedGroupIdsChange.IsEmpty {
+        if RowIsGroup(row) && Props.OnExpandedGroupIdsChange == nil {
             return -1
         }
         return index
@@ -133,7 +133,7 @@ internal partial class DataGridCell[TRow] {
         let count = EffectiveRowCount
         for step in 0 ... count {
             let row = RowAt(last ? count - step - 1 : step)
-            if !RowIsDisabled(row) && (!RowIsGroup(row) || !Props.OnExpandedGroupIdsChange.IsEmpty) {
+            if !RowIsDisabled(row) && (!RowIsGroup(row) || Props.OnExpandedGroupIdsChange != nil) {
                 return RowKeyOf(row)
             }
         }
@@ -186,7 +186,7 @@ internal partial class DataGridCell[TRow] {
             Key: "column:" + column.Id,
             Handle: activeSession?.Anchor ?? CellHandle(id, column.Id),
             DefaultStyle: tokens.DataGridCellDefault,
-            BasedOn: tokens.DataGridCellLayout(props.Density),
+            Style: tokens.DataGridCellLayout(props.Density),
             Width: widths[index],
             FlexShrink: 0.0,
             MinWidth: 0.0,
@@ -195,7 +195,7 @@ internal partial class DataGridCell[TRow] {
             JustifyContent: JustifyContent.Center,
             TextAlign: column.Alignment,
             Overflow: Overflow.Hidden,
-            OnPointerDown: Callback[PointerEvent](
+            OnPointerDown: 
                 (e PointerEvent) -> {
                     if e.Button == PointerButton.Primary && !e.IsFromInteractiveChild {
                         clickedColumn = index
@@ -203,7 +203,7 @@ internal partial class DataGridCell[TRow] {
                         SetActiveColumn(index, false)
                     }
                 }
-            ),
+            ,
             OnKeyDown: stopGridKeys,
             Accessibility: Accessibility{
                 Role: AccessibilityRole.GridCell,
@@ -216,7 +216,7 @@ internal partial class DataGridCell[TRow] {
             content,
         }
         if let cs = props.CellStyle {
-            slot.BasedOn = cs
+            slot.Style = cs
         }
         if inlineEditing {
             slot.Padding = Edges(0.0)
@@ -283,7 +283,7 @@ internal partial class DataGridCell[TRow] {
 
         if let content = fullWidth {
             cells.OnKeyDown = stopGridKeys
-            if isGroup && !props.OnExpandedGroupIdsChange.IsEmpty {
+            if isGroup && props.OnExpandedGroupIdsChange != nil {
                 let groupExpandWidth = tokens.ControlHeightFor(props.Density)
                 let toggleGroupBtn = Button{
                     Width: groupExpandWidth,
@@ -299,7 +299,7 @@ internal partial class DataGridCell[TRow] {
                     TabStop: false,
                     Disabled: rowDisabled,
                     Cursor: rowDisabled ? Cursor.Default : Cursor.Pointer,
-                    OnClick: rowDisabled ? Callback.Empty : Callback(() -> ToggleGroup(id, !isGroupExpanded)),
+                    OnClick: rowDisabled ? nil : () -> ToggleGroup(id, !isGroupExpanded),
                     Accessibility: Accessibility{Hidden: true},
                     ControlGlyphs.Icon(
                         isGroupExpanded ? ControlGlyphs.ChevronDown : ControlGlyphs.ChevronRight,
@@ -375,14 +375,14 @@ internal partial class DataGridCell[TRow] {
                         TabStop: false,
                         Disabled: checkDisabled,
                         Cursor: checkDisabled ? Cursor.Default : Cursor.Pointer,
-                        OnPointerDown: Callback[PointerEvent](
+                        OnPointerDown: 
                             (e PointerEvent) -> {
                                 clickModifiers = e.Modifiers
                             }
-                        ),
+                        ,
                         OnClick: checkDisabled
-                        ? Callback.Empty
-                        : Callback(() -> SelectRow(id, true, clickModifiers.HasShift, false)),
+                        ? nil
+                        : () -> SelectRow(id, true, clickModifiers.HasShift, false),
                         Accessibility: Accessibility{Hidden: true},
                         markBox,
                     }
@@ -406,7 +406,7 @@ internal partial class DataGridCell[TRow] {
                         JustifyContent: JustifyContent.Center,
                     }
                     if !isGroup {
-                        let expandDisabled = rowDisabled || props.OnExpandedIdsChange.IsEmpty
+                        let expandDisabled = rowDisabled || props.OnExpandedIdsChange == nil
                         let expandButton = Button{
                             Width: expandColWidth,
                             Height: Math.Min(expandColWidth, height),
@@ -420,9 +420,9 @@ internal partial class DataGridCell[TRow] {
                             TabStop: false,
                             Disabled: expandDisabled,
                             Cursor: expandDisabled ? Cursor.Default : Cursor.Pointer,
-                            OnClick: expandDisabled ? Callback.Empty : Callback(
+                            OnClick: expandDisabled ? nil : 
                                 () -> ToggleDetail(id, !isExpanded, false)
-                            ),
+                            ,
                             Accessibility: Accessibility{Hidden: true},
                             ControlGlyphs.Icon(
                                 isExpanded ? ControlGlyphs.ChevronDown : ControlGlyphs.ChevronRight,
@@ -469,7 +469,7 @@ internal partial class DataGridCell[TRow] {
             Handle: HandleFor(rowHandles, id),
             DefaultStyle: tokens.DataGridRowDefault(isSelected, isActive, showHover),
             Class: isSelected ? "row selected" : "row",
-            BasedOn: props.RowStyle,
+            Style: props.RowStyle,
             Width: tableWidth,
             MinHeight: height,
             FlexDirection: FlexDirection.Column,
@@ -519,13 +519,13 @@ internal partial class DataGridCell[TRow] {
             }
         }
 
-        root.OnPointerDown = Callback[PointerEvent](
+        root.OnPointerDown = 
             (e PointerEvent) -> {
                 clickModifiers = e.Modifiers
                 clickFromInteractiveChild = e.IsFromInteractiveChild
                 clickCount = e.Button == PointerButton.Primary ? e.ClickCount : 0
                 if (e.Button == PointerButton.Primary || e.Button == PointerButton.Secondary)
-                && (!isGroup || !Props.OnExpandedGroupIdsChange.IsEmpty) {
+                && (!isGroup || Props.OnExpandedGroupIdsChange != nil) {
                     pointerFocus = true
                     if activeId != id {
                         activeId = id
@@ -539,20 +539,20 @@ internal partial class DataGridCell[TRow] {
                     pressedId = id
                 }
             }
-        )
+        
         if pinnedCount > 0 {
-            root.OnPointerUp = Callback[PointerEvent](
+            root.OnPointerUp = 
                 (_ PointerEvent) -> {
                     pressedId = nil
                 }
-            )
-            root.OnPointerCancel = Callback[PointerEvent](
+            
+            root.OnPointerCancel = 
                 (_ PointerEvent) -> {
                     pressedId = nil
                 }
-            )
+            
         }
-        root.OnClick = Callback(
+        root.OnClick = 
             () -> {
                 if clickFromInteractiveChild || rowDisabled {
                     return
@@ -564,7 +564,7 @@ internal partial class DataGridCell[TRow] {
                     return
                 }
                 SelectRow(id, clickModifiers.HasPrimary, clickModifiers.HasShift, false)
-                Props.OnRowClick.Invoke(id)
+                Dispatch(Props.OnRowClick, id)
                 let trigger = Props.EditTrigger
                 let editCol = clickedColumn >= 0 ? clickedColumn : activeColumn
                 if trigger == DataGridEditTrigger.SingleClick
@@ -598,7 +598,7 @@ internal partial class DataGridCell[TRow] {
                 clickedColumn = -1
                 clickedWasActiveCell = false
             }
-        )
+        
 
         let actions = List[AccessibilityAction]()
         if !rowDisabled && !isGroup {
@@ -608,11 +608,11 @@ internal partial class DataGridCell[TRow] {
                 actions.Add(AccessibilityAction.Select)
                 actions.Add(AccessibilityAction.Deselect)
             }
-            if props.RowDetail != nil && !props.OnExpandedIdsChange.IsEmpty {
+            if props.RowDetail != nil && props.OnExpandedIdsChange != nil {
                 actions.Add(isExpanded ? AccessibilityAction.Collapse : AccessibilityAction.Expand)
             }
         }
-        if isGroup && !rowDisabled && !props.OnExpandedGroupIdsChange.IsEmpty {
+        if isGroup && !rowDisabled && props.OnExpandedGroupIdsChange != nil {
             actions.Add(AccessibilityAction.Focus)
             actions.Add(isGroupExpanded ? AccessibilityAction.Collapse : AccessibilityAction.Expand)
         }
@@ -623,7 +623,7 @@ internal partial class DataGridCell[TRow] {
         } else {
             isSelected
         }
-        let accessibilityExpanded bool? = if isGroup && !props.OnExpandedGroupIdsChange.IsEmpty {
+        let accessibilityExpanded bool? = if isGroup && props.OnExpandedGroupIdsChange != nil {
             isGroupExpanded
         } else if props.RowDetail != nil {
             isExpanded
@@ -744,11 +744,11 @@ internal partial class DataGridCell[TRow] {
         if Props.Disabled || selectionMode != SelectionMode.Multiple {
             return
         }
-        if !Props.OnSelectAll.IsEmpty {
-            Props.OnSelectAll.Invoke()
+        if Props.OnSelectAll != nil {
+            Dispatch(Props.OnSelectAll)
             return
         }
-        if Props.RowAt != nil || Props.OnSelectionChange.IsEmpty {
+        if Props.RowAt != nil || Props.OnSelectionChange == nil {
             return
         }
         if Props.AllSelected || selected.Count > 0 {
@@ -770,7 +770,7 @@ internal partial class DataGridCell[TRow] {
             return
         }
         ActivateRow(id, reveal)
-        if Props.OnExpandedIdsChange.IsEmpty {
+        if Props.OnExpandedIdsChange == nil {
             return
         }
         let next = List[string]()
@@ -782,11 +782,11 @@ internal partial class DataGridCell[TRow] {
         if state {
             next.Add(id)
         }
-        Props.OnExpandedIdsChange.Invoke(next.ToArray())
+        Dispatch(Props.OnExpandedIdsChange, next.ToArray())
     }
 
     private func ToggleGroup(id string, state bool) {
-        if Props.Disabled || Props.OnExpandedGroupIdsChange.IsEmpty {
+        if Props.Disabled || Props.OnExpandedGroupIdsChange == nil {
             return
         }
         let next = List[string]()
@@ -798,12 +798,12 @@ internal partial class DataGridCell[TRow] {
         if state {
             next.Add(id)
         }
-        Props.OnExpandedGroupIdsChange.Invoke(next.ToArray())
+        Dispatch(Props.OnExpandedGroupIdsChange, next.ToArray())
     }
 
     private func InvokeRow(id string) {
         if !Props.Disabled && Index(id) >= 0 {
-            Props.OnRowInvoke.Invoke(id)
+            Dispatch(Props.OnRowInvoke, id)
         }
     }
 
@@ -841,7 +841,7 @@ internal partial class DataGridCell[TRow] {
             return true
         }
         if (request.Action == AccessibilityAction.Expand || request.Action == AccessibilityAction.Collapse)
-        && !Props.OnExpandedIdsChange.IsEmpty && Props.RowDetail != nil {
+        && Props.OnExpandedIdsChange != nil && Props.RowDetail != nil {
             ToggleDetail(id, request.Action == AccessibilityAction.Expand)
             return true
         }
@@ -879,10 +879,10 @@ internal partial class DataGridCell[TRow] {
                 return false
             }
             if Props.RowAt != nil {
-                if Props.OnSelectAll.IsEmpty {
+                if Props.OnSelectAll == nil {
                     return false
                 }
-                Props.OnSelectAll.Invoke()
+                Dispatch(Props.OnSelectAll)
             } else {
                 let ids = List[string](rows.Count)
                 for index in 0 ... rows.Count {
@@ -894,13 +894,13 @@ internal partial class DataGridCell[TRow] {
                 NotifySelection(ids.ToArray())
             }
         } else if control && (e.Key == Key.C || e.Key == Key.Insert) {
-            if Props.OnCopy.IsEmpty {
+            if Props.OnCopy == nil {
                 return false
             }
             e.PreventDefault()
             e.StopPropagation()
             if !e.Repeat {
-                Props.OnCopy.Invoke()
+                Dispatch(Props.OnCopy)
             }
             return true
         } else if e.Key == Key.Left || e.Key == Key.Right {
@@ -1002,11 +1002,11 @@ internal partial class DataGridCell[TRow] {
     private func IsSelected(id string) bool -> Props.AllSelected || selected.Contains(id)
 
     private func NotifySelection(ids[]string) {
-        if !Props.OnSelectionChange.IsEmpty {
-            Props.OnSelectionChange.Invoke(ids)
+        if Props.OnSelectionChange != nil {
+            Dispatch(Props.OnSelectionChange, ids)
         }
-        if !Props.OnSelect.IsEmpty && ids.Length > 0 {
-            Props.OnSelect.Invoke(ids[0])
+        if Props.OnSelect != nil && ids.Length > 0 {
+            Dispatch(Props.OnSelect, ids[0])
         }
     }
 
@@ -1022,7 +1022,7 @@ internal partial class DataGridCell[TRow] {
     }
 
     private func NotifyActiveCell() {
-        if Props.OnActiveCellChange.IsEmpty {
+        if Props.OnActiveCellChange == nil {
             return
         }
         guard let rowId = activeId else {
@@ -1031,7 +1031,7 @@ internal partial class DataGridCell[TRow] {
         let columnId = columns.Length > 0 && activeColumn >= 0 && activeColumn < columns.Length
         ? columns[activeColumn].Id
         : ""
-        Props.OnActiveCellChange.Invoke(DataGridCellAddress(rowId, columnId))
+        Dispatch(Props.OnActiveCellChange, DataGridCellAddress(rowId, columnId))
     }
 
     private func RevealColumn() {
@@ -1072,8 +1072,8 @@ internal partial class DataGridCell[TRow] {
         + (hoveredId == id ? 4L : 0L)
         + (groupExpanded.Contains(id) ? 8L : 0L)
         + (hasSelectionHandler ? 16L : 0L)
-        + (Props.RowDetail != nil && !Props.OnExpandedIdsChange.IsEmpty ? 32L : 0L)
-        + (isGroup && !Props.OnExpandedGroupIdsChange.IsEmpty ? 64L : 0L)
+        + (Props.RowDetail != nil && Props.OnExpandedIdsChange != nil ? 32L : 0L)
+        + (isGroup && Props.OnExpandedGroupIdsChange != nil ? 64L : 0L)
         + (pressedId == id ? 128L : 0L)
         + (isActive ? 256L : 0L)
         + editBits

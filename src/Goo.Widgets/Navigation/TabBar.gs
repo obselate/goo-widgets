@@ -56,7 +56,7 @@ public data struct TabBar {
     private var handle ElementHandle?
     private var items IReadOnlyList[NavigationItem]?
     private var selectedId string?
-    private var onSelect Callback[string]
+    private var onSelect Action[string]?
     private var activation TabActivation
     private var placement TabPlacement
     private var pinnedIds IReadOnlyList[string]?
@@ -65,9 +65,9 @@ public data struct TabBar {
     private var overflowMenu bool
     private var density Density
     private var disabled bool
-    private var onClose Callback[string]
-    private var onAdd Callback
-    private var onReorder Callback[TabReorder]
+    private var onClose Action[string]?
+    private var onAdd Action?
+    private var onReorder Action[TabReorder]?
     private var accessibilityName string?
     private var className string?
     private var style Style?
@@ -80,7 +80,7 @@ public data struct TabBar {
     public init(
         items IReadOnlyList[NavigationItem],
         selectedId string?,
-        onSelect Callback[string] = default(Callback[string])
+        onSelect Action[string]? = nil
     ) {
         this.items = items
         this.selectedId = selectedId
@@ -108,7 +108,7 @@ public data struct TabBar {
         init -> selectedId = value
     }
     /// Gets the callback invoked with the identifier of an activated tab.
-    public prop OnSelect Callback[string] {
+    public prop OnSelect Action[string]? {
         get -> onSelect;
         init -> onSelect = value
     }
@@ -153,17 +153,17 @@ public data struct TabBar {
         init -> disabled = value
     }
     /// Gets the callback invoked when an unpinned tab close action is triggered. Empty hides close buttons.
-    public prop OnClose Callback[string] {
+    public prop OnClose Action[string]? {
         get -> onClose;
         init -> onClose = value
     }
     /// Gets the callback invoked when the add-tab button is activated. Empty hides the add button.
-    public prop OnAdd Callback {
+    public prop OnAdd Action? {
         get -> onAdd;
         init -> onAdd = value
     }
     /// Gets the callback invoked when Ctrl+Shift+Arrow requests moving a tab to a new index.
-    public prop OnReorder Callback[TabReorder] {
+    public prop OnReorder Action[TabReorder]? {
         get -> onReorder;
         init -> onReorder = value
     }
@@ -177,12 +177,12 @@ public data struct TabBar {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root container.
+    /// Gets an optional style override applied through Element.Style on the root container.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets an optional style override applied through BasedOn on each tab button.
+    /// Gets an optional style override applied through Element.Style on each tab button.
     public prop TabStyle Style? {
         get -> tabStyle;
         init -> tabStyle = value
@@ -256,7 +256,7 @@ internal class TabBarCell : Cell[TabBar] {
 
         let tabStop = focusedEnabled ?? selectedEnabled ?? firstEnabled
         let showOverflow = props.OverflowMenu && !vertical
-        let hasTrailingControls = showOverflow || !props.OnAdd.IsEmpty
+        let hasTrailingControls = showOverflow || props.OnAdd != nil
         let placementIndex = int32(props.Placement)
 
         let tabStrip = Container{
@@ -283,7 +283,7 @@ internal class TabBarCell : Cell[TabBar] {
             let pinned = containsId(props.PinnedIds, id)
             let dirty = containsId(props.DirtyIds, id)
             let tabDisabled = props.Disabled || item.Disabled
-            let showClose = !props.OnClose.IsEmpty && !pinned && !tabDisabled
+            let showClose = props.OnClose != nil && !pinned && !tabDisabled
             let h = tokens.ControlHeightFor(props.Density)
             let pad = tokens.ControlPaddingFor(props.Density)
             let closeInset = Math.Max(4.0, pad - 6.0)
@@ -304,7 +304,7 @@ internal class TabBarCell : Cell[TabBar] {
                     },
                 },
                 Class: "ghost",
-                BasedOn: Style{
+                Style: Style{
                     Width: vertical ? Length.Percent(100.0) : Length.Auto,
                     Height: Length.Percent(100.0),
                     MinWidth: 0.0,
@@ -324,7 +324,7 @@ internal class TabBarCell : Cell[TabBar] {
                 Focusable: !tabDisabled,
                 TabStop: id == tabStop,
                 Cursor: tabDisabled ? Cursor.Default : Cursor.Pointer,
-                OnClick: tabDisabled ? Callback.Empty : Callback(() -> selectTab(id)),
+                OnClick: tabDisabled ? nil : () -> selectTab(id),
                 OnFocus: (_ FocusEvent) -> onTabFocus(id),
                 OnBlur: (_ FocusEvent) -> onTabBlur(id),
                 OnKeyDown: (e KeyEvent) -> handleTabKey(id, e),
@@ -373,11 +373,11 @@ internal class TabBarCell : Cell[TabBar] {
                 MinWidth: 0.0,
                 DefaultStyle: tokens.TabItemDefault(selected, placementIndex),
                 Class: WidgetStyles.MergeClass("ghost", selected ? "selected" : nil),
-                BasedOn: tokens.TabItemLayout(vertical, props.Density),
+                Style: tokens.TabItemLayout(vertical, props.Density),
                 btn,
             }
             if let ts = props.TabStyle {
-                wrapper.BasedOn = ts
+                wrapper.Style = ts
             }
             if tabDisabled {
                 wrapper.Color = tokens.DisabledText
@@ -395,10 +395,10 @@ internal class TabBarCell : Cell[TabBar] {
                         Top: Math.Max(0.0, (h - 20.0) * 0.5),
                         DefaultStyle: tokens.TabCloseButtonDefault,
                         Class: "ghost",
-                        BasedOn: tokens.TabCloseButtonLayout,
+                        Style: tokens.TabCloseButtonLayout,
                         TabStop: false,
                         Cursor: Cursor.Pointer,
-                        OnClick: Callback(() -> Props.OnClose.Invoke(id)),
+                        OnClick: () -> Dispatch(Props.OnClose, id),
                         Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: "Close ${label}"},
                         ControlGlyphs.Icon(ControlGlyphs.Close, 12.0),
                     }
@@ -447,7 +447,7 @@ internal class TabBarCell : Cell[TabBar] {
             tabStrip.DefaultStyle = tokens.TabBarRootDefault(vertical)
             tabStrip.Class = props.Class
             if let s = props.Style {
-                tabStrip.BasedOn = s
+                tabStrip.Style = s
             }
             tabStrip.Accessibility = rootAccessibility
             return tabStrip
@@ -464,14 +464,14 @@ internal class TabBarCell : Cell[TabBar] {
             Handle: props.Handle,
             DefaultStyle: tokens.TabBarRootDefault(vertical),
             Class: props.Class,
-            BasedOn: props.Style,
+            Style: props.Style,
             FlexDirection: vertical ? FlexDirection.Column : FlexDirection.Row,
             AlignItems: vertical ? AlignItems.Stretch : AlignItems.Center,
             Accessibility: rootAccessibility,
             tabStrip,
         }
 
-        if !props.OnAdd.IsEmpty {
+        if props.OnAdd != nil {
             root.Add(
                 IconButton{
                     Key: "add",
@@ -480,7 +480,7 @@ internal class TabBarCell : Cell[TabBar] {
                     Density: props.Density,
                     Disabled: props.Disabled,
                     AccessibilityName: "Add tab",
-                    OnClick: props.OnAdd,
+                    OnClick: () -> Dispatch(Props.OnAdd),
                 }.Build()
             )
         }
@@ -511,7 +511,7 @@ internal class TabBarCell : Cell[TabBar] {
                     Density: props.Density,
                     Disabled: props.Disabled || items.Count == 0,
                     Items: overflowEntries,
-                    OnSelect: Callback[string]((id string) -> selectTab(id)),
+                    OnSelect: (id string) -> selectTab(id),
                     AccessibilityName: "More tabs",
                 }.Build()
             )
@@ -542,7 +542,7 @@ internal class TabBarCell : Cell[TabBar] {
         if handles.TryGetValue(id, out var handle) {
             let _ = handle.ScrollIntoView()
         }
-        Props.OnSelect.Invoke(id)
+        Dispatch(Props.OnSelect, id)
     }
 
     private func handleTabKey(id string, e KeyEvent) bool {
@@ -550,11 +550,11 @@ internal class TabBarCell : Cell[TabBar] {
             return false
         }
         if e.Key == Key.Delete || (e.Key == Key.W && e.Modifiers.HasPrimary) {
-            if !Props.OnClose.IsEmpty && !containsId(Props.PinnedIds, id) {
+            if Props.OnClose != nil && !containsId(Props.PinnedIds, id) {
                 e.PreventDefault()
                 e.StopPropagation()
                 if !e.Repeat {
-                    Props.OnClose.Invoke(id)
+                    Dispatch(Props.OnClose, id)
                 }
                 return true
             }
@@ -588,11 +588,11 @@ internal class TabBarCell : Cell[TabBar] {
         }
         if e.Modifiers.HasCtrl || e.Modifiers.HasAlt || e.Modifiers.HasSuper {
             if e.Modifiers.HasCtrl && e.Modifiers.HasShift && !e.Modifiers.HasAlt && !e.Modifiers.HasSuper
-            && !Props.OnReorder.IsEmpty {
+            && Props.OnReorder != nil {
                 e.PreventDefault()
                 e.StopPropagation()
                 if !e.Repeat {
-                    Props.OnReorder.Invoke(TabReorder(id, next))
+                    Dispatch(Props.OnReorder, TabReorder(id, next))
                 }
                 return true
             }

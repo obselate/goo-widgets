@@ -25,7 +25,7 @@ public data struct Banner {
     private var body Blob?
     private var icon Blob?
     private var action Blob?
-    private var onDismiss Callback
+    private var onDismiss Action?
     private var dismissLabel string?
     private var live bool?
     private var accessibilityName string?
@@ -87,7 +87,7 @@ public data struct Banner {
         init -> action = value
     }
     /// Gets the callback invoked when the dismiss button is activated. An empty callback hides the button.
-    public prop OnDismiss Callback {
+    public prop OnDismiss Action? {
         get -> onDismiss;
         init -> onDismiss = value
     }
@@ -111,7 +111,7 @@ public data struct Banner {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root element.
+    /// Gets an optional style override applied through Element.Style on the root element.
     public prop Style Style? {
         get -> style;
         init -> style = value
@@ -141,7 +141,7 @@ public data struct Banner {
             Handle: Handle,
             DefaultStyle: defaultStyle,
             Class: mergedClass,
-            BasedOn: Style,
+            Style: Style,
             AlignItems: AlignItems.Center,
             Accessibility: Accessibility{
                 Role: role,
@@ -179,7 +179,7 @@ public data struct Banner {
             root.Add(trailing)
         }
 
-        if !OnDismiss.IsEmpty {
+        if OnDismiss != nil {
             root.Add(
                 Button{
                     Key: "dismiss",

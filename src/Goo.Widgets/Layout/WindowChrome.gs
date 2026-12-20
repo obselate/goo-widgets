@@ -15,10 +15,10 @@ public data struct WindowChrome {
     private var showMaximize bool?
     private var showClose bool?
     private var enableDoubleClick bool?
-    private var onMinimize Callback
-    private var onMaximize Callback
-    private var onRestore Callback
-    private var onClose Callback
+    private var onMinimize Action?
+    private var onMaximize Action?
+    private var onRestore Action?
+    private var onClose Action?
     private var accessibilityName string?
     private var className string?
     private var style Style?
@@ -84,22 +84,22 @@ public data struct WindowChrome {
         init -> enableDoubleClick = value
     }
     /// Gets or initializes an override callback for the minimize action.
-    public prop OnMinimize Callback {
+    public prop OnMinimize Action? {
         get -> onMinimize;
         init -> onMinimize = value
     }
     /// Gets or initializes an override callback for the maximize action.
-    public prop OnMaximize Callback {
+    public prop OnMaximize Action? {
         get -> onMaximize;
         init -> onMaximize = value
     }
     /// Gets or initializes an override callback for the restore action.
-    public prop OnRestore Callback {
+    public prop OnRestore Action? {
         get -> onRestore;
         init -> onRestore = value
     }
     /// Gets or initializes an override callback for the close action.
-    public prop OnClose Callback {
+    public prop OnClose Action? {
         get -> onClose;
         init -> onClose = value
     }
@@ -113,7 +113,7 @@ public data struct WindowChrome {
         get -> className;
         init -> className = value
     }
-    /// Gets or initializes the style override applied through BasedOn on the chrome root.
+    /// Gets or initializes the style override applied through Element.Style on the chrome root.
     public prop Style Style? {
         get -> style;
         init -> style = value
@@ -193,7 +193,7 @@ internal class WindowChromeCell : Cell[WindowChrome], IDisposable {
             Handle: effectiveHandle,
             DefaultStyle: tokens.WindowChromeDefault,
             Class: WidgetStyles.MergeClass("panel", props.Class),
-            BasedOn: props.Style,
+            Style: props.Style,
             OnPointerUp: (e PointerEvent) -> handlePointerUp(e),
             Accessibility: Accessibility{
                 Role: AccessibilityRole.Group,
@@ -228,10 +228,10 @@ internal class WindowChromeCell : Cell[WindowChrome], IDisposable {
         }
 
         if showMin {
-            let minDisabled = props.OnMinimize.IsEmpty && host == nil
-            let minClick = !props.OnMinimize.IsEmpty
-            ? props.OnMinimize
-            : (host != nil ? Callback(() -> minimizeWindow()) : Callback.Empty)
+            let minDisabled = props.OnMinimize == nil && host == nil
+            let minClick Action? = props.OnMinimize != nil
+            ? () -> Dispatch(Props.OnMinimize)
+            : (host != nil ? () -> minimizeWindow() : nil)
             root.Add(
                 buildCaptionButton(
                     "minimize",
@@ -247,12 +247,12 @@ internal class WindowChromeCell : Cell[WindowChrome], IDisposable {
         }
 
         if showMax {
-            let usesHostMax = props.OnMaximize.IsEmpty && props.OnRestore.IsEmpty
+            let usesHostMax = props.OnMaximize == nil && props.OnRestore == nil
             if isMax {
-                let restoreDisabled = props.OnRestore.IsEmpty && host == nil
-                let restoreClick = !props.OnRestore.IsEmpty
-                ? props.OnRestore
-                : (host != nil ? Callback(() -> restoreWindow()) : Callback.Empty)
+                let restoreDisabled = props.OnRestore == nil && host == nil
+                let restoreClick Action? = props.OnRestore != nil
+                ? () -> Dispatch(Props.OnRestore)
+                : (host != nil ? () -> restoreWindow() : nil)
                 root.Add(
                     buildCaptionButton(
                         "maximize",
@@ -271,10 +271,10 @@ internal class WindowChromeCell : Cell[WindowChrome], IDisposable {
                 } else {
                     false
                 }
-                let maxDisabled = props.OnMaximize.IsEmpty && !canHostMax
-                let maxClick = !props.OnMaximize.IsEmpty
-                ? props.OnMaximize
-                : (canHostMax ? Callback(() -> maximizeWindow()) : Callback.Empty)
+                let maxDisabled = props.OnMaximize == nil && !canHostMax
+                let maxClick Action? = props.OnMaximize != nil
+                ? () -> Dispatch(Props.OnMaximize)
+                : (canHostMax ? () -> maximizeWindow() : nil)
                 root.Add(
                     buildCaptionButton(
                         "maximize",
@@ -291,10 +291,10 @@ internal class WindowChromeCell : Cell[WindowChrome], IDisposable {
         }
 
         if showClose {
-            let closeDisabled = props.OnClose.IsEmpty && host == nil
-            let closeClick = !props.OnClose.IsEmpty
-            ? props.OnClose
-            : (host != nil ? Callback(() -> closeWindow()) : Callback.Empty)
+            let closeDisabled = props.OnClose == nil && host == nil
+            let closeClick Action? = props.OnClose != nil
+            ? () -> Dispatch(Props.OnClose)
+            : (host != nil ? () -> closeWindow() : nil)
             root.Add(
                 buildCaptionButton(
                     "close",
@@ -319,18 +319,18 @@ internal class WindowChromeCell : Cell[WindowChrome], IDisposable {
         isClose bool,
         maximizesWindow bool,
         disabled bool,
-        onClick Callback,
+        onClick Action?,
         tokens WidgetTokens
     ) Button -> Button{
         Key: key,
         DefaultStyle: tokens.WindowCaptionButtonDefault(isClose),
         Class: "ghost",
-        BasedOn: tokens.WindowCaptionButtonLayout,
+        Style: tokens.WindowCaptionButtonLayout,
         MaximizesWindow: maximizesWindow,
         Disabled: disabled,
         Focusable: !disabled,
         Cursor: disabled ? Cursor.Default : Cursor.Pointer,
-        OnClick: disabled ? Callback.Empty : onClick,
+        OnClick: disabled ? nil : onClick,
         Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: name},
         ControlGlyphs.Icon(glyph, 14.0),
     }
@@ -386,8 +386,8 @@ internal class WindowChromeCell : Cell[WindowChrome], IDisposable {
     private func toggleMaximize() bool {
         let host = tryHost()
         if resolveMaximized(host) {
-            if !Props.OnRestore.IsEmpty {
-                Props.OnRestore.Invoke()
+            if Props.OnRestore != nil {
+                Dispatch(Props.OnRestore)
                 return true
             }
             if let w = host {
@@ -396,8 +396,8 @@ internal class WindowChromeCell : Cell[WindowChrome], IDisposable {
             }
             return false
         }
-        if !Props.OnMaximize.IsEmpty {
-            Props.OnMaximize.Invoke()
+        if Props.OnMaximize != nil {
+            Dispatch(Props.OnMaximize)
             return true
         }
         if let w = host {

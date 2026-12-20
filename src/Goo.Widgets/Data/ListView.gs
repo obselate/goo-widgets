@@ -122,9 +122,9 @@ public data struct ListView {
     private var selectionMode SelectionMode?
     private var selectedId string?
     private var selectedIds IReadOnlyList[string]?
-    private var onSelect Callback[string]
-    private var onSelectionChange Callback[IReadOnlyList[string]]
-    private var onInvoke Callback[string]
+    private var onSelect Action[string]?
+    private var onSelectionChange Action[IReadOnlyList[string]]?
+    private var onInvoke Action[string]?
     private var query string?
     private var emptyContent Blob?
     private var rowHeight float64?
@@ -142,7 +142,7 @@ public data struct ListView {
     public init(
         items IReadOnlyList[ListViewItem],
         selectedId string? = nil,
-        onSelect Callback[string] = default(Callback[string])
+        onSelect Action[string]? = nil
     ) {
         this.items = items
         this.selectedId = selectedId
@@ -190,17 +190,17 @@ public data struct ListView {
         init -> selectedIds = value
     }
     /// Gets or initializes the callback invoked with the newly selected item identifier.
-    public prop OnSelect Callback[string] {
+    public prop OnSelect Action[string]? {
         get -> onSelect;
         init -> onSelect = value
     }
     /// Gets or initializes the callback invoked with the ordered list of selected item identifiers.
-    public prop OnSelectionChange Callback[IReadOnlyList[string]] {
+    public prop OnSelectionChange Action[IReadOnlyList[string]]? {
         get -> onSelectionChange;
         init -> onSelectionChange = value
     }
     /// Gets or initializes the callback invoked when an item is double-clicked or activated with Enter.
-    public prop OnInvoke Callback[string] {
+    public prop OnInvoke Action[string]? {
         get -> onInvoke;
         init -> onInvoke = value
     }
@@ -239,12 +239,12 @@ public data struct ListView {
         get -> className;
         init -> className = value
     }
-    /// Gets or initializes a style override applied through BasedOn on the root container.
+    /// Gets or initializes a style override applied through Element.Style on the root container.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets or initializes a style override applied through BasedOn on each item row.
+    /// Gets or initializes a style override applied through Element.Style on each item row.
     public prop RowStyle Style? {
         get -> rowStyle;
         init -> rowStyle = value
@@ -425,7 +425,7 @@ internal class ListViewCell : Cell[ListView] {
             Handle: rootHandle,
             DefaultStyle: tokens.ListViewRootDefault,
             Class: WidgetStyles.MergeClass("panel", props.Class),
-            BasedOn: props.Style,
+            Style: props.Style,
             Focusable: !props.Disabled,
             Disabled: props.Disabled,
             FocusTarget: activeHandle,
@@ -536,7 +536,7 @@ internal class ListViewCell : Cell[ListView] {
             Handle: rowHandle(id),
             DefaultStyle: tokens.ListRowDefault(isSelected),
             Class: isSelected ? "row selected" : "row",
-            BasedOn: tokens.ListRowLayout(props.Density),
+            Style: tokens.ListRowLayout(props.Density),
             Height: rowHeight,
             Overflow: Overflow.Hidden,
             Disabled: itemDisabled,
@@ -544,13 +544,13 @@ internal class ListViewCell : Cell[ListView] {
             TabStop: false,
             Cursor: itemDisabled ? Cursor.Default : Cursor.Pointer,
             OnPointerDown: itemDisabled
-            ? Callback[PointerEvent].Empty
-            : Callback[PointerEvent]((e PointerEvent) -> handleRowPointerDown(e)),
-            OnClick: itemDisabled ? Callback.Empty : Callback(() -> handleRowClick(id)),
+            ? nil
+            : (e PointerEvent) -> handleRowPointerDown(e),
+            OnClick: itemDisabled ? nil : () -> handleRowClick(id),
             Accessibility: rowAccessibility,
         }
         if let rs = props.RowStyle {
-            row.BasedOn = rs
+            row.Style = rs
         }
 
         if let leading = item.Leading {
@@ -662,9 +662,9 @@ internal class ListViewCell : Cell[ListView] {
         }
         if mode == SelectionMode.Single {
             anchorId = id
-            Props.OnSelect.Invoke(id)
-            if !Props.OnSelectionChange.IsEmpty {
-                Props.OnSelectionChange.Invoke([]string{id})
+            Dispatch(Props.OnSelect, id)
+            if Props.OnSelectionChange != nil {
+                Dispatch(Props.OnSelectionChange, []string{id})
             }
             return
         }
@@ -705,11 +705,11 @@ internal class ListViewCell : Cell[ListView] {
                 ordered.Add(entry.Id)
             }
         }
-        if !Props.OnSelectionChange.IsEmpty {
-            Props.OnSelectionChange.Invoke(ordered.ToArray())
+        if Props.OnSelectionChange != nil {
+            Dispatch(Props.OnSelectionChange, ordered.ToArray())
         }
-        if !Props.OnSelect.IsEmpty && next.Contains(id) {
-            Props.OnSelect.Invoke(id)
+        if Props.OnSelect != nil && next.Contains(id) {
+            Dispatch(Props.OnSelect, id)
         }
     }
 
@@ -728,7 +728,7 @@ internal class ListViewCell : Cell[ListView] {
         let toggle = pointerModifiers.HasCtrl || pointerModifiers.HasPrimary
         selectItem(id, toggle, pointerModifiers.HasShift)
         if pointerClickCount >= 2 {
-            Props.OnInvoke.Invoke(id)
+            Dispatch(Props.OnInvoke, id)
         }
     }
 
@@ -750,7 +750,7 @@ internal class ListViewCell : Cell[ListView] {
             } else {
                 activateItem(id)
             }
-            Props.OnInvoke.Invoke(id)
+            Dispatch(Props.OnInvoke, id)
             return true
         }
         return false
@@ -782,8 +782,8 @@ internal class ListViewCell : Cell[ListView] {
                     allIds.Add(entry.Id)
                 }
             }
-            if !Props.OnSelectionChange.IsEmpty {
-                Props.OnSelectionChange.Invoke(allIds.ToArray())
+            if Props.OnSelectionChange != nil {
+                Dispatch(Props.OnSelectionChange, allIds.ToArray())
             }
             e.PreventDefault()
             e.StopPropagation()
@@ -816,7 +816,7 @@ internal class ListViewCell : Cell[ListView] {
             if mode == SelectionMode.Single {
                 selectItem(currentId, false, false)
             }
-            Props.OnInvoke.Invoke(currentId)
+            Dispatch(Props.OnInvoke, currentId)
             e.PreventDefault()
             e.StopPropagation()
             return true
@@ -842,7 +842,7 @@ internal class ListViewCell : Cell[ListView] {
             if let explicit = props.SelectionMode {
                 return explicit
             }
-            if props.SelectedIds != nil || !props.OnSelectionChange.IsEmpty {
+            if props.SelectedIds != nil || props.OnSelectionChange != nil {
                 return SelectionMode.Multiple
             }
             return SelectionMode.Single

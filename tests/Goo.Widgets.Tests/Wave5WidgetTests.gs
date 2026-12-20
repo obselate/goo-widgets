@@ -2,6 +2,7 @@ package Goo.Widgets.Tests
 
 import CultureInfo = System.Globalization.CultureInfo
 import Goo
+import Goo.Embedding
 import Goo.Widgets
 import System
 import System.Collections.Generic
@@ -244,7 +245,8 @@ public open class Wave5WidgetTests {
         let search = harness.FindByRole(AccessibilityRole.SearchBox)
         Assert.NotNull(search)
         Assert.True(
-            harness.Window.PerformAccessibilityAction(
+            AccessibilityHost.PerformAction(
+                harness.Window,
                 search!!.Id,
                 AccessibilityActionRequest(AccessibilityAction.Focus)
             )
@@ -467,7 +469,8 @@ public open class Wave5WidgetTests {
         let resizer = harness.FindNode(n -> n.Role == AccessibilityRole.Slider)
         Assert.NotNull(resizer)
         Assert.True(
-            harness.Window.PerformAccessibilityAction(
+            AccessibilityHost.PerformAction(
+                harness.Window,
                 resizer!!.Id,
                 AccessibilityActionRequest(AccessibilityAction.Increment)
             )

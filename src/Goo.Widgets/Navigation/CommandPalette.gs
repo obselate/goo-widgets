@@ -99,9 +99,9 @@ public data struct CommandPalette {
     private var query string?
     private var placeholder string?
     private var emptyText string?
-    private var onQueryChange Callback[string]
-    private var onSelect Callback[string]
-    private var onOpenChange Callback[bool]
+    private var onQueryChange Action[string]?
+    private var onSelect Action[string]?
+    private var onOpenChange Action[bool]?
     private var accessibilityName string?
     private var className string?
     private var style Style?
@@ -114,8 +114,8 @@ public data struct CommandPalette {
     public init(
         isOpen bool,
         items IReadOnlyList[CommandItem],
-        onSelect Callback[string] = default(Callback[string]),
-        onOpenChange Callback[bool] = default(Callback[bool])
+        onSelect Action[string]? = nil,
+        onOpenChange Action[bool]? = nil
     ) {
         this.isOpen = isOpen
         this.items = items
@@ -164,17 +164,17 @@ public data struct CommandPalette {
         init -> emptyText = value
     }
     /// Gets the callback invoked when the user edits the filter query.
-    public prop OnQueryChange Callback[string] {
+    public prop OnQueryChange Action[string]? {
         get -> onQueryChange;
         init -> onQueryChange = value
     }
     /// Gets the callback invoked with the activated command identifier.
-    public prop OnSelect Callback[string] {
+    public prop OnSelect Action[string]? {
         get -> onSelect;
         init -> onSelect = value
     }
     /// Gets the callback invoked when the palette requests opening or closing.
-    public prop OnOpenChange Callback[bool] {
+    public prop OnOpenChange Action[bool]? {
         get -> onOpenChange;
         init -> onOpenChange = value
     }
@@ -188,12 +188,12 @@ public data struct CommandPalette {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the dialog surface.
+    /// Gets an optional style override applied through Element.Style on the dialog surface.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets an optional style override applied through BasedOn on each command result button.
+    /// Gets an optional style override applied through Element.Style on each command result button.
     public prop ItemStyle Style? {
         get -> itemStyle;
         init -> itemStyle = value
@@ -241,7 +241,7 @@ internal class CommandPaletteCell : Cell[CommandPalette] {
         }
 
         let tokens = WidgetStyles.Read()
-        let isControlledQuery = props.Query != nil || !props.OnQueryChange.IsEmpty
+        let isControlledQuery = props.Query != nil || props.OnQueryChange != nil
         let query = isControlledQuery ? (props.Query ?? "") : localQuery
         let items IReadOnlyList[CommandItem] = props.Items ?? []CommandItem{}
 
@@ -359,10 +359,10 @@ internal class CommandPaletteCell : Cell[CommandPalette] {
             Value: query,
             Placeholder: placeholder,
             DefaultStyle: tokens.TextEntryDefault(false),
-            BasedOn: tokens.EmbeddedEntryReset(Density.Standard),
+            Style: tokens.EmbeddedEntryReset(Density.Standard),
             FlexGrow: 1.0,
             MinWidth: 0.0,
-            OnChange: Callback[string]((next string) -> onQueryInput(next)),
+            OnChange: (next string) -> onQueryInput(next),
             OnKeyDown: (e KeyEvent) -> handleSearchKey(e),
             Accessibility: Accessibility{Role: AccessibilityRole.SearchBox, Name: placeholder},
         }
@@ -430,7 +430,7 @@ internal class CommandPaletteCell : Cell[CommandPalette] {
             Key: "panel",
             DefaultStyle: tokens.CommandPaletteSurfaceDefault,
             Class: WidgetStyles.MergeClass("overlay", props.Class),
-            BasedOn: props.Style,
+            Style: props.Style,
             Accessibility: Accessibility{
                 Role: AccessibilityRole.Dialog,
                 Modal: true,
@@ -447,7 +447,7 @@ internal class CommandPaletteCell : Cell[CommandPalette] {
             JustifyContent: JustifyContent.Start,
             Padding: Edges(80.0, tokens.PanelPadding, tokens.PanelPadding),
             FocusScope: FocusScopeOptions(true, true, entryHandle),
-            OnDismiss: (_ PopupDismissReason) -> Props.OnOpenChange.Invoke(false),
+            OnDismiss: (_ PopupDismissReason) -> Dispatch(Props.OnOpenChange, false),
             panel,
         }
     }
@@ -474,17 +474,17 @@ internal class CommandPaletteCell : Cell[CommandPalette] {
         let btn = Button{
             DefaultStyle: tokens.CommandRowDefault(active),
             Class: active ? "row selected" : "row",
-            BasedOn: tokens.CommandRowLayout(Density.Standard),
+            Style: tokens.CommandRowLayout(Density.Standard),
             Height: rowHeight,
             Disabled: item.Disabled,
             Focusable: false,
             TabStop: false,
             Cursor: item.Disabled ? Cursor.Default : Cursor.Pointer,
-            OnClick: item.Disabled ? Callback.Empty : Callback(() -> activateCommand(id)),
+            OnClick: item.Disabled ? nil : () -> activateCommand(id),
             Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: item.Label, Selected: active,},
         }
         if let istyle = props.ItemStyle {
-            btn.BasedOn = istyle
+            btn.Style = istyle
         }
         if let leading = item.Leading {
             btn.Add(leading)
@@ -528,19 +528,19 @@ internal class CommandPaletteCell : Cell[CommandPalette] {
 
     private func onQueryInput(next string) {
         let value = next ?? ""
-        let isControlledQuery = Props.Query != nil || !Props.OnQueryChange.IsEmpty
+        let isControlledQuery = Props.Query != nil || Props.OnQueryChange != nil
         if !isControlledQuery {
             localQuery = value
             Rebuild()
         } else {
-            Props.OnQueryChange.Invoke(value)
+            Dispatch(Props.OnQueryChange, value)
         }
     }
 
     private func activateCommand(id string) {
         if commandById.TryGetValue(id, out var cmd) && !cmd.Disabled {
-            Props.OnSelect.Invoke(id)
-            Props.OnOpenChange.Invoke(false)
+            Dispatch(Props.OnSelect, id)
+            Dispatch(Props.OnOpenChange, false)
         }
     }
 

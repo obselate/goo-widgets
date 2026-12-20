@@ -7,7 +7,7 @@ public data struct ToggleSwitch {
     private var key string?
     private var handle ElementHandle?
     private var value bool
-    private var onChange Callback[bool]
+    private var onChange Action[bool]?
     private var label string?
     private var description string?
     private var density Density
@@ -22,7 +22,7 @@ public data struct ToggleSwitch {
     public init() { }
 
     /// Initializes a toggle switch with a state, optional change callback, and optional label.
-    public init(value bool, onChange Callback[bool] = default(Callback[bool]), label string? = nil) {
+    public init(value bool, onChange Action[bool]? = nil, label string? = nil) {
         this.value = value
         this.onChange = onChange
         this.label = label
@@ -44,7 +44,7 @@ public data struct ToggleSwitch {
         init -> this.value = value
     }
     /// Gets or initializes the callback invoked with the inverted value on activation.
-    public prop OnChange Callback[bool] {
+    public prop OnChange Action[bool]? {
         get -> onChange;
         init -> onChange = value
     }
@@ -102,22 +102,22 @@ public data struct ToggleSwitch {
 
         let thumb = Container{
             DefaultStyle: tokens.SwitchThumbDefault(value, disabled),
-            BasedOn: thumbStyle,
+            Style: thumbStyle,
             HitTestSelf: false,
         }
         let track = Container{
             Handle: trackHandle,
             DefaultStyle: tokens.SwitchTrackDefault(value, disabled),
             JustifyContent: value ? JustifyContent.End : JustifyContent.Start,
-            BasedOn: trackStyle,
+            Style: trackStyle,
             HitTestSelf: false,
             thumb,
         }
 
         let change = onChange
         let nextValue = !value
-        var onClick Callback = Callback.Empty
-        if !disabled && !change.IsEmpty {
+        var onClick Action? = nil
+        if !disabled && change != nil {
             onClick = () -> change.Invoke(nextValue)
         }
 
@@ -126,7 +126,7 @@ public data struct ToggleSwitch {
             Handle: handle,
             DefaultStyle: tokens.ChoiceRowDefault(hasLabel, density),
             Class: WidgetStyles.MergeClass("ghost", className),
-            BasedOn: tokens.ChoiceRowLayout(hasLabel, density),
+            Style: tokens.ChoiceRowLayout(hasLabel, density),
             Disabled: disabled,
             Cursor: disabled ? Cursor.Default : Cursor.Pointer,
             OnClick: onClick,
@@ -144,7 +144,7 @@ public data struct ToggleSwitch {
             root.FocusStyle = Style{OutlineWidth: 0.0}
         }
         if let s = style {
-            root.BasedOn = s
+            root.Style = s
         }
         if let labelText = label {
             if let descText = description {

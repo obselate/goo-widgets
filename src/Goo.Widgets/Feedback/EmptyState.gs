@@ -91,7 +91,7 @@ public data struct EmptyState {
             JustifyContent: JustifyContent.Center,
             DefaultStyle: tokens.EmptyStateDefault,
             Class: className,
-            BasedOn: style,
+            Style: style,
             Accessibility: Accessibility{Role: AccessibilityRole.Group, Name: accessibilityName ?? title ?? ""},
         }
         if let iconSlot = icon {

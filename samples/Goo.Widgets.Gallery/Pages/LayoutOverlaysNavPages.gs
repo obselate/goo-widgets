@@ -2,6 +2,7 @@ package Goo.Widgets.Gallery
 
 import Goo
 import Goo.Widgets
+import MenuItem = Goo.Widgets.MenuItem
 import System
 import System.Collections.Generic
 
@@ -446,14 +447,14 @@ internal class OverlaysDialogsPageCell : Cell[GalleryContext] {
             Tooltip{
                 Text: "Zero-delay instant tooltip",
                 Placement: PortalPlacement.Top,
-                DelayMs: 0.0,
+                Delay: TimeSpan.Zero,
                 Target: ActionButton{Content: "Instant (0ms)", Variant: ButtonVariant.Primary, Density: density},
             },
             Tooltip{
                 Text: "Tracks pointer position",
                 Placement: PortalPlacement.Top,
                 FollowCursor: true,
-                DelayMs: 0.0,
+                Delay: TimeSpan.Zero,
                 Target: Container{
                     Padding: Edges(8.0, 18.0),
                     Class: "frame",

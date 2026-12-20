@@ -27,7 +27,7 @@ public data struct Card {
     private var content Blob?
     private var children IReadOnlyList[Blob]?
     private var footer Blob?
-    private var onClick Callback
+    private var onClick Action?
     private var disabled bool
     private var accessibilityName string?
     private var className string?
@@ -93,7 +93,7 @@ public data struct Card {
         init -> footer = value
     }
     /// Gets or initializes the click callback. When set, the card renders as a Button.
-    public prop OnClick Callback {
+    public prop OnClick Action? {
         get -> onClick;
         init -> onClick = value
     }
@@ -130,7 +130,7 @@ public data struct Card {
         let mergedClass = WidgetStyles.MergeClass(variantClass, className)
         let accessibleName = accessibilityName ?? title ?? ""
 
-        if onClick.IsEmpty {
+        if onClick == nil {
             let defaultStyle = switch variant {
                 case CardVariant.Panel: tokens.PanelDefault
                 case CardVariant.Frame: tokens.FrameDefault
@@ -142,7 +142,7 @@ public data struct Card {
                 Handle: handle,
                 DefaultStyle: defaultStyle,
                 Class: mergedClass,
-                BasedOn: style,
+                Style: style,
                 Accessibility: Accessibility{Role: AccessibilityRole.Group, Name: accessibleName},
             }
             addSections(root.Children, tokens)
@@ -160,12 +160,12 @@ public data struct Card {
             Handle: handle,
             DefaultStyle: buttonStyle,
             Class: mergedClass,
-            BasedOn: style,
+            Style: style,
             FlexDirection: FlexDirection.Column,
             AlignItems: AlignItems.Stretch,
             JustifyContent: JustifyContent.Start,
             Disabled: disabled,
-            OnClick: disabled ? Callback.Empty : onClick,
+            OnClick: disabled ? nil : onClick,
             Cursor: disabled ? Cursor.Default : Cursor.Pointer,
             Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: accessibleName},
         }

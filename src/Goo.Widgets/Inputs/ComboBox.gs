@@ -10,21 +10,21 @@ public data struct ComboBox {
     private var handle ElementHandle?
     private var items IReadOnlyList[SelectionItem]?
     private var selectedId string?
-    private var onSelect Callback[string]
+    private var onSelect Action[string]?
     private var multiple bool
     private var selectedIds IReadOnlyList[string]?
-    private var onSelectionChange Callback[IReadOnlyList[string]]
+    private var onSelectionChange Action[IReadOnlyList[string]]?
     private var searchable bool
     private var query string?
-    private var onQueryChange Callback[string]
+    private var onQueryChange Action[string]?
     private var searchPlaceholder string?
     private var allowFreeText bool
     private var formatCreateText Func[string, string]?
-    private var onCreate Callback[string]
+    private var onCreate Action[string]?
     private var emptyText string?
     private var placeholder string?
     private var isOpen bool?
-    private var onOpenChange Callback[bool]
+    private var onOpenChange Action[bool]?
     private var placement PortalPlacement?
     private var matchTriggerWidth bool?
     private var popupHeight float64?
@@ -51,7 +51,7 @@ public data struct ComboBox {
     public init(
         items IReadOnlyList[SelectionItem],
         selectedId string? = nil,
-        onSelect Callback[string] = default(Callback[string]),
+        onSelect Action[string]? = nil,
         placeholder string? = nil
     ) {
         this.items = items
@@ -64,7 +64,7 @@ public data struct ComboBox {
     public init(
         items IReadOnlyList[SelectionItem],
         selectedIds IReadOnlyList[string]?,
-        onSelectionChange Callback[IReadOnlyList[string]],
+        onSelectionChange Action[IReadOnlyList[string]]?,
         placeholder string? = nil
     ) {
         this.items = items
@@ -95,7 +95,7 @@ public data struct ComboBox {
         init -> selectedId = value
     }
     /// Gets the callback invoked with the chosen item ID in single-selection mode.
-    public prop OnSelect Callback[string] {
+    public prop OnSelect Action[string]? {
         get -> onSelect;
         init -> onSelect = value
     }
@@ -110,7 +110,7 @@ public data struct ComboBox {
         init -> selectedIds = value
     }
     /// Gets the callback invoked with the updated selected item IDs in multi-selection mode.
-    public prop OnSelectionChange Callback[IReadOnlyList[string]] {
+    public prop OnSelectionChange Action[IReadOnlyList[string]]? {
         get -> onSelectionChange;
         init -> onSelectionChange = value
     }
@@ -125,7 +125,7 @@ public data struct ComboBox {
         init -> query = value
     }
     /// Gets the callback invoked when the search query changes.
-    public prop OnQueryChange Callback[string] {
+    public prop OnQueryChange Action[string]? {
         get -> onQueryChange;
         init -> onQueryChange = value
     }
@@ -145,7 +145,7 @@ public data struct ComboBox {
         init -> formatCreateText = value
     }
     /// Gets the callback invoked with the trimmed free-text value when the create option is activated.
-    public prop OnCreate Callback[string] {
+    public prop OnCreate Action[string]? {
         get -> onCreate;
         init -> onCreate = value
     }
@@ -165,7 +165,7 @@ public data struct ComboBox {
         init -> isOpen = value
     }
     /// Gets the callback invoked when the popup open state changes.
-    public prop OnOpenChange Callback[bool] {
+    public prop OnOpenChange Action[bool]? {
         get -> onOpenChange;
         init -> onOpenChange = value
     }
@@ -239,22 +239,22 @@ public data struct ComboBox {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root element.
+    /// Gets an optional style override applied through Element.Style on the root element.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets an optional style override applied through BasedOn on the trigger button.
+    /// Gets an optional style override applied through Element.Style on the trigger button.
     public prop TriggerStyle Style? {
         get -> triggerStyle;
         init -> triggerStyle = value
     }
-    /// Gets an optional style override applied through BasedOn on the popup panel.
+    /// Gets an optional style override applied through Element.Style on the popup panel.
     public prop PopupStyle Style? {
         get -> popupStyle;
         init -> popupStyle = value
     }
-    /// Gets an optional style override applied through BasedOn on each option row.
+    /// Gets an optional style override applied through Element.Style on each option row.
     public prop RowStyle Style? {
         get -> rowStyle;
         init -> rowStyle = value
@@ -476,11 +476,11 @@ internal class ComboBoxCell : Cell[ComboBox], IDisposable {
             Key: "trigger",
             Handle: effectiveTriggerHandle,
             DefaultStyle: triggerDefault,
-            BasedOn: props.TriggerStyle,
+            Style: props.TriggerStyle,
             Disabled: props.Disabled,
             Focusable: !props.Disabled,
             Cursor: props.Disabled ? Cursor.Default : Cursor.Pointer,
-            OnClick: props.Disabled ? Callback.Empty : Callback(() -> setOpen(!isOpen)),
+            OnClick: props.Disabled ? nil : () -> setOpen(!isOpen),
             OnFocus: (_ FocusEvent) -> onTriggerFocus(),
             OnBlur: (_ FocusEvent) -> onTriggerBlur(),
             OnKeyDown: (e KeyEvent) -> handleTriggerKey(e),
@@ -541,7 +541,7 @@ internal class ComboBoxCell : Cell[ComboBox], IDisposable {
                 FocusStyle: Style{},
             }
             if let ts = props.TriggerStyle {
-                triggerButton.BasedOn = ts
+                triggerButton.Style = ts
             }
             Row{
                 Key: "trigger-row",
@@ -557,7 +557,7 @@ internal class ComboBoxCell : Cell[ComboBox], IDisposable {
                     Key: "clear",
                     DefaultStyle: tokens.TabCloseButtonDefault,
                     Class: "ghost",
-                    BasedOn: tokens.TabCloseButtonLayout,
+                    Style: tokens.TabCloseButtonLayout,
                     FlexShrink: 0.0,
                     TabStop: false,
                     Cursor: Cursor.Pointer,
@@ -574,7 +574,7 @@ internal class ComboBoxCell : Cell[ComboBox], IDisposable {
                     AlignItems: AlignItems.Center,
                     JustifyContent: JustifyContent.Center,
                     Cursor: props.Disabled ? Cursor.Default : Cursor.Pointer,
-                    OnClick: props.Disabled ? Callback.Empty : Callback(() -> setOpen(!isOpen)),
+                    OnClick: props.Disabled ? nil : () -> setOpen(!isOpen),
                     Accessibility: Accessibility{Hidden: true},
                     ControlGlyphs.Icon(
                         ControlGlyphs.ChevronDown,
@@ -620,7 +620,7 @@ internal class ComboBoxCell : Cell[ComboBox], IDisposable {
             Anchor: anchorHandle,
             Placement: props.Placement ?? PortalPlacement.BottomStart,
             InitialFocus: hasSearch ? searchHandle : listHandle,
-            OnDismiss: Callback[PopupDismissReason]((_ PopupDismissReason) -> setOpen(false)),
+            OnDismiss: (_ PopupDismissReason) -> setOpen(false),
             AccessibilityName: accessibilityName,
             Style: props.PopupStyle ?? tokens.ComboPopupDefault,
             Content: popupContent,
@@ -644,7 +644,7 @@ internal class ComboBoxCell : Cell[ComboBox], IDisposable {
             Width: Length.Percent(100.0),
             MinWidth: 0.0,
             Class: props.Class,
-            BasedOn: props.Style,
+            Style: props.Style,
             triggerArea,
             popover,
         }
@@ -679,7 +679,7 @@ internal class ComboBoxCell : Cell[ComboBox], IDisposable {
                     Value: query,
                     Placeholder: searchName,
                     DefaultStyle: tokens.TextEntryDefault(false),
-                    BasedOn: tokens.EmbeddedEntryReset(props.Density),
+                    Style: tokens.EmbeddedEntryReset(props.Density),
                     Width: Length.Percent(100.0),
                     Height: tokens.ControlHeightFor(props.Density),
                     FlexGrow: 0.0,
@@ -802,11 +802,11 @@ internal class ComboBoxCell : Cell[ComboBox], IDisposable {
             Handle: handleFor(id),
             DefaultStyle: tokens.SearchListRowDefault(isSelected || isActive),
             Class: isSelected ? "row selected" : "row",
-            BasedOn: tokens.SearchListRowLayout(props.Density),
+            Style: tokens.SearchListRowLayout(props.Density),
             Disabled: rowDisabled,
             Focusable: false,
             Cursor: rowDisabled ? Cursor.Default : Cursor.Pointer,
-            OnClick: rowDisabled ? Callback.Empty : Callback(() -> commit(id)),
+            OnClick: rowDisabled ? nil : () -> commit(id),
             OnPointerEnter: (_ PointerEvent) -> onRowPointerEnter(id, rowDisabled),
             Accessibility: Accessibility{
                 Role: isMultipleOption ? AccessibilityRole.Checkbox : AccessibilityRole.ListItem,
@@ -823,7 +823,7 @@ internal class ComboBoxCell : Cell[ComboBox], IDisposable {
             row.Height = rowHeight
         }
         if let customRowStyle = props.RowStyle {
-            row.BasedOn = customRowStyle
+            row.Style = customRowStyle
         }
 
         if isMultipleOption {
@@ -925,7 +925,7 @@ internal class ComboBoxCell : Cell[ComboBox], IDisposable {
         if !next && Props.Query == nil {
             ownedQuery = ""
         }
-        Props.OnOpenChange.Invoke(next)
+        Dispatch(Props.OnOpenChange, next)
         Rebuild()
     }
 
@@ -938,7 +938,7 @@ internal class ComboBoxCell : Cell[ComboBox], IDisposable {
             ownedQuery = value
         }
         let _ = viewportHandle.JumpTo(0.0, 0.0)
-        Props.OnQueryChange.Invoke(value)
+        Dispatch(Props.OnQueryChange, value)
         Rebuild()
     }
 
@@ -949,7 +949,7 @@ internal class ComboBoxCell : Cell[ComboBox], IDisposable {
         }
         if id == createId && createId != "" {
             let trimmed = (Props.Query ?? ownedQuery).Trim()
-            Props.OnCreate.Invoke(trimmed)
+            Dispatch(Props.OnCreate, trimmed)
             if !Props.Multiple {
                 setOpen(false)
             } else {
@@ -967,11 +967,11 @@ internal class ComboBoxCell : Cell[ComboBox], IDisposable {
             if !values.Remove(id) {
                 values.Add(id)
             }
-            Props.OnSelectionChange.Invoke(values.ToArray())
+            Dispatch(Props.OnSelectionChange, values.ToArray())
             Rebuild()
             return
         }
-        Props.OnSelect.Invoke(id)
+        Dispatch(Props.OnSelect, id)
         setOpen(false)
     }
 
@@ -980,11 +980,11 @@ internal class ComboBoxCell : Cell[ComboBox], IDisposable {
             return
         }
         if Props.Multiple {
-            Props.OnSelectionChange.Invoke([]string{})
+            Dispatch(Props.OnSelectionChange, []string{})
         } else {
-            Props.OnSelect.Invoke("")
-            if !Props.OnSelectionChange.IsEmpty {
-                Props.OnSelectionChange.Invoke([]string{})
+            Dispatch(Props.OnSelect, "")
+            if Props.OnSelectionChange != nil {
+                Dispatch(Props.OnSelectionChange, []string{})
             }
         }
         Rebuild()

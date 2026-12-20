@@ -10,7 +10,7 @@ public data struct Tooltip {
     private var content Blob?
     private var target Blob?
     private var placement PortalPlacement?
-    private var delayMs float64?
+    private var delay TimeSpan?
     private var followCursor bool
     private var className string?
     private var style Style?
@@ -50,10 +50,10 @@ public data struct Tooltip {
         get -> placement;
         init -> placement = value
     }
-    /// Gets the hover delay in milliseconds before showing. Nil defaults to 500. Zero shows immediately.
-    public prop DelayMs float64? {
-        get -> delayMs;
-        init -> delayMs = value
+    /// Gets the hover delay before showing. Nil defaults to 500 ms. Zero shows immediately.
+    public prop Delay TimeSpan? {
+        get -> delay;
+        init -> delay = value
     }
     /// Gets whether the tooltip positions relative to the pointer cursor while hovered instead of the target bounds.
     public prop FollowCursor bool {
@@ -65,12 +65,12 @@ public data struct Tooltip {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the target wrapper container.
+    /// Gets an optional style override applied through Element.Style on the target wrapper container.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets an optional style override applied through BasedOn on the tooltip bubble container.
+    /// Gets an optional style override applied through Element.Style on the tooltip bubble container.
     public prop BubbleStyle Style? {
         get -> bubbleStyle;
         init -> bubbleStyle = value
@@ -116,9 +116,9 @@ internal class TooltipCell : Cell[Tooltip], IDisposable {
         if Props.Content == nil && String.IsNullOrWhiteSpace(Props.Text) {
             throw ArgumentException("Tooltip requires Content or Text.")
         }
-        let delay = Props.DelayMs ?? 500.0
-        if !Double.IsFinite(delay) || delay < 0.0 {
-            throw ArgumentOutOfRangeException("DelayMs", "Tooltip DelayMs must be finite and nonnegative.")
+        let delay = Props.Delay ?? TimeSpan.FromMilliseconds(500.0)
+        if delay < TimeSpan.Zero {
+            throw ArgumentOutOfRangeException("Delay", "Tooltip Delay must be nonnegative.")
         }
         if let placement = Props.Placement && !Enum.IsDefined(placement) {
             throw ArgumentOutOfRangeException("Placement")
@@ -131,7 +131,7 @@ internal class TooltipCell : Cell[Tooltip], IDisposable {
             Handle: anchorHandle,
             Position: PositionType.Relative,
             Class: Props.Class,
-            BasedOn: Props.Style,
+            Style: Props.Style,
             OnPointerEnter: (e PointerEvent) -> onPointerEnter(e),
             OnPointerMove: (e PointerEvent) -> onPointerMove(e),
             OnPointerLeave: (_ PointerEvent) -> onPointerLeave(),
@@ -177,7 +177,7 @@ internal class TooltipCell : Cell[Tooltip], IDisposable {
                         Container{
                             DefaultStyle: tokens.TooltipBubbleDefault,
                             Class: "overlay",
-                            BasedOn: bubbleStyle,
+                            Style: bubbleStyle,
                             HitTestSelf: false,
                             Focusable: false,
                             TabStop: false,
@@ -196,11 +196,11 @@ internal class TooltipCell : Cell[Tooltip], IDisposable {
             return
         }
         if let previous = previewWindow {
-            previous.PreviewKeyPressed -= previewKey
+            previous.Input.PreviewKeyPressed -= previewKey
         }
         previewWindow = next
         if let window = next {
-            window.PreviewKeyPressed += previewKey
+            window.Input.PreviewKeyPressed += previewKey
         }
     }
 
@@ -216,8 +216,8 @@ internal class TooltipCell : Cell[Tooltip], IDisposable {
             return
         }
         cancelTimer()
-        let delay = Props.DelayMs ?? 500.0
-        if delay == 0.0 {
+        let delay = Props.Delay ?? TimeSpan.FromMilliseconds(500.0)
+        if delay == TimeSpan.Zero {
             show()
         } else {
             timer = After(delay, () -> show())

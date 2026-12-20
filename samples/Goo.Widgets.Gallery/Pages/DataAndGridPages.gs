@@ -183,7 +183,7 @@ internal class ListsTreesVirtualPageCell : Cell[GalleryContext], IDisposable {
         archiveLoading = true
         Rebuild()
         cancelLazyTimer()
-        lazyTimer = After(250.0, () -> populateArchive())
+        lazyTimer = After(TimeSpan.FromMilliseconds(250.0), () -> populateArchive())
         if lazyTimer == nil {
             populateArchive()
         }

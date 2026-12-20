@@ -9,8 +9,8 @@ public data struct HoverCard {
     private var target Blob?
     private var content Blob?
     private var placement PortalPlacement?
-    private var openDelayMs float64?
-    private var closeDelayMs float64?
+    private var openDelay TimeSpan?
+    private var closeDelay TimeSpan?
     private var accessibilityName string?
     private var className string?
     private var style Style?
@@ -44,15 +44,15 @@ public data struct HoverCard {
         get -> placement;
         init -> placement = value
     }
-    /// Gets the hover delay in milliseconds before opening. Nil defaults to 500. Zero opens immediately.
-    public prop OpenDelayMs float64? {
-        get -> openDelayMs;
-        init -> openDelayMs = value
+    /// Gets the hover delay before opening. Nil defaults to 500 ms. Zero opens immediately.
+    public prop OpenDelay TimeSpan? {
+        get -> openDelay;
+        init -> openDelay = value
     }
-    /// Gets the delay in milliseconds after leaving both target and card before closing. Nil defaults to 300.
-    public prop CloseDelayMs float64? {
-        get -> closeDelayMs;
-        init -> closeDelayMs = value
+    /// Gets the delay after leaving both target and card before closing. Nil defaults to 300 ms.
+    public prop CloseDelay TimeSpan? {
+        get -> closeDelay;
+        init -> closeDelay = value
     }
     /// Gets the accessible name for the card panel.
     public prop AccessibilityName string? {
@@ -64,7 +64,7 @@ public data struct HoverCard {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the card panel.
+    /// Gets an optional style override applied through Element.Style on the card panel.
     public prop Style Style? {
         get -> style;
         init -> style = value
@@ -99,13 +99,13 @@ internal class HoverCardCell : Cell[HoverCard], IDisposable {
         guard let target = Props.Target, let content = Props.Content else {
             throw ArgumentException("HoverCard requires Target and Content.")
         }
-        let openDelay = Props.OpenDelayMs ?? 500.0
-        let closeDelay = Props.CloseDelayMs ?? 300.0
-        if !Double.IsFinite(openDelay) || openDelay < 0.0 {
-            throw ArgumentOutOfRangeException("OpenDelayMs", "HoverCard OpenDelayMs must be finite and nonnegative.")
+        let openDelay = Props.OpenDelay ?? TimeSpan.FromMilliseconds(500.0)
+        let closeDelay = Props.CloseDelay ?? TimeSpan.FromMilliseconds(300.0)
+        if openDelay < TimeSpan.Zero {
+            throw ArgumentOutOfRangeException("OpenDelay", "HoverCard OpenDelay must be nonnegative.")
         }
-        if !Double.IsFinite(closeDelay) || closeDelay < 0.0 {
-            throw ArgumentOutOfRangeException("CloseDelayMs", "HoverCard CloseDelayMs must be finite and nonnegative.")
+        if closeDelay < TimeSpan.Zero {
+            throw ArgumentOutOfRangeException("CloseDelay", "HoverCard CloseDelay must be nonnegative.")
         }
         if let placement = Props.Placement && !Enum.IsDefined(placement) {
             throw ArgumentOutOfRangeException("Placement")
@@ -130,7 +130,7 @@ internal class HoverCardCell : Cell[HoverCard], IDisposable {
                 AccessibilityName: Props.AccessibilityName,
                 Class: Props.Class,
                 Style: Props.Style,
-                OnOpenChange: Callback[bool]((next bool) -> onPopoverOpenChange(next)),
+                OnOpenChange: (next bool) -> onPopoverOpenChange(next),
                 Content: Container{
                     OnPointerEnter: (_ PointerEvent) -> cardEnter(),
                     OnPointerLeave: (_ PointerEvent) -> cardLeave(),
@@ -213,15 +213,15 @@ internal class HoverCardCell : Cell[HoverCard], IDisposable {
             return
         }
         if active {
-            let openDelay = Props.OpenDelayMs ?? 500.0
-            if targetFocus || cardFocus || openDelay == 0.0 {
+            let openDelay = Props.OpenDelay ?? TimeSpan.FromMilliseconds(500.0)
+            if targetFocus || cardFocus || openDelay == TimeSpan.Zero {
                 setOpen(true)
             } else {
                 timer = After(openDelay, () -> setOpen(true))
             }
         } else {
-            let closeDelay = Props.CloseDelayMs ?? 300.0
-            if closeDelay == 0.0 {
+            let closeDelay = Props.CloseDelay ?? TimeSpan.FromMilliseconds(300.0)
+            if closeDelay == TimeSpan.Zero {
                 setOpen(false)
             } else {
                 timer = After(closeDelay, () -> setOpen(false))

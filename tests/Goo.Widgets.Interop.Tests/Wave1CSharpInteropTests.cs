@@ -32,7 +32,7 @@ file sealed class CSharpWave1Cell : Cell
                 Title = "C# Card",
                 Subtitle = $"Count: {Clicks}",
                 HeaderAction = new Badge("New", Tone.Info),
-                OnClick = (Action)(() => Clicks++),
+                OnClick = () => Clicks++,
                 Content = new Text("Body"),
             },
             new Banner("Ready", Tone.Success),
@@ -40,7 +40,7 @@ file sealed class CSharpWave1Cell : Cell
             {
                 Label = "Toggle",
                 Selected = Selected,
-                OnClick = (Action)(() => Selected = !Selected),
+                OnClick = () => Selected = !Selected,
             },
             new Avatar("CS", 32),
             new ProgressBar(0.6, Tone.Info),
@@ -62,14 +62,16 @@ public sealed class Wave1CSharpInteropTests
         host.Resize(800, 600, 800, 600);
         var a11y = new CaptureAccessibility();
         var cell = new CSharpWave1Cell();
-        var window = new Window { Root = cell, AccessibilityAdapter = a11y };
+        var window = new Window { Root = cell };
+        AccessibilityHost.SetAdapter(window, a11y);
         window.Attach(host);
-        host.RenderFrame(0.016);
+        var dt = TimeSpan.FromMilliseconds(16);
+        host.RenderFrame(dt);
 
         var card = FindByName(a11y.Tree?.Root, "C# Card");
         Assert.NotNull(card);
-        Assert.True(window.PerformAccessibilityAction(card!.Id, new AccessibilityActionRequest(AccessibilityAction.Activate)));
-        host.RenderFrame(0.016);
+        Assert.True(AccessibilityHost.PerformAction(window, card!.Id, new AccessibilityActionRequest(AccessibilityAction.Activate)));
+        host.RenderFrame(dt);
         Assert.Equal(1, cell.Clicks);
         Assert.NotNull(FindByName(a11y.Tree?.Root, "Count: 1"));
 

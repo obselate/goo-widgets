@@ -16,13 +16,13 @@ public data struct MenuButton {
     private var density Density
     private var loading bool
     private var disabled bool
-    private var onPrimaryClick Callback
+    private var onPrimaryClick Action?
     private var arrowAccessibilityName string?
     private var items IReadOnlyList[MenuItem]?
     private var isOpen bool?
     private var placement PortalPlacement?
-    private var onSelect Callback[string]
-    private var onOpenChange Callback[bool]
+    private var onSelect Action[string]?
+    private var onOpenChange Action[bool]?
     private var accessibilityName string?
     private var className string?
     private var style Style?
@@ -35,7 +35,7 @@ public data struct MenuButton {
     public init(
         content string,
         items IReadOnlyList[MenuItem],
-        onSelect Callback[string] = default(Callback[string]),
+        onSelect Action[string]? = nil,
         variant ButtonVariant = ButtonVariant.Default
     ) {
         this.content = content
@@ -95,7 +95,7 @@ public data struct MenuButton {
         init -> disabled = value
     }
     /// Gets or initializes the primary action callback. Setting a nonempty callback renders a split button.
-    public prop OnPrimaryClick Callback {
+    public prop OnPrimaryClick Action? {
         get -> onPrimaryClick;
         init -> onPrimaryClick = value
     }
@@ -120,12 +120,12 @@ public data struct MenuButton {
         init -> placement = value
     }
     /// Gets or initializes the callback invoked with the activated menu item identifier.
-    public prop OnSelect Callback[string] {
+    public prop OnSelect Action[string]? {
         get -> onSelect;
         init -> onSelect = value
     }
     /// Gets or initializes the callback invoked when the menu requests an open-state change.
-    public prop OnOpenChange Callback[bool] {
+    public prop OnOpenChange Action[bool]? {
         get -> onOpenChange;
         init -> onOpenChange = value
     }
@@ -168,13 +168,13 @@ internal class MenuButtonCell : Cell[MenuButton] {
         let tokens = WidgetStyles.Read()
         let props = Props
         let effectiveDisabled = props.Disabled || props.Loading
-        let isControlled = props.Open != nil || !props.OnOpenChange.IsEmpty
+        let isControlled = props.Open != nil || props.OnOpenChange != nil
         let isOpen = !effectiveDisabled && (isControlled ? props.Open == true : localOpen)
         let effectiveHandle = props.Handle ?? internalHandle
 
         let triggerNode Blob = if let customTrigger = props.Trigger {
             buildCustomTrigger(customTrigger, effectiveHandle, effectiveDisabled, isOpen, tokens)
-        } else if !props.OnPrimaryClick.IsEmpty {
+        } else if props.OnPrimaryClick != nil {
             buildSplitTrigger(effectiveHandle, effectiveDisabled, isOpen, tokens)
         } else {
             buildStandardTrigger(effectiveHandle, effectiveDisabled, isOpen)
@@ -187,8 +187,8 @@ internal class MenuButtonCell : Cell[MenuButton] {
             Placement: props.Placement ?? PortalPlacement.BottomStart,
             InitialFocusId: initialFocusId,
             Items: props.Items,
-            OnSelect: props.OnSelect,
-            OnOpenChange: Callback[bool]((next bool) -> setOpen(next)),
+            OnSelect: props.OnSelect != nil ? (id string) -> Dispatch(Props.OnSelect, id) : nil,
+            OnOpenChange: (next bool) -> setOpen(next),
             AccessibilityName: props.AccessibilityName ?? props.Content ?? "Menu",
             Style: props.MenuStyle,
         }.Build()
@@ -223,11 +223,11 @@ internal class MenuButtonCell : Cell[MenuButton] {
             FocusStyle: tokens.FocusStyle,
         },
         Class: Props.Class,
-        BasedOn: Props.Style,
+        Style: Props.Style,
         Disabled: effectiveDisabled,
         Focusable: !effectiveDisabled,
         Cursor: effectiveDisabled ? Cursor.Default : Cursor.Pointer,
-        OnClick: effectiveDisabled ? Callback.Empty : Callback(() -> toggle()),
+        OnClick: effectiveDisabled ? nil : () -> toggle(),
         OnKeyDown: (e KeyEvent) -> handleTriggerKey(e),
         Accessibility: Accessibility{
             Role: AccessibilityRole.Button,
@@ -253,7 +253,7 @@ internal class MenuButtonCell : Cell[MenuButton] {
             Trailing: Props.Trailing,
             Loading: Props.Loading,
             Disabled: Props.Disabled,
-            OnClick: Props.OnPrimaryClick,
+            OnClick: Props.OnPrimaryClick != nil ? () -> Dispatch(Props.OnPrimaryClick) : nil,
             AccessibilityName: Props.AccessibilityName,
             Class: Props.Class,
             Style: Props.Style,
@@ -276,7 +276,7 @@ internal class MenuButtonCell : Cell[MenuButton] {
             Density: Props.Density,
             Leading: ControlGlyphs.Icon(ControlGlyphs.ChevronDown, 16.0),
             Disabled: effectiveDisabled,
-            OnClick: effectiveDisabled ? Callback.Empty : Callback(() -> toggle()),
+            OnClick: effectiveDisabled ? nil : () -> toggle(),
             AccessibilityName: arrowName,
             Class: Props.Class,
             Style: Props.Style,
@@ -313,7 +313,7 @@ internal class MenuButtonCell : Cell[MenuButton] {
             Trailing: Props.Trailing ?? ControlGlyphs.Icon(ControlGlyphs.ChevronDown, 16.0),
             Loading: Props.Loading,
             Disabled: Props.Disabled,
-            OnClick: effectiveDisabled ? Callback.Empty : Callback(() -> toggle()),
+            OnClick: effectiveDisabled ? nil : () -> toggle(),
             AccessibilityName: Props.AccessibilityName,
             Class: Props.Class,
             Style: Props.Style,
@@ -332,7 +332,7 @@ internal class MenuButtonCell : Cell[MenuButton] {
     }
 
     private func isCurrentlyOpen() bool {
-        let isControlled = Props.Open != nil || !Props.OnOpenChange.IsEmpty
+        let isControlled = Props.Open != nil || Props.OnOpenChange != nil
         return isControlled ? Props.Open == true : localOpen
     }
 
@@ -343,9 +343,9 @@ internal class MenuButtonCell : Cell[MenuButton] {
         if !next {
             initialFocusId = nil
         }
-        let isControlled = Props.Open != nil || !Props.OnOpenChange.IsEmpty
+        let isControlled = Props.Open != nil || Props.OnOpenChange != nil
         if isControlled {
-            Props.OnOpenChange.Invoke(next)
+            Dispatch(Props.OnOpenChange, next)
         } else if localOpen != next {
             localOpen = next
             Rebuild()
