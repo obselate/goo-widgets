@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.25.0 - 2026-12-19
+
+- Requires the published Goo `0.34.0` package from NuGet.org. Multi-targets `net10.0` and `net11.0`, built with `Gsharp.NET.Sdk 0.6.85`.
+- Breaking: replaced `Goo.Callback` and `Callback[T]` widget event properties and constructor parameters with standard CLR delegates (`Action?` and `Action[T]?`), routing upward `Cell[TProps]` callbacks through `Cell.Dispatch`.
+- Breaking: standardized delay and duration properties on `TimeSpan?` (`HoverCard.OpenDelay`, `HoverCard.CloseDelay`, `Tooltip.Delay`, `ToastItem.Duration`) and migrated `Simulation` overrides, timers, and animations to `TimeSpan`.
+- Breaking: changed `Avatar.Source` from removed `ImageSourceProvider?` to `ImageSource?`.
+- Changed: migrated widget elements from `Element.BasedOn` to `Element.Style` and moved widget layout defaults into `DefaultStyle` so caller `Style` overrides apply cleanly.
+- Changed: migrated internal platform hooks to Goo `0.34.0` (`Element.Ime`, `Window.Input`, `Color.WithOpacity`/`WithAlphaByte`, and `Goo.Embedding.AccessibilityHost` / `PlatformInput` in tests).
+- Fixed: corrected `docs/usage.md` across all 56 widgets against `PublicApi.approved.txt` (#318).
+
 ## 0.24.0 - 2026-12-09
 
 - Requires the published Goo `0.33.0` package from NuGet.org. Multi-targets `net10.0` and `net11.0`, built with `Gsharp.NET.Sdk 0.6.23`.
