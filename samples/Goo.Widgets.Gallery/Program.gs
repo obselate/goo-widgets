@@ -5,7 +5,7 @@ import System
 import System.IO
 
 func Main() {
-    Application.Configure("Goo Widgets Gallery", "0.24.0", "com.obselate.goo-widgets.gallery")
+    Application.Configure("Goo Widgets Gallery", "0.25.0", "com.obselate.goo-widgets.gallery")
 
     let fontPath = Path.Combine(AppContext.BaseDirectory, "Fonts", "VendSans.ttf")
     using let regular = FontSource.FromPath(

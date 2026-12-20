@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <GooWidgetsVersion>0.24.0</GooWidgetsVersion>
+    <GooWidgetsVersion>0.25.0</GooWidgetsVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
     <IsPackable>false</IsPackable>

@@ -1,6 +1,6 @@
 # Using Goo Widgets
 
-Goo Widgets `0.24.0` targets `net10.0` and `net11.0`, depends on `Goo 0.34.0`, and works from G#, C#, F#, and VB.NET.
+Goo Widgets `0.25.0` targets `net10.0` and `net11.0`, depends on `Goo 0.34.0`, and works from G#, C#, F#, and VB.NET.
 
 ## Composition Model
 
