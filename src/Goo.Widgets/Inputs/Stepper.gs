@@ -10,7 +10,7 @@ public data struct Stepper {
     private var handle ElementHandle?
     private var steps IReadOnlyList[string]?
     private var value int32
-    private var onChange Callback[int32]
+    private var onChange Action[int32]?
     private var tone Tone
     private var density Density
     private var disabled bool
@@ -24,7 +24,7 @@ public data struct Stepper {
     public init() { }
 
     /// Creates a stepper with step labels, an optional active step index, and an optional selection callback.
-    public init(steps IReadOnlyList[string], value int32 = 0, onChange Callback[int32] = default(Callback[int32])) {
+    public init(steps IReadOnlyList[string], value int32 = 0, onChange Action[int32]? = nil) {
         this.steps = steps
         this.value = value
         this.onChange = onChange
@@ -51,7 +51,7 @@ public data struct Stepper {
         init -> this.value = value
     }
     /// Gets the callback invoked with the clicked step index. Non-empty enables interactive step buttons.
-    public prop OnChange Callback[int32] {
+    public prop OnChange Action[int32]? {
         get -> onChange;
         init -> onChange = value
     }
@@ -85,12 +85,12 @@ public data struct Stepper {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root row.
+    /// Gets an optional style override applied through Element.Style on the root row.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets an optional style override applied through BasedOn on each step pill.
+    /// Gets an optional style override applied through Element.Style on each step pill.
     public prop StepStyle Style? {
         get -> stepStyle;
         init -> stepStyle = value
@@ -104,7 +104,7 @@ public data struct Stepper {
         if count > 0 {
             current = Math.Clamp(current, 0, count - 1)
         }
-        let interactive = !onChange.IsEmpty
+        let interactive = onChange != nil
         let semantics = if !interactive && count > 0 {
             Accessibility{
                 Role: AccessibilityRole.ProgressBar,
@@ -125,7 +125,7 @@ public data struct Stepper {
             Handle: handle,
             DefaultStyle: tokens.StepperRootDefault,
             Class: className,
-            BasedOn: style,
+            Style: style,
             Accessibility: semantics,
         }
 
@@ -136,6 +136,11 @@ public data struct Stepper {
             let label = steps!![index]
             let state = index == current ? 1 : (index < current ? 2 : 0)
             if interactive {
+                let onStep Action? = if let cb = callback && !disabled {
+                    () -> cb(stepIndex)
+                } else {
+                    nil
+                }
                 root.Add(
                     Button{
                         Key: "${stepIndex}",
@@ -144,10 +149,10 @@ public data struct Stepper {
                         FlexGrow: 1.0,
                         FlexBasis: 0.0,
                         MinWidth: 0.0,
-                        BasedOn: stepStyle,
+                        Style: stepStyle,
                         Disabled: disabled,
                         Cursor: disabled ? Cursor.Default : Cursor.Pointer,
-                        OnClick: disabled ? Callback.Empty : Callback(() -> callback.Invoke(stepIndex)),
+                        OnClick: onStep,
                         Accessibility: Accessibility{
                             Role: AccessibilityRole.Button,
                             Name: label,
@@ -165,7 +170,7 @@ public data struct Stepper {
                         FlexGrow: 1.0,
                         FlexBasis: 0.0,
                         MinWidth: 0.0,
-                        BasedOn: stepStyle,
+                        Style: stepStyle,
                         Text{Content: label, Accessibility: Accessibility{Hidden: true},},
                     }
                 )

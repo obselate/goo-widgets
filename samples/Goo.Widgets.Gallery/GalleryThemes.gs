@@ -94,7 +94,6 @@ internal shared class GalleryThemes {
             Color: text,
             FontFamily: "Vend Sans",
             Direction: rtl ? Direction.RightToLeft : Direction.LeftToRight,
-            FrameTheme: dark ? SystemTheme.Dark : SystemTheme.Light,
             Fonts: fonts,
             Portal: Style{Scrim: scrim},
         }

@@ -10,9 +10,9 @@ public data struct SearchList {
     private var handle ElementHandle?
     private var items IReadOnlyList[SelectionItem]?
     private var query string?
-    private var onQueryChange Callback[string]
+    private var onQueryChange Action[string]?
     private var selectedId string?
-    private var onSelect Callback[string]
+    private var onSelect Action[string]?
     private var placeholder string?
     private var emptyText string?
     private var rowHeight float64?
@@ -31,7 +31,7 @@ public data struct SearchList {
     public init(
         items IReadOnlyList[SelectionItem],
         selectedId string? = nil,
-        onSelect Callback[string] = default(Callback[string])
+        onSelect Action[string]? = nil
     ) {
         this.items = items
         this.selectedId = selectedId
@@ -59,7 +59,7 @@ public data struct SearchList {
         init -> query = value
     }
     /// Gets the callback invoked when the search query changes.
-    public prop OnQueryChange Callback[string] {
+    public prop OnQueryChange Action[string]? {
         get -> onQueryChange;
         init -> onQueryChange = value
     }
@@ -69,7 +69,7 @@ public data struct SearchList {
         init -> selectedId = value
     }
     /// Gets the callback invoked with the activated item identifier.
-    public prop OnSelect Callback[string] {
+    public prop OnSelect Action[string]? {
         get -> onSelect;
         init -> onSelect = value
     }
@@ -108,17 +108,17 @@ public data struct SearchList {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root column.
+    /// Gets an optional style override applied through Element.Style on the root column.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets an optional style override applied through BasedOn on the search text entry.
+    /// Gets an optional style override applied through Element.Style on the search text entry.
     public prop EntryStyle Style? {
         get -> entryStyle;
         init -> entryStyle = value
     }
-    /// Gets an optional style override applied through BasedOn on each item row button.
+    /// Gets an optional style override applied through Element.Style on each item row button.
     public prop RowStyle Style? {
         get -> rowStyle;
         init -> rowStyle = value
@@ -143,7 +143,7 @@ internal class SearchListCell : Cell[SearchList] {
     protected override func Build() Blob {
         let tokens = WidgetStyles.Read()
         let props = Props
-        let isControlledQuery = props.Query != nil || !props.OnQueryChange.IsEmpty
+        let isControlledQuery = props.Query != nil || props.OnQueryChange != nil
         let query = isControlledQuery ? (props.Query ?? "") : localQuery
         let rowHeight = props.RowHeight ?? tokens.ControlHeightFor(props.Density)
         if !Double.IsFinite(rowHeight) || rowHeight <= 0.0 {
@@ -181,23 +181,23 @@ internal class SearchListCell : Cell[SearchList] {
             DefaultStyle: tokens.TextEntryDefault(false),
             Disabled: props.Disabled,
             Focusable: !props.Disabled,
-            OnChange: props.Disabled ? Callback[string].Empty : Callback[string]((next string) -> onQueryInput(next)),
-            OnSubmit: props.Disabled ? Callback[string].Empty : Callback[string]((_ string) -> activateHighlighted()),
+            OnChange: props.Disabled ? nil : (next string) -> onQueryInput(next),
+            OnSubmit: props.Disabled ? nil : (_ string) -> activateHighlighted(),
             OnKeyDown: (e KeyEvent) -> handleSearchKey(e),
             Accessibility: Accessibility{Role: AccessibilityRole.TextInput, Name: searchLabel},
         }
         if props.Density != Density.Standard {
-            entry.BasedOn = tokens.EntryDensityLayout(props.Density)
+            entry.Style = tokens.EntryDensityLayout(props.Density)
         }
         if let es = props.EntryStyle {
-            entry.BasedOn = es
+            entry.Style = es
         }
 
         let root = Column{
             Handle: props.Handle,
             DefaultStyle: tokens.SearchListRootDefault,
             Class: WidgetStyles.MergeClass("panel", props.Class),
-            BasedOn: props.Style,
+            Style: props.Style,
             Container{Padding: tokens.ControlGap, FlexShrink: 0.0, entry},
         }
         if filtered.Length > 0 {
@@ -254,18 +254,18 @@ internal class SearchListCell : Cell[SearchList] {
         let row = Button{
             DefaultStyle: tokens.SearchListRowDefault(selected || highlighted),
             Class: selected ? "row selected" : "row",
-            BasedOn: tokens.SearchListRowLayout(props.Density),
+            Style: tokens.SearchListRowLayout(props.Density),
             Disabled: itemDisabled,
             Focusable: !itemDisabled,
             Cursor: itemDisabled ? Cursor.Default : Cursor.Pointer,
-            OnClick: itemDisabled ? Callback.Empty : Callback(() -> selectItem(id)),
+            OnClick: itemDisabled ? nil : () -> selectItem(id),
             Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: item.Label ?? id, Selected: selected,},
         }
         if props.RowHeight != nil {
             row.Height = rowHeight
         }
         if let rs = props.RowStyle {
-            row.BasedOn = rs
+            row.Style = rs
         }
         if let leading = item.Leading {
             row.Add(leading)
@@ -294,12 +294,12 @@ internal class SearchListCell : Cell[SearchList] {
         }
         let value = next ?? ""
         activeIndex = -1
-        let isControlledQuery = Props.Query != nil || !Props.OnQueryChange.IsEmpty
+        let isControlledQuery = Props.Query != nil || Props.OnQueryChange != nil
         if !isControlledQuery {
             localQuery = value
             Rebuild()
         } else {
-            Props.OnQueryChange.Invoke(value)
+            Dispatch(Props.OnQueryChange, value)
         }
     }
 
@@ -307,7 +307,7 @@ internal class SearchListCell : Cell[SearchList] {
         if Props.Disabled {
             return
         }
-        Props.OnSelect.Invoke(id)
+        Dispatch(Props.OnSelect, id)
     }
 
     private func handleSearchKey(e KeyEvent) bool {

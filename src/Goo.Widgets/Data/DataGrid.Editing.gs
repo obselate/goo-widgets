@@ -1,6 +1,7 @@
 package Goo.Widgets
 
 import Goo
+import Goo.Embedding
 import System
 import System.Collections.Generic
 
@@ -62,9 +63,9 @@ public data struct DataGridEditContext {
     private var draft string = ""
     private var errorMessage string?
     private var editorHandle ElementHandle?
-    private var onDraftChange Callback[string]
-    private var onCommit Callback
-    private var onCancel Callback
+    private var onDraftChange Action[string]?
+    private var onCommit Action?
+    private var onCancel Action?
 
     /// Initializes an empty edit context.
     public init() { }
@@ -76,9 +77,9 @@ public data struct DataGridEditContext {
         draft string,
         errorMessage string?,
         editorHandle ElementHandle?,
-        onDraftChange Callback[string],
-        onCommit Callback,
-        onCancel Callback
+        onDraftChange Action[string]?,
+        onCommit Action?,
+        onCancel Action?
     ) {
         this.cell = cell
         this.originalValue = originalValue ?? ""
@@ -121,19 +122,19 @@ public data struct DataGridEditContext {
     }
 
     /// Gets or initializes the callback updating the uncommitted draft text.
-    public prop OnDraftChange Callback[string] {
+    public prop OnDraftChange Action[string]? {
         get -> onDraftChange;
         init -> onDraftChange = value
     }
 
     /// Gets or initializes the callback validating and committing the active edit session.
-    public prop OnCommit Callback {
+    public prop OnCommit Action? {
         get -> onCommit;
         init -> onCommit = value
     }
 
     /// Gets or initializes the callback cancelling the active edit session and discarding the draft.
-    public prop OnCancel Callback {
+    public prop OnCancel Action? {
         get -> onCancel;
         init -> onCancel = value
     }
@@ -182,7 +183,7 @@ internal partial class DataGridCell[TRow] {
     !Props.Disabled
     && !RowIsDisabled(row)
     && !RowIsGroup(row)
-    && !Props.OnCellCommit.IsEmpty
+    && Props.OnCellCommit != nil
     && (!checkFullWidth || Props.FullWidthRow?.Invoke(row) == nil)
     && (Props.CanEdit?.Invoke(row, column) ?? column.Editable)
 
@@ -311,7 +312,7 @@ internal partial class DataGridCell[TRow] {
         editTransition = true
         try {
             CloseEdit(session, rebuild)
-            Props.OnEditCancel.Invoke(session.Cell)
+            Dispatch(Props.OnEditCancel, session.Cell)
         } finally {
             editTransition = false
         }
@@ -342,7 +343,7 @@ internal partial class DataGridCell[TRow] {
                         session.Revision = editRevision
                         Rebuild()
                         if let win = hostWindow {
-                            let _ = win.Post(
+                            let _ = Post(
                                 () -> {
                                     if editSession == session && win.IsFocused {
                                         let _ = session.Editor.Focus()
@@ -355,7 +356,7 @@ internal partial class DataGridCell[TRow] {
                 }
             }
             CloseEdit(session)
-            Props.OnCellCommit.Invoke(edit)
+            Dispatch(Props.OnCellCommit, edit)
         } finally {
             editTransition = false
         }
@@ -382,14 +383,14 @@ internal partial class DataGridCell[TRow] {
     private func ReturnEditFocus(session DataGridEditSession, traverse bool, forward bool) {
         session.OnUnmount = () -> {
             if let win = hostWindow {
-                let _ = win.Post(
+                let _ = Post(
                     () -> {
                         if disposed || editSession != nil {
                             return
                         }
                         Reveal()
                         if rootHandle.Focus() && traverse {
-                            let _ = win.Focus.Move(forward)
+                            let _ = win.Input.MoveFocus(forward)
                         }
                     }
                 )
@@ -446,7 +447,12 @@ internal partial class DataGridCell[TRow] {
 
     private func EditKeyDown(e KeyEvent) bool {
         e.StopPropagation()
-        if e.IsComposing || (hostWindow?.Focus.Editor?.CompositionStart ?? -1) >= 0 {
+        let compStart = if let win = hostWindow {
+            PlatformInput.For(win).Editor?.CompositionStart ?? -1
+        } else {
+            -1
+        }
+        if e.IsComposing || compStart >= 0 {
             return false
         }
         guard let session = editSession else {
@@ -480,8 +486,8 @@ internal partial class DataGridCell[TRow] {
 
     private func EditBlur(session DataGridEditSession) {
         session.Focused = false
-        if let win = hostWindow {
-            let _ = win.Post(
+        if hostWindow != nil {
+            let _ = Post(
                 () -> {
                     if editSession == session && !session.Focused && !editTransition {
                         let _ = CommitEdit(false)
@@ -495,7 +501,7 @@ internal partial class DataGridCell[TRow] {
         if session.FocusPending {
             session.FocusPending = false
             if let win = hostWindow {
-                let _ = win.Focus.SetSelection(session.Draft.Length, session.Draft.Length)
+                let _ = win.Input.SetSelection(session.Draft.Length, session.Draft.Length)
             }
         }
     }
@@ -503,7 +509,7 @@ internal partial class DataGridCell[TRow] {
     private func BuildEditor(session DataGridEditSession, row TRow, column DataGridColumn[TRow], height float64) Blob {
         let name = "Edit " + (column.Header ?? column.Id)
         let invalid = session.Error != nil
-        let onDraftChange = Callback[string](
+        let onDraftChange = 
             (nextValue string) -> {
                 if editSession == session && !editTransition {
                     session.Draft = nextValue ?? ""
@@ -512,7 +518,7 @@ internal partial class DataGridCell[TRow] {
                     session.Revision = editRevision
                 }
             }
-        )
+        
         var editor Blob
         if let customEditor = column.Editor {
             let context = DataGridEditContext(
@@ -522,20 +528,20 @@ internal partial class DataGridCell[TRow] {
                 session.Error,
                 session.Editor,
                 onDraftChange,
-                Callback(
+                
                     () -> {
                         if editSession == session {
                             let _ = CommitEdit()
                         }
                     }
-                ),
-                Callback(
+                ,
+                
                     () -> {
                         if editSession == session {
                             CancelEdit()
                         }
                     }
-                )
+                
             )
             editor = customEditor(row, context)
         } else if session.Multiline {
@@ -554,7 +560,7 @@ internal partial class DataGridCell[TRow] {
                 TextWrap: TextWrap.Wrap,
                 OverflowX: Overflow.Hidden,
                 OverflowY: Overflow.Scroll,
-                OnChange: Callback[TextDocumentChange](
+                OnChange: 
                     (_ TextDocumentChange) -> {
                         if editSession == session && !editTransition {
                             if let controller = session.Controller {
@@ -571,9 +577,9 @@ internal partial class DataGridCell[TRow] {
                             SkipRebuild()
                         }
                     }
-                ),
+                ,
                 OnKeyDown: (e KeyEvent) -> EditKeyDown(e),
-                OnFocus: Callback[FocusEvent]((_ FocusEvent) -> HandleEditorFocus(session)),
+                OnFocus: (_ FocusEvent) -> HandleEditorFocus(session),
                 Accessibility: Accessibility{
                     Role: AccessibilityRole.TextEditor,
                     Name: name,
@@ -582,7 +588,7 @@ internal partial class DataGridCell[TRow] {
                 },
             }
             if invalid {
-                textEditor.BasedOn = tokens.InvalidFieldOverride
+                textEditor.Style = tokens.InvalidFieldOverride
             }
             if session.Presentation == DataGridEditPresentation.Inline {
                 textEditor.Padding = Edges(0.0, tokens.ControlPadding)
@@ -599,7 +605,7 @@ internal partial class DataGridCell[TRow] {
                 MinWidth: 0.0,
                 OnChange: onDraftChange,
                 OnKeyDown: (e KeyEvent) -> EditKeyDown(e),
-                OnFocus: Callback[FocusEvent]((_ FocusEvent) -> HandleEditorFocus(session)),
+                OnFocus: (_ FocusEvent) -> HandleEditorFocus(session),
                 Accessibility: Accessibility{
                     Role: AccessibilityRole.TextInput,
                     Name: name,
@@ -608,7 +614,7 @@ internal partial class DataGridCell[TRow] {
                 },
             }
             if invalid {
-                textEntry.BasedOn = tokens.InvalidFieldOverride
+                textEntry.Style = tokens.InvalidFieldOverride
             }
             editor = textEntry
         }
@@ -623,18 +629,18 @@ internal partial class DataGridCell[TRow] {
             MinWidth: 0.0,
             MinHeight: 0.0,
             OnKeyDown: (e KeyEvent) -> EditKeyDown(e),
-            OnFocus: Callback[FocusEvent](
+            OnFocus: 
                 (e FocusEvent) -> {
                     session.Focused = true
                     e.StopPropagation()
                 }
-            ),
-            OnBlur: Callback[FocusEvent](
+            ,
+            OnBlur: 
                 (e FocusEvent) -> {
                     EditBlur(session)
                     e.StopPropagation()
                 }
-            ),
+            ,
             attached,
         }
     }
@@ -689,7 +695,7 @@ internal partial class DataGridCell[TRow] {
             DismissOnOutsideClick: false,
             AccessibilityName: "Cell editor popup",
             Style: Style{Width: 280.0},
-            OnDismiss: Callback[PopupDismissReason](
+            OnDismiss: 
                 (reason PopupDismissReason) -> {
                     if reason == PopupDismissReason.Escape
                     || reason == PopupDismissReason.OwnerHidden
@@ -699,7 +705,7 @@ internal partial class DataGridCell[TRow] {
                         let _ = CommitEdit(false)
                     }
                 }
-            ),
+            ,
         }.Build()
     }
 }

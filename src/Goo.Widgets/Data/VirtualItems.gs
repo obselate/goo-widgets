@@ -132,7 +132,7 @@ public data struct VirtualItems[T] {
             Handle: handle,
             Accessibility: accessibility,
             Class: className,
-            BasedOn: style,
+            Style: style,
         }
         if let sx = scrollbarX {
             element.ScrollbarX = sx

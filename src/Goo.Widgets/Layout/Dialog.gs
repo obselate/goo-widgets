@@ -44,9 +44,9 @@ public data struct Dialog {
     private var cancelText string?
     private var confirmText string?
     private var confirmDisabled bool
-    private var onOpenChange Callback[bool]
-    private var onCancel Callback
-    private var onConfirm Callback
+    private var onOpenChange Action[bool]?
+    private var onCancel Action?
+    private var onConfirm Action?
     private var accessibilityName string?
     private var className string?
     private var style Style?
@@ -55,7 +55,7 @@ public data struct Dialog {
     public init() { }
 
     /// Creates a dialog with open state, title, body content, and an optional open-change callback.
-    public init(isOpen bool, title string, content Blob, onOpenChange Callback[bool] = default(Callback[bool])) {
+    public init(isOpen bool, title string, content Blob, onOpenChange Action[bool]? = nil) {
         this.isOpen = isOpen
         this.title = title
         this.content = content
@@ -138,17 +138,17 @@ public data struct Dialog {
         init -> confirmDisabled = value
     }
     /// Gets the callback invoked with false when the dialog requests closing.
-    public prop OnOpenChange Callback[bool] {
+    public prop OnOpenChange Action[bool]? {
         get -> onOpenChange;
         init -> onOpenChange = value
     }
     /// Gets the callback invoked on cancel button activation or allowed dismissal gestures.
-    public prop OnCancel Callback {
+    public prop OnCancel Action? {
         get -> onCancel;
         init -> onCancel = value
     }
     /// Gets the callback invoked when the preset confirm button is activated.
-    public prop OnConfirm Callback {
+    public prop OnConfirm Action? {
         get -> onConfirm;
         init -> onConfirm = value
     }
@@ -162,7 +162,7 @@ public data struct Dialog {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the dialog surface.
+    /// Gets an optional style override applied through Element.Style on the dialog surface.
     public prop Style Style? {
         get -> style;
         init -> style = value
@@ -192,7 +192,7 @@ internal class DialogCell : Cell[Dialog] {
             Handle: Props.Handle,
             DefaultStyle: tokens.DialogSurfaceDefault(Props.Fullscreen),
             Class: WidgetStyles.MergeClass("overlay", Props.Class),
-            BasedOn: Props.Style,
+            Style: Props.Style,
             Accessibility: Accessibility{
                 Role: AccessibilityRole.Dialog,
                 Modal: true,
@@ -284,14 +284,16 @@ internal class DialogCell : Cell[Dialog] {
                         Handle: attachCancelHandle ? cancelHandle : nil,
                         Content: Props.CancelText ?? "Cancel",
                         Variant: ButtonVariant.Outline,
-                        OnClick: Callback(() -> requestCancel()),
+                        OnClick: () -> requestCancel(),
                     }.Build(),
                     ActionButton{
                         Key: "confirm",
                         Content: Props.ConfirmText ?? defaultConfirmText,
                         Variant: confirmVariant,
                         Disabled: Props.ConfirmDisabled,
-                        OnClick: Props.ConfirmDisabled ? Callback.Empty : Props.OnConfirm,
+                        OnClick: Props.ConfirmDisabled || Props.OnConfirm == nil
+                        ? nil
+                        : () -> Dispatch(Props.OnConfirm),
                     }.Build(),
                 }
             )
@@ -302,7 +304,7 @@ internal class DialogCell : Cell[Dialog] {
             ZIndex: 40,
             Padding: Props.Fullscreen ? 0.0 : tokens.PanelPadding,
             FocusScope: FocusScopeOptions(true, true, effectiveInitialFocus),
-            OnDismiss: Callback[PopupDismissReason]((reason PopupDismissReason) -> handleDismiss(reason)),
+            OnDismiss: (reason PopupDismissReason) -> handleDismiss(reason),
             surface,
         }
     }
@@ -318,10 +320,10 @@ internal class DialogCell : Cell[Dialog] {
     }
 
     private func requestCancel() {
-        if !Props.OnCancel.IsEmpty {
-            Props.OnCancel.Invoke()
+        if Props.OnCancel != nil {
+            Dispatch(Props.OnCancel)
         } else {
-            Props.OnOpenChange.Invoke(false)
+            Dispatch(Props.OnOpenChange, false)
         }
     }
 }

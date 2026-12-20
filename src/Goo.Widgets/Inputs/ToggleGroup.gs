@@ -62,8 +62,8 @@ public data struct ToggleGroup {
     private var selectedId string?
     private var selectedIds IReadOnlyList[string]?
     private var multiple bool
-    private var onSelect Callback[string]
-    private var onSelectionChange Callback[IReadOnlyList[string]]
+    private var onSelect Action[string]?
+    private var onSelectionChange Action[IReadOnlyList[string]]?
     private var variant ToggleGroupVariant
     private var orientation AccessibilityOrientation?
     private var stretch bool
@@ -78,7 +78,7 @@ public data struct ToggleGroup {
     public init() { }
 
     /// Creates a single-selection toggle group with choices, a selected ID, and a selection callback.
-    public init(items IReadOnlyList[ToggleOption], selectedId string?, onSelect Callback[string]) {
+    public init(items IReadOnlyList[ToggleOption], selectedId string?, onSelect Action[string]?) {
         this.items = items
         this.selectedId = selectedId
         this.onSelect = onSelect
@@ -88,7 +88,7 @@ public data struct ToggleGroup {
     public init(
         items IReadOnlyList[ToggleOption],
         selectedIds IReadOnlyList[string]?,
-        onSelectionChange Callback[IReadOnlyList[string]] = default(Callback[IReadOnlyList[string]])
+        onSelectionChange Action[IReadOnlyList[string]]? = nil
     ) {
         this.items = items
         this.selectedIds = selectedIds
@@ -127,12 +127,12 @@ public data struct ToggleGroup {
         init -> multiple = value
     }
     /// Gets the callback invoked with the chosen ID in single-selection mode.
-    public prop OnSelect Callback[string] {
+    public prop OnSelect Action[string]? {
         get -> onSelect;
         init -> onSelect = value
     }
     /// Gets the callback invoked with the updated selected IDs in display order.
-    public prop OnSelectionChange Callback[IReadOnlyList[string]] {
+    public prop OnSelectionChange Action[IReadOnlyList[string]]? {
         get -> onSelectionChange;
         init -> onSelectionChange = value
     }
@@ -171,12 +171,12 @@ public data struct ToggleGroup {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root container.
+    /// Gets an optional style override applied through Element.Style on the root container.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets an optional style override applied through BasedOn on each item button.
+    /// Gets an optional style override applied through Element.Style on each item button.
     public prop ItemStyle Style? {
         get -> itemStyle;
         init -> itemStyle = value
@@ -249,7 +249,7 @@ internal class ToggleGroupCell : Cell[ToggleGroup] {
             Handle: props.Handle,
             DefaultStyle: segmented ? tokens.SegmentedGroupDefault(orientation) : tokens.GroupDefault(orientation),
             Class: WidgetStyles.MergeClass(segmented ? "well" : nil, props.Class),
-            BasedOn: props.Style,
+            Style: props.Style,
             Accessibility: Accessibility{
                 Role: AccessibilityRole.Group,
                 Name: props.AccessibilityName ?? "Options",
@@ -272,11 +272,11 @@ internal class ToggleGroupCell : Cell[ToggleGroup] {
                 Handle: handles[id],
                 DefaultStyle: tokens.ToggleItemDefault(variantIndex, active),
                 Class: WidgetStyles.MergeClass(isChips ? nil : "ghost", active ? "selected" : nil),
-                BasedOn: tokens.ToggleItemLayout(variantIndex, props.Stretch, props.Density),
+                Style: tokens.ToggleItemLayout(variantIndex, props.Stretch, props.Density),
                 Disabled: !enabled,
                 TabStop: id == tabStop,
                 Cursor: enabled ? Cursor.Pointer : Cursor.Default,
-                OnClick: enabled ? Callback(() -> selectItem(id)) : Callback.Empty,
+                OnClick: enabled ? () -> selectItem(id) : nil,
                 OnFocus: (e FocusEvent) -> onItemFocus(id),
                 OnBlur: (e FocusEvent) -> onItemBlur(id),
                 OnKeyDown: (e KeyEvent) -> move(id, e),
@@ -287,7 +287,7 @@ internal class ToggleGroupCell : Cell[ToggleGroup] {
                 },
             }
             if let itemStyle = props.ItemStyle {
-                button.BasedOn = itemStyle
+                button.Style = itemStyle
             }
             if let leading = item.Leading {
                 button.Add(leading)
@@ -343,9 +343,9 @@ internal class ToggleGroupCell : Cell[ToggleGroup] {
             return
         }
         if !Props.Multiple {
-            Props.OnSelect.Invoke(id)
-            if !Props.OnSelectionChange.IsEmpty {
-                Props.OnSelectionChange.Invoke([]string{id})
+            Dispatch(Props.OnSelect, id)
+            if Props.OnSelectionChange != nil {
+                Dispatch(Props.OnSelectionChange, []string{id})
             }
             return
         }
@@ -358,7 +358,7 @@ internal class ToggleGroupCell : Cell[ToggleGroup] {
                 }
             }
         }
-        Props.OnSelectionChange.Invoke(result.ToArray())
+        Dispatch(Props.OnSelectionChange, result.ToArray())
     }
 
     private func move(id string, e KeyEvent) bool {

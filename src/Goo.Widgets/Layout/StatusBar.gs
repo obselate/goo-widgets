@@ -13,15 +13,15 @@ public data struct StatusBarItem {
     private var busy bool
     private var priority int32
     private var disabled bool
-    private var onClick Callback
+    private var onClick Action?
     private var menuItems IReadOnlyList[MenuItem]?
-    private var onMenuSelect Callback[string]
+    private var onMenuSelect Action[string]?
 
     /// Initializes an empty status bar item.
     public init() { }
 
     /// Initializes a status bar item with an identifier, text, optional click callback, and overflow priority.
-    public init(id string, text string, onClick Callback = default(Callback), priority int32 = 0) {
+    public init(id string, text string, onClick Action? = nil, priority int32 = 0) {
         this.id = id
         this.text = text
         this.onClick = onClick
@@ -64,7 +64,7 @@ public data struct StatusBarItem {
         init -> disabled = value
     }
     /// Gets or initializes the callback invoked when a clickable status item is activated.
-    public prop OnClick Callback {
+    public prop OnClick Action? {
         get -> onClick;
         init -> onClick = value
     }
@@ -74,7 +74,7 @@ public data struct StatusBarItem {
         init -> menuItems = value
     }
     /// Gets or initializes the callback invoked with the activated menu item identifier.
-    public prop OnMenuSelect Callback[string] {
+    public prop OnMenuSelect Action[string]? {
         get -> onMenuSelect;
         init -> onMenuSelect = value
     }
@@ -249,7 +249,7 @@ internal class StatusBarCell : Cell[StatusBar], IDisposable {
             Handle: effectiveHandle,
             DefaultStyle: tokens.StatusBarDefault,
             Class: WidgetStyles.MergeClass("panel", props.Class),
-            BasedOn: props.Style,
+            Style: props.Style,
             Accessibility: Accessibility{
                 Role: AccessibilityRole.Status,
                 Name: props.AccessibilityName ?? "Status bar",
@@ -397,20 +397,20 @@ internal class StatusBarCell : Cell[StatusBar], IDisposable {
                 Placement: PortalPlacement.TopStart,
                 Items: menuItems,
                 Open: openMenuId == itemId,
-                OnOpenChange: Callback[bool]((next bool) -> onMenuOpenChange(itemId, next)),
+                OnOpenChange: (next bool) -> onMenuOpenChange(itemId, next),
                 OnSelect: item.OnMenuSelect,
                 AccessibilityName: item.Text ?? itemId,
                 Style: Props.ItemStyle ?? tokens.StatusBarItemDefault,
             }.Build()
-        } else if !item.OnClick.IsEmpty {
+        } else if item.OnClick != nil {
             let button = Button{
                 Key: "btn:" + itemId,
                 DefaultStyle: tokens.StatusBarItemDefault,
                 Class: "ghost",
-                BasedOn: tokens.StatusBarItemLayout,
+                Style: tokens.StatusBarItemLayout,
                 Disabled: item.Disabled,
                 Cursor: item.Disabled ? Cursor.Default : Cursor.Pointer,
-                OnClick: item.Disabled ? Callback.Empty : item.OnClick,
+                OnClick: item.Disabled ? nil : item.OnClick,
                 Accessibility: Accessibility{
                     Role: AccessibilityRole.Button,
                     Name: item.Text ?? itemId,
@@ -418,7 +418,7 @@ internal class StatusBarCell : Cell[StatusBar], IDisposable {
                 },
             }
             if let itemStyle = Props.ItemStyle {
-                button.BasedOn = itemStyle
+                button.Style = itemStyle
             }
             addItemContent(button.Children, item)
             built = button
@@ -426,7 +426,7 @@ internal class StatusBarCell : Cell[StatusBar], IDisposable {
             let row = Row{
                 Key: "static:" + itemId,
                 DefaultStyle: tokens.StatusBarItemDefault,
-                BasedOn: Props.ItemStyle,
+                Style: Props.ItemStyle,
                 Accessibility: Accessibility{Role: AccessibilityRole.Text, Name: item.Text ?? itemId, Busy: item.Busy,},
             }
             addItemContent(row.Children, item)

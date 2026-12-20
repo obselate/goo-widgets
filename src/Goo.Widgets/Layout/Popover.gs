@@ -19,8 +19,8 @@ public data struct Popover {
     private var role AccessibilityRole?
     private var content Blob?
     private var overlays IReadOnlyList[Blob]?
-    private var onOpenChange Callback[bool]
-    private var onDismiss Callback[PopupDismissReason]
+    private var onOpenChange Action[bool]?
+    private var onDismiss Action[PopupDismissReason]?
     private var accessibilityName string?
     private var className string?
     private var style Style?
@@ -33,7 +33,7 @@ public data struct Popover {
         isOpen bool,
         anchor ElementHandle?,
         content Blob,
-        onOpenChange Callback[bool] = default(Callback[bool])
+        onOpenChange Action[bool]? = nil
     ) {
         this.isOpen = isOpen
         this.anchor = anchor
@@ -107,12 +107,12 @@ public data struct Popover {
         init -> overlays = value
     }
     /// Gets the callback invoked with false when the popover requests dismissal.
-    public prop OnOpenChange Callback[bool] {
+    public prop OnOpenChange Action[bool]? {
         get -> onOpenChange;
         init -> onOpenChange = value
     }
     /// Gets the callback invoked with the dismissal reason when the popover requests dismissal.
-    public prop OnDismiss Callback[PopupDismissReason] {
+    public prop OnDismiss Action[PopupDismissReason]? {
         get -> onDismiss;
         init -> onDismiss = value
     }
@@ -126,7 +126,7 @@ public data struct Popover {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the popup panel.
+    /// Gets an optional style override applied through Element.Style on the popup panel.
     public prop Style Style? {
         get -> style;
         init -> style = value
@@ -205,7 +205,7 @@ internal class PopoverCell : Cell[Popover], IDisposable {
             Handle: Props.Handle,
             DefaultStyle: tokens.OverlaySurfaceDefault,
             Class: WidgetStyles.MergeClass("overlay", Props.Class),
-            BasedOn: Props.Style,
+            Style: Props.Style,
             Accessibility: Accessibility{
                 Role: Props.Role ?? AccessibilityRole.Group,
                 Name: Props.AccessibilityName ?? "",
@@ -238,7 +238,7 @@ internal class PopoverCell : Cell[Popover], IDisposable {
         }
         if dismissOutside {
             portal.Scrim = Color.Transparent
-            portal.OnDismiss = Callback[PopupDismissReason]((reason PopupDismissReason) -> handlePortalDismiss(reason))
+            portal.OnDismiss = (reason PopupDismissReason) -> handlePortalDismiss(reason)
         }
         portal.Add(panel)
         if let overlays = Props.Overlays {
@@ -272,11 +272,11 @@ internal class PopoverCell : Cell[Popover], IDisposable {
             return
         }
         if let previous = previewWindow {
-            previous.PreviewKeyPressed -= previewKey
+            previous.Input.PreviewKeyPressed -= previewKey
         }
         previewWindow = next
         if let window = next {
-            window.PreviewKeyPressed += previewKey
+            window.Input.PreviewKeyPressed += previewKey
         }
     }
 
@@ -310,7 +310,7 @@ internal class PopoverCell : Cell[Popover], IDisposable {
         if reason == PopupDismissReason.OutsideInteraction && !dismissOutside {
             return
         }
-        Props.OnDismiss.Invoke(reason)
-        Props.OnOpenChange.Invoke(false)
+        Dispatch(Props.OnDismiss, reason)
+        Dispatch(Props.OnOpenChange, false)
     }
 }

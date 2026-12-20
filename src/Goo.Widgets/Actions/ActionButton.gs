@@ -35,7 +35,7 @@ public data struct ActionButton {
     private var loading bool
     private var pressed bool?
     private var disabled bool
-    private var onClick Callback
+    private var onClick Action?
     private var accessibilityName string?
     private var className string?
     private var style Style?
@@ -44,7 +44,7 @@ public data struct ActionButton {
     public init() { }
 
     /// Initializes an action button with label text, an optional click callback, and a visual variant.
-    public init(content string, onClick Callback = default(Callback), variant ButtonVariant = ButtonVariant.Default) {
+    public init(content string, onClick Action? = nil, variant ButtonVariant = ButtonVariant.Default) {
         this.content = content
         this.onClick = onClick
         this.variant = variant
@@ -106,7 +106,7 @@ public data struct ActionButton {
         init -> disabled = value
     }
     /// Gets or initializes the callback invoked when the button is activated.
-    public prop OnClick Callback {
+    public prop OnClick Action? {
         get -> onClick;
         init -> onClick = value
     }
@@ -133,14 +133,21 @@ public data struct ActionButton {
         let isSolid = variant == ButtonVariant.Primary || variant == ButtonVariant.Danger
         let pressedClass string? = pressed == true && !isSolid ? "selected" : nil
         let mergedClass = WidgetStyles.MergeClasses(VariantClass(variant), pressedClass, className)
+        let baseDefault = tokens.ActionButtonDefault(int32(variant), pressed == true)
         let root = Button{
             Key: key,
             Handle: handle,
-            DefaultStyle: tokens.ActionButtonDefault(int32(variant), pressed == true),
+            DefaultStyle: density != Density.Standard && style != nil
+            ? Style{
+                BasedOn: baseDefault,
+                Height: tokens.ControlHeightFor(density),
+                Padding: Edges(0.0, tokens.ControlPaddingFor(density)),
+            }
+            : baseDefault,
             Class: mergedClass,
-            BasedOn: density != Density.Standard ? tokens.ButtonDensityLayout(density) : style,
+            Style: style ?? (density != Density.Standard ? tokens.ButtonDensityLayout(density) : nil),
             Disabled: effectiveDisabled,
-            OnClick: effectiveDisabled ? Callback.Empty : onClick,
+            OnClick: effectiveDisabled ? nil : onClick,
             Cursor: effectiveDisabled ? Cursor.Default : Cursor.Pointer,
             Accessibility: Accessibility{
                 Role: AccessibilityRole.Button,
@@ -150,11 +157,6 @@ public data struct ActionButton {
                 ? AccessibilityChecked.Unspecified
                 : (pressed == true ? AccessibilityChecked.True : AccessibilityChecked.False),
             },
-        }
-        if density != Density.Standard {
-            if let s = style {
-                root.BasedOn = s
-            }
         }
         if loading {
             root.Position = PositionType.Relative

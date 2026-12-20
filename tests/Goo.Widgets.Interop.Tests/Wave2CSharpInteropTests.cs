@@ -32,21 +32,21 @@ file sealed class CSharpWave2Cell : Cell
         Gap = 8,
         Children =
         [
-            new ActionButton("Run", (Action)(() => Clicks++), ButtonVariant.Primary),
-            new IconButton(new Text("X"), "Close", (Action)(() => Clicks += 10)),
-            new ToggleButton(Accepted, (Action<bool>)(v => Accepted = v), "Accept"),
-            new Checkbox(Accepted, (Action<bool>)(v => Accepted = v), "Agree"),
-            new ToggleSwitch(Enabled, (Action<bool>)(v => Enabled = v), "Sync"),
+            new ActionButton("Run", () => Clicks++, ButtonVariant.Primary),
+            new IconButton(new Text("X"), "Close", () => Clicks += 10),
+            new ToggleButton(Accepted, v => Accepted = v, "Accept"),
+            new Checkbox(Accepted, v => Accepted = v, "Agree"),
+            new ToggleSwitch(Enabled, v => Enabled = v, "Sync"),
             new RadioGroup(
                 [new RadioOption("one", "One"), new RadioOption("two", "Two")],
                 Radio,
-                (Action<string>)(id => Radio = id)),
+                id => Radio = id),
             new ToggleGroup(
                 [new ToggleOption("a", "Alpha"), new ToggleOption("b", "Beta")],
                 Segment,
-                (Action<string>)(id => Segment = id)),
-            new Stepper(["First", "Second"], Step, (Action<int>)(i => Step = i)),
-            new RatingControl(Rating, (Action<double>)(v => Rating = v)),
+                id => Segment = id),
+            new Stepper(["First", "Second"], Step, i => Step = i),
+            new RatingControl(Rating, v => Rating = v),
         ]
     };
 }
@@ -61,10 +61,11 @@ public sealed class Wave2CSharpInteropTests
         host.Resize(800, 600, 800, 600);
         var a11y = new Wave2CaptureAccessibility();
         var cell = new CSharpWave2Cell();
-        var window = new Window { Root = cell, AccessibilityAdapter = a11y };
+        var window = new Window { Root = cell };
+        AccessibilityHost.SetAdapter(window, a11y);
         window.Attach(host);
         host.SetFocused(true);
-        host.RenderFrame(0.016);
+        host.RenderFrame(TimeSpan.FromMilliseconds(16));
 
         Assert.True(Activate(window, host, a11y.Tree, "Run"));
         Assert.Equal(1, cell.Clicks);
@@ -86,8 +87,8 @@ public sealed class Wave2CSharpInteropTests
 
         var rating = FindByName(a11y.Tree?.Root, "Rating");
         Assert.NotNull(rating);
-        Assert.True(window.PerformAccessibilityAction(rating!.Id, new AccessibilityActionRequest(AccessibilityAction.Increment)));
-        host.RenderFrame(0.016);
+        Assert.True(AccessibilityHost.PerformAction(window, rating!.Id, new AccessibilityActionRequest(AccessibilityAction.Increment)));
+        host.RenderFrame(TimeSpan.FromMilliseconds(16));
         Assert.Equal(4.0, cell.Rating);
     }
 
@@ -95,8 +96,8 @@ public sealed class Wave2CSharpInteropTests
     {
         var node = FindByName(tree?.Root, name);
         if (node is null) return false;
-        var ok = window.PerformAccessibilityAction(node.Id, new AccessibilityActionRequest(AccessibilityAction.Activate));
-        host.RenderFrame(0.016);
+        var ok = AccessibilityHost.PerformAction(window, node.Id, new AccessibilityActionRequest(AccessibilityAction.Activate));
+        host.RenderFrame(TimeSpan.FromMilliseconds(16));
         return ok;
     }
 

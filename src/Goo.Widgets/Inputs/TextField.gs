@@ -28,9 +28,9 @@ public data struct TextField {
     private var density Density
     private var readOnly bool
     private var disabled bool
-    private var onChange Callback[string]
-    private var onSubmit Callback[string]
-    private var onCommit Callback[string]
+    private var onChange Action[string]?
+    private var onSubmit Action[string]?
+    private var onCommit Action[string]?
     private var accessibilityName string?
     private var className string?
     private var style Style?
@@ -40,7 +40,7 @@ public data struct TextField {
     public init() { }
 
     /// Creates a text field with an optional controlled value, change callback, and placeholder.
-    public init(value string?, onChange Callback[string] = default(Callback[string]), placeholder string? = nil) {
+    public init(value string?, onChange Action[string]? = nil, placeholder string? = nil) {
         this.value = value
         this.onChange = onChange
         this.placeholder = placeholder
@@ -167,17 +167,17 @@ public data struct TextField {
         init -> disabled = value
     }
     /// Gets the callback invoked when the text changes.
-    public prop OnChange Callback[string] {
+    public prop OnChange Action[string]? {
         get -> onChange;
         init -> onChange = value
     }
     /// Gets the callback invoked when the entry is submitted with Enter.
-    public prop OnSubmit Callback[string] {
+    public prop OnSubmit Action[string]? {
         get -> onSubmit;
         init -> onSubmit = value
     }
     /// Gets the callback invoked when the entry is submitted or loses focus.
-    public prop OnCommit Callback[string] {
+    public prop OnCommit Action[string]? {
         get -> onCommit;
         init -> onCommit = value
     }
@@ -191,12 +191,12 @@ public data struct TextField {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root element.
+    /// Gets an optional style override applied through Element.Style on the root element.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets an optional style override applied through BasedOn on the inner text entry.
+    /// Gets an optional style override applied through Element.Style on the inner text entry.
     public prop EntryStyle Style? {
         get -> entryStyle;
         init -> entryStyle = value
@@ -266,8 +266,8 @@ internal class TextFieldCell : Cell[TextField] {
             InputOptions: props.InputOptions,
             Direction: props.ContentDirection,
             DefaultStyle: tokens.TextEntryDefault(isInvalid),
-            OnChange: props.Disabled ? Callback[string].Empty : Callback[string]((text string) -> onEntryChange(text)),
-            OnSubmit: props.Disabled ? Callback[string].Empty : Callback[string]((text string) -> onEntrySubmit(text)),
+            OnChange: props.Disabled ? nil : (text string) -> onEntryChange(text),
+            OnSubmit: props.Disabled ? nil : (text string) -> onEntrySubmit(text),
             OnFocus: (_ FocusEvent) -> onFocus(),
             OnBlur: (_ FocusEvent) -> onBlur(),
             Accessibility: Accessibility{
@@ -281,32 +281,34 @@ internal class TextFieldCell : Cell[TextField] {
         }
 
         if framed {
-            entry.BasedOn = tokens.EmbeddedEntryReset(props.Density)
+            entry.Style = tokens.EmbeddedEntryReset(props.Density)
             if let es = props.EntryStyle {
-                entry.BasedOn = es
+                entry.Style = es
             }
         } else {
             if props.Density != Density.Standard {
-                entry.BasedOn = tokens.EntryDensityLayout(props.Density)
+                entry.Style = tokens.EntryDensityLayout(props.Density)
             }
             if isInvalid {
-                entry.BasedOn = tokens.InvalidFieldOverride
+                entry.Style = tokens.InvalidFieldOverride
             }
             if !hasWrapper {
                 entry.Class = props.Class
                 if let s = props.Style {
-                    entry.BasedOn = s
+                    entry.Style = s
                 }
             }
             if let es = props.EntryStyle {
-                entry.BasedOn = es
+                entry.Style = es
             }
         }
 
         let control Blob = if framed {
             let frame = Row{
-                DefaultStyle: tokens.FieldFrameDefault(hasFocus, isInvalid, props.Disabled),
-                Height: tokens.ControlHeightFor(props.Density),
+                DefaultStyle: Style{
+                    BasedOn: tokens.FieldFrameDefault(hasFocus, isInvalid, props.Disabled),
+                    Height: tokens.ControlHeightFor(props.Density),
+                },
                 Direction: props.ContentDirection,
             }
             if let addon = props.PrefixAddon {
@@ -343,7 +345,7 @@ internal class TextFieldCell : Cell[TextField] {
                         Key: "clear",
                         DefaultStyle: tokens.FieldInlineButtonDefault,
                         Class: "ghost",
-                        BasedOn: tokens.FieldInlineButtonLayout,
+                        Style: tokens.FieldInlineButtonLayout,
                         TabStop: false,
                         Cursor: Cursor.Pointer,
                         OnClick: () -> clear(),
@@ -358,7 +360,7 @@ internal class TextFieldCell : Cell[TextField] {
                         Key: "peek",
                         DefaultStyle: tokens.FieldInlineButtonDefault,
                         Class: "ghost",
-                        BasedOn: tokens.FieldInlineButtonLayout,
+                        Style: tokens.FieldInlineButtonLayout,
                         TabStop: false,
                         Cursor: Cursor.Pointer,
                         OnPointerDown: (_ PointerEvent) -> startPeek(),
@@ -378,7 +380,7 @@ internal class TextFieldCell : Cell[TextField] {
                         Key: "reveal",
                         DefaultStyle: tokens.FieldInlineButtonDefault,
                         Class: "ghost",
-                        BasedOn: tokens.FieldInlineButtonLayout,
+                        Style: tokens.FieldInlineButtonLayout,
                         TabStop: false,
                         Cursor: Cursor.Pointer,
                         OnClick: () -> toggleReveal(),
@@ -396,7 +398,7 @@ internal class TextFieldCell : Cell[TextField] {
             if !hasWrapper {
                 frame.Class = props.Class
                 if let s = props.Style {
-                    frame.BasedOn = s
+                    frame.Style = s
                 }
             }
             frame
@@ -408,7 +410,7 @@ internal class TextFieldCell : Cell[TextField] {
             return control
         }
 
-        let root = Column{DefaultStyle: tokens.FormFieldDefault, Class: props.Class, BasedOn: props.Style,}
+        let root = Column{DefaultStyle: tokens.FormFieldDefault, Class: props.Class, Style: props.Style,}
 
         if let labelText = props.Label {
             let focusTarget = effectiveHandle
@@ -477,13 +479,13 @@ internal class TextFieldCell : Cell[TextField] {
 
     private func onEntryChange(text string) {
         uncontrolledText = text
-        Props.OnChange.Invoke(text)
+        Dispatch(Props.OnChange, text)
     }
 
     private func onEntrySubmit(text string) {
         uncontrolledText = text
-        Props.OnSubmit.Invoke(text)
-        Props.OnCommit.Invoke(text)
+        Dispatch(Props.OnSubmit, text)
+        Dispatch(Props.OnCommit, text)
     }
 
     private func onFocus() {
@@ -492,7 +494,7 @@ internal class TextFieldCell : Cell[TextField] {
 
     private func onBlur() {
         hasFocus = false
-        Props.OnCommit.Invoke(Props.Value ?? uncontrolledText)
+        Dispatch(Props.OnCommit, Props.Value ?? uncontrolledText)
     }
 
     private func clear() {
@@ -500,7 +502,7 @@ internal class TextFieldCell : Cell[TextField] {
         if Props.Value == nil {
             clearEpoch++
         }
-        Props.OnChange.Invoke("")
+        Dispatch(Props.OnChange, "")
         let focusTarget = Props.Handle ?? internalHandle
         focusTarget.Focus()
     }

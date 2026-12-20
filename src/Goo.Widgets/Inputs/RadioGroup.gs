@@ -56,7 +56,7 @@ public data struct RadioGroup {
     private var handle ElementHandle?
     private var items IReadOnlyList[RadioOption]?
     private var selectedId string?
-    private var onSelect Callback[string]
+    private var onSelect Action[string]?
     private var orientation AccessibilityOrientation?
     private var card bool
     private var density Density
@@ -73,7 +73,7 @@ public data struct RadioGroup {
     public init(
         items IReadOnlyList[RadioOption],
         selectedId string? = nil,
-        onSelect Callback[string] = default(Callback[string])
+        onSelect Action[string]? = nil
     ) {
         this.items = items
         this.selectedId = selectedId
@@ -101,7 +101,7 @@ public data struct RadioGroup {
         init -> selectedId = value
     }
     /// Gets the callback invoked with the chosen option ID.
-    public prop OnSelect Callback[string] {
+    public prop OnSelect Action[string]? {
         get -> onSelect;
         init -> onSelect = value
     }
@@ -135,7 +135,7 @@ public data struct RadioGroup {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root container.
+    /// Gets an optional style override applied through Element.Style on the root container.
     public prop Style Style? {
         get -> style;
         init -> style = value
@@ -199,7 +199,7 @@ internal class RadioGroupCell : Cell[RadioGroup] {
             Handle: props.Handle,
             DefaultStyle: tokens.GroupDefault(orientation),
             Class: props.Class,
-            BasedOn: props.Style,
+            Style: props.Style,
             Accessibility: Accessibility{
                 Role: AccessibilityRole.Group,
                 Name: props.AccessibilityName ?? "Choices",
@@ -254,7 +254,7 @@ internal class RadioGroupCell : Cell[RadioGroup] {
 
     private func selectItem(id string) {
         if isEnabled(id) {
-            Props.OnSelect.Invoke(id)
+            Dispatch(Props.OnSelect, id)
         }
     }
 

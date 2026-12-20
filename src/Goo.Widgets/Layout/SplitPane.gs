@@ -25,8 +25,8 @@ public data struct SplitPane {
     private var minimumSecond float64
     private var step float64?
     private var disabled bool
-    private var onChange Callback[float64]
-    private var onCommit Callback[float64]
+    private var onChange Action[float64]?
+    private var onCommit Action[float64]?
     private var accessibilityName string?
     private var className string?
     private var style Style?
@@ -36,7 +36,7 @@ public data struct SplitPane {
     public init() { }
 
     /// Creates a split pane with two child panes, an initial value, and an optional change callback.
-    public init(first Blob, second Blob, value float64 = 0.5, onChange Callback[float64] = default(Callback[float64])) {
+    public init(first Blob, second Blob, value float64 = 0.5, onChange Action[float64]? = nil) {
         this.first = first
         this.second = second
         this.value = value
@@ -99,12 +99,12 @@ public data struct SplitPane {
         init -> disabled = value
     }
     /// Gets or initializes the callback invoked whenever pointer, keyboard, or accessibility input changes the split.
-    public prop OnChange Callback[float64] {
+    public prop OnChange Action[float64]? {
         get -> onChange;
         init -> onChange = value
     }
     /// Gets or initializes the callback invoked when pointer release, keyboard, or accessibility input commits a split.
-    public prop OnCommit Callback[float64] {
+    public prop OnCommit Action[float64]? {
         get -> onCommit;
         init -> onCommit = value
     }
@@ -118,12 +118,12 @@ public data struct SplitPane {
         get -> className;
         init -> className = value
     }
-    /// Gets or initializes the style override applied through BasedOn on the root container.
+    /// Gets or initializes the style override applied through Element.Style on the root container.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets or initializes the style override applied through BasedOn on the divider container.
+    /// Gets or initializes the style override applied through Element.Style on the divider container.
     public prop DividerStyle Style? {
         get -> dividerStyle;
         init -> dividerStyle = value
@@ -273,7 +273,7 @@ internal class SplitPaneCell : Cell[SplitPane], IDisposable {
             Handle: dividerHandle,
             ZIndex: 1,
             DefaultStyle: tokens.SplitDividerDefault(horizontal),
-            BasedOn: props.DividerStyle,
+            Style: props.DividerStyle,
             Disabled: props.Disabled,
             Focusable: !props.Disabled,
             Cursor: props.Disabled ? Cursor.Default : (horizontal ? Cursor.ResizeHorizontal : Cursor.ResizeVertical),
@@ -312,13 +312,15 @@ internal class SplitPaneCell : Cell[SplitPane], IDisposable {
 
         return Container{
             Handle: rootHandle,
-            FlexDirection: horizontal ? FlexDirection.Row : FlexDirection.Column,
-            Width: Length.Percent(100.0),
-            Height: Length.Percent(100.0),
-            MinWidth: 0.0,
-            MinHeight: 0.0,
+            DefaultStyle: Style{
+                FlexDirection: horizontal ? FlexDirection.Row : FlexDirection.Column,
+                Width: Length.Percent(100.0),
+                Height: Length.Percent(100.0),
+                MinWidth: 0.0,
+                MinHeight: 0.0,
+            },
             Class: props.Class,
-            BasedOn: props.Style,
+            Style: props.Style,
             firstPane,
             divider,
             secondPane,
@@ -387,7 +389,7 @@ internal class SplitPaneCell : Cell[SplitPane], IDisposable {
             return
         }
         lastEmitted = clamped
-        Props.OnChange.Invoke(clamped)
+        Dispatch(Props.OnChange, clamped)
     }
 
     private func emitPixels(pixels float64) {
@@ -397,7 +399,7 @@ internal class SplitPaneCell : Cell[SplitPane], IDisposable {
             return
         }
         lastEmitted = next
-        Props.OnChange.Invoke(next)
+        Dispatch(Props.OnChange, next)
     }
 
     private func handlePointerDown(e PointerEvent) {
@@ -427,7 +429,7 @@ internal class SplitPaneCell : Cell[SplitPane], IDisposable {
         }
         e.ReleaseCapture()
         pointerId = -1L
-        Props.OnCommit.Invoke(lastEmitted)
+        Dispatch(Props.OnCommit, lastEmitted)
     }
 
     private func handlePointerCancel(e PointerEvent) {
@@ -460,7 +462,7 @@ internal class SplitPaneCell : Cell[SplitPane], IDisposable {
         e.PreventDefault()
         e.StopPropagation()
         emitValue(target)
-        Props.OnCommit.Invoke(lastEmitted)
+        Dispatch(Props.OnCommit, lastEmitted)
         return true
     }
 
@@ -485,7 +487,7 @@ internal class SplitPaneCell : Cell[SplitPane], IDisposable {
             return false
         }
         emitValue(target)
-        Props.OnCommit.Invoke(lastEmitted)
+        Dispatch(Props.OnCommit, lastEmitted)
         return true
     }
 }

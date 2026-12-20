@@ -43,7 +43,8 @@ internal class TestHarness : IDisposable {
         Host = HeadlessHost()
         Host.Resize(width, height, width, height)
         Accessibility = TestAccessibility()
-        Window = Window{Root: root, Theme: theme, AccessibilityAdapter: Accessibility,}
+        Window = Window{Root: root, Theme: theme}
+        AccessibilityHost.SetAdapter(Window, Accessibility)
         var ready = false
         try {
             Window.Attach(Host)
@@ -58,7 +59,7 @@ internal class TestHarness : IDisposable {
     }
 
     internal func Step(dt float64 = 0.016) {
-        Host.RenderFrame(dt)
+        Host.RenderFrame(TimeSpan.FromSeconds(dt))
     }
 
     internal func FindNode(predicate(AccessibilityNode) -> bool) AccessibilityNode? ->
@@ -77,7 +78,7 @@ internal class TestHarness : IDisposable {
         guard let target = FindByName(name) else {
             return false
         }
-        let ok = Window.PerformAccessibilityAction(target.Id, AccessibilityActionRequest(AccessibilityAction.Activate))
+        let ok = AccessibilityHost.PerformAction(Window, target.Id, AccessibilityActionRequest(AccessibilityAction.Activate))
         Step()
         return ok
     }
@@ -86,7 +87,7 @@ internal class TestHarness : IDisposable {
         guard let target = FindByName(name) else {
             return false
         }
-        let ok = Window.PerformAccessibilityAction(target.Id, AccessibilityActionRequest(AccessibilityAction.Focus))
+        let ok = AccessibilityHost.PerformAction(Window, target.Id, AccessibilityActionRequest(AccessibilityAction.Focus))
         Step()
         return ok
     }
@@ -95,19 +96,20 @@ internal class TestHarness : IDisposable {
         guard let target = FindByName(name) else {
             return false
         }
-        let ok = Window.PerformAccessibilityAction(target.Id, request)
+        let ok = AccessibilityHost.PerformAction(Window, target.Id, request)
         Step()
         return ok
     }
 
     internal func PressKey(key Key, modifiers KeyModifiers = default(KeyModifiers)) {
-        Window.PlatformInput.KeyPress(key, modifiers)
-        Window.PlatformInput.KeyRelease(key, modifiers)
+        let input = PlatformInput.For(Window)
+        input.KeyPress(key, modifiers)
+        input.KeyRelease(key, modifiers)
         Step()
     }
 
     internal func TypeText(text string) {
-        let _ = Window.PlatformInput.CommitText(text)
+        let _ = PlatformInput.For(Window).CommitText(text)
         Step()
     }
 

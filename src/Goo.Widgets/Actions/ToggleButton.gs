@@ -7,7 +7,7 @@ public data struct ToggleButton {
     private var key string?
     private var handle ElementHandle?
     private var value bool
-    private var onChange Callback[bool]
+    private var onChange Action[bool]?
     private var content string?
     private var variant ButtonVariant
     private var density Density
@@ -24,7 +24,7 @@ public data struct ToggleButton {
     /// Initializes a toggle button with a controlled value, optional change callback, label, and variant.
     public init(
         value bool,
-        onChange Callback[bool] = default(Callback[bool]),
+        onChange Action[bool]? = nil,
         content string? = nil,
         variant ButtonVariant = ButtonVariant.Default
     ) {
@@ -50,7 +50,7 @@ public data struct ToggleButton {
         init -> this.value = value
     }
     /// Gets or initializes the callback invoked with the toggled value when activated.
-    public prop OnChange Callback[bool] {
+    public prop OnChange Action[bool]? {
         get -> onChange;
         init -> onChange = value
     }
@@ -104,9 +104,9 @@ public data struct ToggleButton {
     public func Build() Blob {
         let current = value
         let change = onChange
-        var click = Callback.Empty
-        if !disabled && !change.IsEmpty {
-            click = () -> change.Invoke(!current)
+        var click Action? = nil
+        if let cb = change && !disabled {
+            click = () -> cb(!current)
         }
         return ActionButton{
             Key: key,

@@ -42,7 +42,7 @@ public data struct Breadcrumb {
     private var key string?
     private var handle ElementHandle?
     private var items IReadOnlyList[BreadcrumbItem]?
-    private var onSelect Callback[string]
+    private var onSelect Action[string]?
     private var keepStart int32?
     private var keepEnd int32?
     private var siblingItems Func[string, IReadOnlyList[BreadcrumbItem]]?
@@ -55,7 +55,7 @@ public data struct Breadcrumb {
     public init() { }
 
     /// Creates a breadcrumb trail with path items and an optional selection callback.
-    public init(items IReadOnlyList[BreadcrumbItem], onSelect Callback[string] = default(Callback[string])) {
+    public init(items IReadOnlyList[BreadcrumbItem], onSelect Action[string]? = nil) {
         this.items = items
         this.onSelect = onSelect
     }
@@ -76,7 +76,7 @@ public data struct Breadcrumb {
         init -> items = value
     }
     /// Gets the callback invoked with the identifier of a selected ancestor or sibling segment.
-    public prop OnSelect Callback[string] {
+    public prop OnSelect Action[string]? {
         get -> onSelect;
         init -> onSelect = value
     }
@@ -105,12 +105,12 @@ public data struct Breadcrumb {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root row.
+    /// Gets an optional style override applied through Element.Style on the root row.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets an optional style override applied through BasedOn on each interactive segment button.
+    /// Gets an optional style override applied through Element.Style on each interactive segment button.
     public prop ItemStyle Style? {
         get -> itemStyle;
         init -> itemStyle = value
@@ -213,7 +213,7 @@ internal class BreadcrumbCell : Cell[Breadcrumb], IDisposable {
             Handle: effectiveRoot,
             DefaultStyle: tokens.BreadcrumbRootDefault,
             Class: props.Class,
-            BasedOn: props.Style,
+            Style: props.Style,
             Overflow: Overflow.Hidden,
             Accessibility: Accessibility{Role: AccessibilityRole.Group, Name: props.AccessibilityName ?? "Breadcrumb",},
         }
@@ -235,7 +235,7 @@ internal class BreadcrumbCell : Cell[Breadcrumb], IDisposable {
                         Trigger: Text{Content: "…"},
                         Class: "ghost",
                         Items: hiddenEntries.ToArray(),
-                        OnSelect: props.OnSelect,
+                        OnSelect: props.OnSelect != nil ? (selId string) -> Dispatch(Props.OnSelect, selId) : nil,
                         AccessibilityName: "Show hidden path",
                         Style: tokens.BreadcrumbLinkDefault,
                     }.Build()
@@ -293,18 +293,18 @@ internal class BreadcrumbCell : Cell[Breadcrumb], IDisposable {
                     Handle: handles[id],
                     DefaultStyle: tokens.BreadcrumbLinkDefault,
                     Class: "ghost",
-                    BasedOn: tokens.BreadcrumbLinkLayout,
+                    Style: tokens.BreadcrumbLinkLayout,
                     FlexShrink: 0.0,
                     TabStop: id == tabStop,
                     Cursor: Cursor.Pointer,
-                    OnClick: Callback(() -> Props.OnSelect.Invoke(id)),
+                    OnClick: () -> Dispatch(Props.OnSelect, id),
                     OnFocus: (_ FocusEvent) -> onItemFocus(id),
                     OnBlur: (_ FocusEvent) -> onItemBlur(id),
                     OnKeyDown: (e KeyEvent) -> handleLinkKey(id, e),
                     Accessibility: Accessibility{Role: AccessibilityRole.Link, Name: label},
                 }
                 if let istyle = props.ItemStyle {
-                    link.BasedOn = istyle
+                    link.Style = istyle
                 }
                 if let icon = item.Icon {
                     link.Add(icon)
@@ -339,7 +339,7 @@ internal class BreadcrumbCell : Cell[Breadcrumb], IDisposable {
                                 Trigger: ControlGlyphs.Icon(chevronPath, 14.0),
                                 Class: "ghost",
                                 Items: siblingMenuItems,
-                                OnSelect: props.OnSelect,
+                                OnSelect: props.OnSelect != nil ? (selId string) -> Dispatch(Props.OnSelect, selId) : nil,
                                 AccessibilityName: "Locations in ${label}",
                                 Style: Style{
                                     Width: 20.0,

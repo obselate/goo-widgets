@@ -82,7 +82,7 @@ public data struct Badge {
         get -> className;
         init -> className = value
     }
-    /// Gets or initializes an optional style override applied through BasedOn.
+    /// Gets or initializes an optional style override applied through Element.Style.
     public prop Style Style? {
         get -> style;
         init -> style = value
@@ -124,7 +124,7 @@ public data struct Badge {
                 AlignItems: AlignItems.Center,
                 Gap: tokens.Spacing,
                 Class: WidgetStyles.MergeClass(tokens.SoftToneClass(effectiveTone), Class),
-                BasedOn: Style,
+                Style: Style,
                 Accessibility: Accessibility{
                     Role: AccessibilityRole.Status,
                     Name: AccessibilityName ?? label,
@@ -145,7 +145,7 @@ public data struct Badge {
                 HitTestSelf: !anchored,
                 DefaultStyle: anchored ? tokens.BadgeAnchoredDotDefault(Tone) : tokens.BadgeDotDefault(Tone),
                 Class: Class,
-                BasedOn: Style,
+                Style: Style,
                 Accessibility: semantics,
             }
         }
@@ -168,7 +168,7 @@ public data struct Badge {
             HitTestSelf: !anchored,
             DefaultStyle: anchored ? tokens.BadgeSolidDefault(Tone) : tokens.BadgePillDefault(Tone),
             Class: anchored ? Class : WidgetStyles.MergeClass(tokens.SoftToneClass(Tone), Class),
-            BasedOn: Style,
+            Style: Style,
             AlignItems: AlignItems.Center,
             JustifyContent: JustifyContent.Center,
             Accessibility: Accessibility{Role: AccessibilityRole.Status, Name: a11yName, Live: liveMode,},

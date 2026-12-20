@@ -1097,7 +1097,7 @@ internal class WidgetTokens {
                 BackgroundColor: Field,
                 Color: Text,
                 PlaceholderColor: MutedText,
-                SelectionColor: Accent.WithAlpha(0.28),
+                SelectionColor: Accent.WithOpacity(0.28),
                 CaretColor: Accent,
                 BorderWidth: BorderWidth,
                 BorderColor: isInv ? Danger : InputBorder,
@@ -1114,7 +1114,7 @@ internal class WidgetTokens {
                 BackgroundColor: Field,
                 Color: Text,
                 PlaceholderColor: MutedText,
-                SelectionColor: Accent.WithAlpha(0.28),
+                SelectionColor: Accent.WithOpacity(0.28),
                 CaretColor: Accent,
                 BorderWidth: BorderWidth,
                 BorderColor: isInv ? Danger : InputBorder,
@@ -1482,8 +1482,8 @@ internal class WidgetTokens {
             BoxShadows: []BoxShadow{},
             AlignItems: AlignItems.Center,
             JustifyContent: JustifyContent.Center,
-            HoverStyle: Style{BackgroundColor: Text.WithAlpha(dark ? 0.16 : 0.11), Color: Text},
-            ActiveStyle: Style{BackgroundColor: Text.WithAlpha(dark ? 0.24 : 0.18), Color: Text},
+            HoverStyle: Style{BackgroundColor: Text.WithOpacity(dark ? 0.16 : 0.11), Color: Text},
+            ActiveStyle: Style{BackgroundColor: Text.WithOpacity(dark ? 0.24 : 0.18), Color: Text},
             FocusStyle: FocusStyle,
             DisabledStyle: Style{BackgroundColor: Color.Transparent, Color: DisabledText},
         }
@@ -2389,9 +2389,6 @@ internal class WidgetTokens {
         private func resolveIsDark(source Theme?) bool {
             guard let theme = source else {
                 return false
-            }
-            if let frame = theme.FrameTheme {
-                return frame == SystemTheme.Dark
             }
             if let bg = theme.BackgroundColor, let fg = theme.Color {
                 let bgLum = float64(bg.R) * 0.2126 + float64(bg.G) * 0.7152 + float64(bg.B) * 0.0722

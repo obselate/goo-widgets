@@ -7,7 +7,7 @@ import System.Collections.Generic
 /// Displays a circular avatar with an optional image source, fallback content, and presence dot.
 public data struct Avatar {
     private var key string?
-    private var source ImageSourceProvider?
+    private var source ImageSource?
     private var fallbackText string?
     private var fallback Blob?
     private var size float64?
@@ -28,7 +28,7 @@ public data struct Avatar {
     }
 
     /// Initializes an image avatar with optional fallback text and size in logical pixels.
-    public init(source ImageSourceProvider, fallbackText string? = nil, size float64? = nil) {
+    public init(source ImageSource, fallbackText string? = nil, size float64? = nil) {
         this.source = source
         this.fallbackText = fallbackText
         this.size = size
@@ -39,8 +39,8 @@ public data struct Avatar {
         get -> key;
         init -> key = value
     }
-    /// Gets or initializes the provider-backed image source.
-    public prop Source ImageSourceProvider? {
+    /// Gets or initializes the image source.
+    public prop Source ImageSource? {
         get -> source;
         init -> source = value
     }
@@ -84,7 +84,7 @@ public data struct Avatar {
         get -> className;
         init -> className = value
     }
-    /// Gets or initializes an optional style override applied through BasedOn.
+    /// Gets or initializes an optional style override applied through Element.Style.
     public prop Style Style? {
         get -> style;
         init -> style = value
@@ -123,14 +123,16 @@ public data struct Avatar {
         }
         let circle = Container{
             Key: hasPresence ? nil : Key,
-            Width: resolvedSize,
-            Height: resolvedSize,
-            BorderRadius: resolvedSize / 2.0,
-            DefaultStyle: defaultStyle,
+            DefaultStyle: Style{
+                BasedOn: defaultStyle,
+                Width: resolvedSize,
+                Height: resolvedSize,
+                BorderRadius: resolvedSize / 2.0,
+                AlignItems: AlignItems.Center,
+                JustifyContent: JustifyContent.Center,
+            },
             Class: WidgetStyles.MergeClass(tokens.SoftToneClass(Tone), Class),
-            BasedOn: Style,
-            AlignItems: AlignItems.Center,
-            JustifyContent: JustifyContent.Center,
+            Style: Style,
             Accessibility: circleSemantics,
             child,
         }
@@ -181,7 +183,7 @@ public data struct AvatarGroup {
     private var max int32?
     private var size float64?
     private var overlap float64?
-    private var onSelect Callback[int32]
+    private var onSelect Action[int32]?
     private var accessibilityName string?
     private var className string?
     private var style Style?
@@ -221,7 +223,7 @@ public data struct AvatarGroup {
         init -> overlap = value
     }
     /// Gets or initializes the callback invoked with the zero-based index when an avatar is activated.
-    public prop OnSelect Callback[int32] {
+    public prop OnSelect Action[int32]? {
         get -> onSelect;
         init -> onSelect = value
     }
@@ -235,7 +237,7 @@ public data struct AvatarGroup {
         get -> className;
         init -> className = value
     }
-    /// Gets or initializes an optional style override applied through BasedOn.
+    /// Gets or initializes an optional style override applied through Element.Style.
     public prop Style Style? {
         get -> style;
         init -> style = value
@@ -251,13 +253,15 @@ public data struct AvatarGroup {
         let displayed = count + (itemCount > count ? 1 : 0)
         let root = Row{
             Key: Key,
+            DefaultStyle: Style{
+                AlignItems: AlignItems.Center,
+                Position: PositionType.Relative,
+                Overflow: Overflow.Visible,
+                Width: displayed == 0 ? 0.0 : resolvedSize * float64(displayed) - resolvedOverlap * float64(displayed - 1),
+                Height: resolvedSize,
+            },
             Class: Class,
-            BasedOn: Style,
-            AlignItems: AlignItems.Center,
-            Position: PositionType.Relative,
-            Overflow: Overflow.Visible,
-            Width: displayed == 0 ? 0.0 : resolvedSize * float64(displayed) - resolvedOverlap * float64(displayed - 1),
-            Height: resolvedSize,
+            Style: Style,
             Accessibility: Accessibility{Role: AccessibilityRole.Group, Name: AccessibilityName ?? "People",},
         }
         let onSelect = OnSelect
@@ -268,7 +272,7 @@ public data struct AvatarGroup {
             ).BuildElement(tokens, tokens.AvatarRingDefault)
             avatar.FlexShrink = 0.0
             let offset = index == 0 ? 0.0 : -resolvedOverlap
-            if !onSelect.IsEmpty {
+            if let cb = onSelect {
                 let itemIndex = index
                 let button = Button{
                     MarginStart: offset,
@@ -279,7 +283,7 @@ public data struct AvatarGroup {
                     BackgroundColor: Color.Transparent,
                     Cursor: Cursor.Pointer,
                     FocusStyle: tokens.FocusStyle,
-                    OnClick: () -> onSelect.Invoke(itemIndex),
+                    OnClick: () -> cb(itemIndex),
                     Accessibility: Accessibility{
                         Role: AccessibilityRole.Button,
                         Name: item.AccessibilityName ?? item.FallbackText ?? "Person",

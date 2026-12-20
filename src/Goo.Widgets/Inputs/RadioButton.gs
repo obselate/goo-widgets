@@ -7,7 +7,7 @@ public data struct RadioButton {
     private var key string?
     private var handle ElementHandle?
     private var value bool
-    private var onChange Callback[bool]
+    private var onChange Action[bool]?
     private var label string?
     private var description string?
     private var leading Blob?
@@ -23,7 +23,7 @@ public data struct RadioButton {
     public init() { }
 
     /// Initializes a radio button with a selected state, optional change callback, and optional label.
-    public init(value bool, onChange Callback[bool] = default(Callback[bool]), label string? = nil) {
+    public init(value bool, onChange Action[bool]? = nil, label string? = nil) {
         this.value = value
         this.onChange = onChange
         this.label = label
@@ -45,7 +45,7 @@ public data struct RadioButton {
         init -> this.value = value
     }
     /// Gets or initializes the callback invoked with true when an unselected radio button is activated.
-    public prop OnChange Callback[bool] {
+    public prop OnChange Action[bool]? {
         get -> onChange;
         init -> onChange = value
     }
@@ -108,7 +108,7 @@ public data struct RadioButton {
 
         let mark = Container{
             DefaultStyle: tokens.RadioIndicatorDefault(value, disabled),
-            BasedOn: indicatorStyle,
+            Style: indicatorStyle,
             HitTestSelf: false,
         }
         if value {
@@ -116,8 +116,8 @@ public data struct RadioButton {
         }
 
         let change = onChange
-        var onClick Callback = Callback.Empty
-        if !disabled && !value && !change.IsEmpty {
+        var onClick Action? = nil
+        if !disabled && !value && change != nil {
             onClick = () -> change.Invoke(true)
         }
 
@@ -128,7 +128,7 @@ public data struct RadioButton {
             Class: isCard
             ? WidgetStyles.MergeClasses("card", value ? "selected" : nil, className)
             : WidgetStyles.MergeClass("ghost", className),
-            BasedOn: isCard ? tokens.ChoiceCardLayout(density) : tokens.ChoiceRowLayout(hasLabel, density),
+            Style: isCard ? tokens.ChoiceCardLayout(density) : tokens.ChoiceRowLayout(hasLabel, density),
             Disabled: disabled,
             TabStop: !disabled,
             Cursor: disabled ? Cursor.Default : Cursor.Pointer,
@@ -142,7 +142,7 @@ public data struct RadioButton {
             mark,
         }
         if let s = style {
-            root.BasedOn = s
+            root.Style = s
         }
         if let leadingContent = leading {
             root.Add(leadingContent)

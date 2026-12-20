@@ -9,7 +9,7 @@ public data struct TimePicker {
     private var key string?
     private var handle ElementHandle?
     private var value TimeOnly?
-    private var onChange Callback[TimeOnly?]
+    private var onChange Action[TimeOnly?]?
     private var culture CultureInfo?
     private var use24Hour bool?
     private var minuteIncrement int32?
@@ -32,7 +32,7 @@ public data struct TimePicker {
     public init() { }
 
     /// Creates a time picker with an optional selected time and change callback.
-    public init(value TimeOnly?, onChange Callback[TimeOnly?] = default(Callback[TimeOnly?])) {
+    public init(value TimeOnly?, onChange Action[TimeOnly?]? = nil) {
         this.value = value
         this.onChange = onChange
     }
@@ -53,7 +53,7 @@ public data struct TimePicker {
         init -> this.value = value
     }
     /// Gets the callback invoked when the time is edited, stepped, or cleared.
-    public prop OnChange Callback[TimeOnly?] {
+    public prop OnChange Action[TimeOnly?]? {
         get -> onChange;
         init -> onChange = value
     }
@@ -132,12 +132,12 @@ public data struct TimePicker {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root element.
+    /// Gets an optional style override applied through Element.Style on the root element.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets an optional style override applied through BasedOn on the hour and minute text entries.
+    /// Gets an optional style override applied through Element.Style on the hour and minute text entries.
     public prop SegmentStyle Style? {
         get -> segmentStyle;
         init -> segmentStyle = value
@@ -223,12 +223,12 @@ internal class TimePickerCell : Cell[TimePicker] {
             Value: editingHour ? hourDraft : formattedHour,
             Placeholder: "--",
             DefaultStyle: tokens.TimeSegmentDefault(props.Density),
-            BasedOn: props.SegmentStyle,
+            Style: props.SegmentStyle,
             Disabled: props.Disabled,
             ReadOnly: props.ReadOnly,
             Focusable: !props.Disabled,
-            OnChange: editable ? Callback[string]((text string) -> onHourEdited(text)) : Callback[string].Empty,
-            OnSubmit: editable ? Callback[string]((_ string) -> commitHour()) : Callback[string].Empty,
+            OnChange: editable ? (text string) -> onHourEdited(text) : nil,
+            OnSubmit: editable ? (_ string) -> commitHour() : nil,
             OnFocus: (_ FocusEvent) -> onFocus(),
             OnBlur: (_ FocusEvent) -> onHourBlur(),
             OnKeyDown: (e KeyEvent) -> handleHourKey(e),
@@ -255,12 +255,12 @@ internal class TimePickerCell : Cell[TimePicker] {
             Value: editingMinute ? minuteDraft : formattedMinute,
             Placeholder: "--",
             DefaultStyle: tokens.TimeSegmentDefault(props.Density),
-            BasedOn: props.SegmentStyle,
+            Style: props.SegmentStyle,
             Disabled: props.Disabled,
             ReadOnly: props.ReadOnly,
             Focusable: !props.Disabled,
-            OnChange: editable ? Callback[string]((text string) -> onMinuteEdited(text)) : Callback[string].Empty,
-            OnSubmit: editable ? Callback[string]((_ string) -> commitMinute()) : Callback[string].Empty,
+            OnChange: editable ? (text string) -> onMinuteEdited(text) : nil,
+            OnSubmit: editable ? (_ string) -> commitMinute() : nil,
             OnFocus: (_ FocusEvent) -> onFocus(),
             OnBlur: (_ FocusEvent) -> onMinuteBlur(),
             OnKeyDown: (e KeyEvent) -> handleMinuteKey(e),
@@ -284,8 +284,10 @@ internal class TimePickerCell : Cell[TimePicker] {
 
         let frame = Row{
             Key: "field",
-            DefaultStyle: tokens.FieldFrameDefault(focused, hasError, props.Disabled),
-            Height: tokens.ControlHeightFor(props.Density),
+            DefaultStyle: Style{
+                BasedOn: tokens.FieldFrameDefault(focused, hasError, props.Disabled),
+                Height: tokens.ControlHeightFor(props.Density),
+            },
             Disabled: props.Disabled,
             Accessibility: Accessibility{
                 Role: AccessibilityRole.Group,
@@ -330,7 +332,7 @@ internal class TimePickerCell : Cell[TimePicker] {
                     Disabled: !editable,
                     Focusable: editable,
                     Cursor: editable ? Cursor.Pointer : Cursor.Default,
-                    OnClick: editable ? Callback(() -> togglePeriod()) : Callback.Empty,
+                    OnClick: editable ? () -> togglePeriod() : nil,
                     OnFocus: (_ FocusEvent) -> onFocus(),
                     OnBlur: (_ FocusEvent) -> onBlur(),
                     OnKeyDown: (e KeyEvent) -> handlePeriodKey(e),
@@ -348,7 +350,7 @@ internal class TimePickerCell : Cell[TimePicker] {
                     Key: "clear",
                     DefaultStyle: tokens.FieldInlineButtonDefault,
                     Class: "ghost",
-                    BasedOn: tokens.FieldInlineButtonLayout,
+                    Style: tokens.FieldInlineButtonLayout,
                     TabStop: false,
                     Cursor: Cursor.Pointer,
                     OnClick: () -> clearValue(),
@@ -374,7 +376,7 @@ internal class TimePickerCell : Cell[TimePicker] {
 
         frame.Class = props.Class
         if let s = props.Style {
-            frame.BasedOn = s
+            frame.Style = s
         }
         return frame
     }
@@ -541,7 +543,7 @@ internal class TimePickerCell : Cell[TimePicker] {
             return
         }
         if next != Props.Value {
-            Props.OnChange.Invoke(next)
+            Dispatch(Props.OnChange, next)
         }
     }
 

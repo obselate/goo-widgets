@@ -74,7 +74,7 @@ public data struct Skeleton {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root element.
+    /// Gets an optional style override applied through Element.Style on the root element.
     public prop Style Style? {
         get -> style;
         init -> style = value
@@ -149,7 +149,7 @@ internal class SkeletonCell : Cell[Skeleton] {
             Handle: Props.Handle,
             DefaultStyle: rootDefault,
             Class: Props.Class,
-            BasedOn: Props.Style,
+            Style: Props.Style,
             Focusable: false,
             TabStop: false,
             HitTestSelf: false,
@@ -213,10 +213,12 @@ internal class SkeletonSweep(Width float64, Period float64) : Simulation {
         get -> true
     }
 
-    public override func Position(elapsed float64) float64 ->
-    Width * (2.0 * (elapsed / Period - Math.Floor(elapsed / Period)) - 1.0)
+    public override func Position(elapsed TimeSpan) float64 {
+        let t = elapsed.TotalSeconds
+        return Width * (2.0 * (t / Period - Math.Floor(t / Period)) - 1.0)
+    }
 
-    public override func Velocity(elapsed float64) float64 -> 2.0 * Width / Period
+    public override func Velocity(elapsed TimeSpan) float64 -> 2.0 * Width / Period
 
-    public override func Done(elapsed float64) bool -> false
+    public override func Done(elapsed TimeSpan) bool -> false
 }

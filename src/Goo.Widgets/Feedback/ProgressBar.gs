@@ -53,12 +53,12 @@ public data struct ProgressBar {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the track element.
+    /// Gets an optional style override applied through Element.Style on the track element.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets an optional style override applied through BasedOn on the fill element.
+    /// Gets an optional style override applied through Element.Style on the fill element.
     public prop FillStyle Style? {
         get -> fillStyle;
         init -> fillStyle = value
@@ -79,7 +79,7 @@ public data struct ProgressBar {
             Key: Key,
             DefaultStyle: tokens.ProgressTrackDefault,
             Class: Class,
-            BasedOn: Style,
+            Style: Style,
             Accessibility: Accessibility{
                 Role: AccessibilityRole.ProgressBar,
                 Name: AccessibilityName ?? "",
@@ -88,7 +88,7 @@ public data struct ProgressBar {
             Container{
                 Width: Length.Percent(clamped * 100.0),
                 DefaultStyle: tokens.ProgressFillDefault(Tone),
-                BasedOn: FillStyle,
+                Style: FillStyle,
             },
         }
     }

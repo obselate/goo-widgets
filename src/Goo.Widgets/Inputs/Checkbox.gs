@@ -8,7 +8,7 @@ public data struct Checkbox {
     private var handle ElementHandle?
     private var value bool
     private var indeterminate bool
-    private var onChange Callback[bool]
+    private var onChange Action[bool]?
     private var label string?
     private var description string?
     private var card bool
@@ -23,7 +23,7 @@ public data struct Checkbox {
     public init() { }
 
     /// Initializes a checkbox with a checked state, optional change callback, and optional label.
-    public init(value bool, onChange Callback[bool] = default(Callback[bool]), label string? = nil) {
+    public init(value bool, onChange Action[bool]? = nil, label string? = nil) {
         this.value = value
         this.onChange = onChange
         this.label = label
@@ -50,7 +50,7 @@ public data struct Checkbox {
         init -> indeterminate = value
     }
     /// Gets or initializes the callback invoked with the next checked value on activation.
-    public prop OnChange Callback[bool] {
+    public prop OnChange Action[bool]? {
         get -> onChange;
         init -> onChange = value
     }
@@ -113,7 +113,7 @@ public data struct Checkbox {
 
         let markBox = Container{
             DefaultStyle: tokens.CheckboxIndicatorDefault(active, disabled),
-            BasedOn: indicatorStyle,
+            Style: indicatorStyle,
             HitTestSelf: false,
         }
         if active {
@@ -127,8 +127,8 @@ public data struct Checkbox {
         }
 
         let change = onChange
-        var onClick Callback = Callback.Empty
-        if !disabled && !change.IsEmpty {
+        var onClick Action? = nil
+        if !disabled && change != nil {
             onClick = () -> change.Invoke(nextValue)
         }
 
@@ -139,7 +139,7 @@ public data struct Checkbox {
             Class: isCard
             ? WidgetStyles.MergeClasses("card", active ? "selected" : nil, className)
             : WidgetStyles.MergeClass("ghost", className),
-            BasedOn: isCard ? tokens.ChoiceCardLayout(density) : tokens.ChoiceRowLayout(hasLabel, density),
+            Style: isCard ? tokens.ChoiceCardLayout(density) : tokens.ChoiceRowLayout(hasLabel, density),
             Disabled: disabled,
             Cursor: disabled ? Cursor.Default : Cursor.Pointer,
             OnClick: onClick,
@@ -152,7 +152,7 @@ public data struct Checkbox {
             markBox,
         }
         if let s = style {
-            root.BasedOn = s
+            root.Style = s
         }
         if let labelText = label {
             if let descText = description {

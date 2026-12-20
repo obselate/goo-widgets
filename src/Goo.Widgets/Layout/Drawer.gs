@@ -10,7 +10,7 @@ public data struct Drawer {
     private var fromEnd bool
     private var modal bool
     private var content Blob?
-    private var onOpenChange Callback[bool]
+    private var onOpenChange Action[bool]?
     private var accessibilityName string?
     private var className string?
     private var style Style?
@@ -22,7 +22,7 @@ public data struct Drawer {
     public init(
         isOpen bool,
         content Blob,
-        onOpenChange Callback[bool] = default(Callback[bool]),
+        onOpenChange Action[bool]? = nil,
         fromEnd bool = false
     ) {
         this.isOpen = isOpen
@@ -62,7 +62,7 @@ public data struct Drawer {
         init -> content = value
     }
     /// Gets the callback invoked with false when a modal drawer is dismissed.
-    public prop OnOpenChange Callback[bool] {
+    public prop OnOpenChange Action[bool]? {
         get -> onOpenChange;
         init -> onOpenChange = value
     }
@@ -76,7 +76,7 @@ public data struct Drawer {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the drawer surface.
+    /// Gets an optional style override applied through Element.Style on the drawer surface.
     public prop Style Style? {
         get -> style;
         init -> style = value
@@ -90,12 +90,14 @@ public data struct Drawer {
         }
 
         let surface = Column{
-            DefaultStyle: tokens.DrawerSurfaceDefault,
-            BorderWidth: fromEnd
-            ? Edges(0.0, 0.0, 0.0, tokens.BorderWidth)
-            : Edges(0.0, tokens.BorderWidth, 0.0, 0.0),
+            DefaultStyle: Style{
+                BasedOn: tokens.DrawerSurfaceDefault,
+                BorderWidth: fromEnd
+                ? Edges(0.0, 0.0, 0.0, tokens.BorderWidth)
+                : Edges(0.0, tokens.BorderWidth, 0.0, 0.0),
+            },
             Class: WidgetStyles.MergeClass(modal ? "overlay" : "panel", className),
-            BasedOn: style,
+            Style: style,
         }
         if let body = content {
             surface.Add(body)
@@ -118,9 +120,9 @@ public data struct Drawer {
                 AlignItems: AlignItems.Stretch,
                 JustifyContent: fromEnd ? JustifyContent.End : JustifyContent.Start,
                 FocusScope: FocusScopeOptions(true, true, nil),
-                OnDismiss: cb.IsEmpty
-                ? Callback[PopupDismissReason].Empty
-                : Callback[PopupDismissReason]((_ PopupDismissReason) -> cb.Invoke(false)),
+                OnDismiss: cb == nil
+                ? nil
+                : (_ PopupDismissReason) -> cb.Invoke(false),
                 surface,
             }
         }

@@ -32,7 +32,7 @@ func Main() {
     let fonts = []FontSource{regular, medium, semibold}
 
     let iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "GooMark.png")
-    using let icon = File.Exists(iconPath) ? ImageSource.Load(iconPath) : nil
+    using let icon = File.Exists(iconPath) ? ImageSource.FromFile(iconPath) : nil
 
     let initialTheme = GalleryThemes.Build(GalleryThemeId.Obsidian, false, fonts)
     let app = GalleryApp(fonts)

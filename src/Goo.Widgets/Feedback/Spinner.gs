@@ -74,7 +74,7 @@ public data struct Spinner {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root element.
+    /// Gets an optional style override applied through Element.Style on the root element.
     public prop Style Style? {
         get -> style;
         init -> style = value
@@ -140,11 +140,9 @@ internal class SpinnerCell : Cell[Spinner] {
 
         let color = Props.Tone == Tone.Neutral ? tokens.Accent : tokens.ToneColor(Props.Tone)
         let root = Container{
-            Position: PositionType.Relative,
-            Width: size,
-            Height: size,
+            DefaultStyle: Style{Position: PositionType.Relative, Width: size, Height: size},
             Class: Props.Class,
-            BasedOn: Props.Style,
+            Style: Props.Style,
             Accessibility: Accessibility{
                 Role: AccessibilityRole.Status,
                 Name: Props.AccessibilityName ?? Props.Label ?? "Loading",
@@ -210,12 +208,12 @@ internal class SpinnerPulse(Period float64, Offset float64, Low float64) : Simul
         get -> true
     }
 
-    public override func Position(elapsed float64) float64 -> At(elapsed / Period)
+    public override func Position(elapsed TimeSpan) float64 -> At(elapsed.TotalSeconds / Period)
 
-    public override func Velocity(elapsed float64) float64 ->
-    (1.0 - Low) * Math.PI / Period * Math.Cos((elapsed / Period - Offset) * Math.PI * 2.0)
+    public override func Velocity(elapsed TimeSpan) float64 ->
+    (1.0 - Low) * Math.PI / Period * Math.Cos((elapsed.TotalSeconds / Period - Offset) * Math.PI * 2.0)
 
-    public override func Done(elapsed float64) bool -> false
+    public override func Done(elapsed TimeSpan) bool -> false
 
     internal func At(phase float64) float64 -> Low +
         (1.0 - Low) * (Math.Sin((phase - Offset) * Math.PI * 2.0) + 1.0) / 2.0

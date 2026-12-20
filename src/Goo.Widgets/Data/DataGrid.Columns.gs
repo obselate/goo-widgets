@@ -256,7 +256,7 @@ internal partial class DataGridCell[TRow] {
         let row = Container{
             Key: filter ? "filters" : "header",
             DefaultStyle: tokens.DataGridHeaderRowDefault,
-            BasedOn: props.HeaderStyle,
+            Style: props.HeaderStyle,
             Width: tableWidth,
             Height: rowHeight,
             FlexShrink: 0.0,
@@ -284,7 +284,7 @@ internal partial class DataGridCell[TRow] {
                 }
                 if selectionMode == SelectionMode.Multiple {
                     let canSelectAll = !props.Disabled &&
-                        (!props.OnSelectAll.IsEmpty || (props.RowAt == nil && !props.OnSelectionChange.IsEmpty))
+                        (props.OnSelectAll != nil || (props.RowAt == nil && props.OnSelectionChange != nil))
                     let isAll = props.AllSelected
                     let isMixed = !isAll && selected.Count > 0
                     let active = isAll || isMixed
@@ -314,7 +314,7 @@ internal partial class DataGridCell[TRow] {
                         TabStop: false,
                         Disabled: !canSelectAll,
                         Cursor: canSelectAll ? Cursor.Pointer : Cursor.Default,
-                        OnClick: canSelectAll ? Callback(() -> ToggleSelectAll()) : Callback.Empty,
+                        OnClick: canSelectAll ? () -> ToggleSelectAll() : nil,
                         Accessibility: Accessibility{Hidden: true},
                         markBox,
                     }
@@ -393,8 +393,8 @@ internal partial class DataGridCell[TRow] {
                 }
                 slot.Add(Container{Key: "content", Width: Length.Percent(100.0), FlexGrow: 1.0, MinWidth: 0.0, content})
             } else {
-                let canSort = column.Sortable && !props.OnSortChange.IsEmpty && !props.Disabled
-                let canReorder = !props.OnColumnOrderChange.IsEmpty && !props.Disabled
+                let canSort = column.Sortable && props.OnSortChange != nil && !props.Disabled
+                let canReorder = props.OnColumnOrderChange != nil && !props.Disabled
                 let justify = column.Alignment == TextAlign.Right
                 ? JustifyContent.End
                 : column.Alignment == TextAlign.Center ? JustifyContent.Center : JustifyContent.Start
@@ -404,7 +404,7 @@ internal partial class DataGridCell[TRow] {
                 let sortButton = Button{
                     Key: "content",
                     DefaultStyle: tokens.DataGridHeaderCellDefault,
-                    BasedOn: tokens.DataGridHeaderCellLayout(props.Density),
+                    Style: tokens.DataGridHeaderCellLayout(props.Density),
                     Width: Length.Percent(100.0),
                     Height: Length.Percent(100.0),
                     FlexGrow: 1.0,
@@ -421,13 +421,13 @@ internal partial class DataGridCell[TRow] {
                     Cursor: canSort ? Cursor.Pointer : Cursor.Default,
                     Focusable: canSort || canReorder,
                     TabStop: false,
-                    OnClick: canSort ? Callback(() -> Sort(id, clickModifiers)) : Callback.Empty,
-                    OnPointerDown: Callback[PointerEvent](
+                    OnClick: canSort ? () -> Sort(id, clickModifiers) : nil,
+                    OnPointerDown: 
                         (e PointerEvent) -> {
                             clickModifiers = e.Modifiers
                             reorderPosition = e.WindowPosition.X
                         }
-                    ),
+                    ,
                     OnKeyDown: (e KeyEvent) -> {
                         clickModifiers = e.Modifiers
                         if e.Modifiers.HasAlt && (e.Key == Key.Left || e.Key == Key.Right) {
@@ -534,7 +534,7 @@ internal partial class DataGridCell[TRow] {
 
     private func Sort(id string, modifiers KeyModifiers) {
         let index = ColumnIndex(id)
-        if index < 0 || Props.Disabled || !columns[index].Sortable || Props.OnSortChange.IsEmpty {
+        if index < 0 || Props.Disabled || !columns[index].Sortable || Props.OnSortChange == nil {
             return
         }
         if modifiers.HasPrimary && modifiers.HasShift {
@@ -564,13 +564,13 @@ internal partial class DataGridCell[TRow] {
         if !found && next != SortDirection.None {
             result.Add(DataGridSortColumn(id, next))
         }
-        Props.OnSortChange.Invoke(result.ToArray())
+        Dispatch(Props.OnSortChange, result.ToArray())
     }
 
     private func MoveColumn(id string, delta int32) {
         let index = ColumnIndex(id)
         let target = index + delta
-        if Props.Disabled || Props.OnColumnOrderChange.IsEmpty
+        if Props.Disabled || Props.OnColumnOrderChange == nil
         || index < 0 || target < 0 || target >= columns.Length
         || (index < pinnedCount) != (target < pinnedCount) {
             return
@@ -581,12 +581,12 @@ internal partial class DataGridCell[TRow] {
         }
         order[index] = columns[target].Id
         order[target] = id
-        Props.OnColumnOrderChange.Invoke(order)
+        Dispatch(Props.OnColumnOrderChange, order)
     }
 
     private func Reorder(id string, e PointerDragEvent) {
         StopReorder()
-        if Props.Disabled || Props.OnColumnOrderChange.IsEmpty {
+        if Props.Disabled || Props.OnColumnOrderChange == nil {
             return
         }
         let index = ColumnIndex(id)
@@ -607,7 +607,7 @@ internal partial class DataGridCell[TRow] {
             }
         }
         order.Insert(target, id)
-        Props.OnColumnOrderChange.Invoke(order.ToArray())
+        Dispatch(Props.OnColumnOrderChange, order.ToArray())
     }
 
     private func ReorderTarget(index int32, position float64) int32 {
@@ -636,7 +636,7 @@ internal partial class DataGridCell[TRow] {
             Rebuild()
             return
         }
-        if Props.Disabled || Props.OnColumnOrderChange.IsEmpty {
+        if Props.Disabled || Props.OnColumnOrderChange == nil {
             return
         }
         let index = ColumnIndex(id)
@@ -661,7 +661,7 @@ internal partial class DataGridCell[TRow] {
 
     private func ScrollReorder() {
         if reorderColumn == nil || Props.Disabled || !viewport.IsMounted
-        || Props.OnColumnOrderChange.IsEmpty || ColumnIndex(reorderColumn) < pinnedCount {
+        || Props.OnColumnOrderChange == nil || ColumnIndex(reorderColumn) < pinnedCount {
             StopReorder()
             return
         }
@@ -681,7 +681,7 @@ internal partial class DataGridCell[TRow] {
             reorderScroll = nil
             return
         }
-        reorderScroll ??= Every(16.0, () -> ScrollReorder())
+        reorderScroll ??= Every(TimeSpan.FromMilliseconds(16.0), () -> ScrollReorder())
         let _ = viewport.JumpTo(next, offset.Y)
         reorderTarget = ReorderTarget(ColumnIndex(reorderColumn), reorderPosition)
         Rebuild()

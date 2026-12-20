@@ -24,8 +24,8 @@ public data struct ToastItem {
     private var description string?
     private var tone Tone
     private var actionLabel string?
-    private var onAction Callback
-    private var durationMs float64?
+    private var onAction Action?
+    private var duration TimeSpan?
 
     /// Creates an empty toast item.
     public init() { }
@@ -64,14 +64,14 @@ public data struct ToastItem {
         init -> actionLabel = value
     }
     /// Gets the callback invoked when the optional action button is activated.
-    public prop OnAction Callback {
+    public prop OnAction Action? {
         get -> onAction;
         init -> onAction = value
     }
-    /// Gets the auto-dismiss duration in milliseconds. Nil defaults to 5000. Zero disables auto-dismiss.
-    public prop DurationMs float64? {
-        get -> durationMs;
-        init -> durationMs = value
+    /// Gets the auto-dismiss duration. Nil defaults to 5 seconds. Zero disables auto-dismiss.
+    public prop Duration TimeSpan? {
+        get -> duration;
+        init -> duration = value
     }
 }
 
@@ -79,7 +79,7 @@ public data struct ToastItem {
 public data struct ToastHost {
     private var key string?
     private var items IReadOnlyList[ToastItem]?
-    private var onDismiss Callback[string]
+    private var onDismiss Action[string]?
     private var placement ToastPlacement
     private var maxVisible int32?
     private var className string?
@@ -92,7 +92,7 @@ public data struct ToastHost {
     /// Creates a toast host with items, an optional dismiss callback, and stack corner placement.
     public init(
         items IReadOnlyList[ToastItem],
-        onDismiss Callback[string] = default(Callback[string]),
+        onDismiss Action[string]? = nil,
         placement ToastPlacement = ToastPlacement.BottomRight
     ) {
         this.items = items
@@ -111,7 +111,7 @@ public data struct ToastHost {
         init -> items = value
     }
     /// Gets the callback invoked with a toast identifier when dismissed by timeout or user action.
-    public prop OnDismiss Callback[string] {
+    public prop OnDismiss Action[string]? {
         get -> onDismiss;
         init -> onDismiss = value
     }
@@ -130,12 +130,12 @@ public data struct ToastHost {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the toast stack column.
+    /// Gets an optional style override applied through Element.Style on the toast stack column.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets an optional style override applied through BasedOn on each toast card.
+    /// Gets an optional style override applied through Element.Style on each toast card.
     public prop ToastStyle Style? {
         get -> toastStyle;
         init -> toastStyle = value
@@ -152,8 +152,9 @@ internal data struct ToastSlotProps {
     internal var Item ToastItem
     internal var Open bool
     internal var ToastStyle Style?
-    internal var OnDismiss Callback[string]
-    internal var OnDeparted Callback[string]
+    internal var OnAction Action?
+    internal var OnDismiss Action[string]?
+    internal var OnDeparted Action[string]?
 }
 
 internal class ToastHostCell : Cell[ToastHost] {
@@ -210,19 +211,21 @@ internal class ToastHostCell : Cell[ToastHost] {
         let stackColumn = Column{
             DefaultStyle: tokens.ToastStackDefault,
             Class: Props.Class,
-            BasedOn: Props.Style,
+            Style: Props.Style,
             HitTestSelf: false,
         }
         for item in retained {
             let isOpen = incomingIds.Contains(item.Id)
+            let itemAction = item.OnAction
             stackColumn.Add(
                 Cell.Mount[ToastSlotProps, ToastItemCell](
                     ToastSlotProps{
                         Item: item,
                         Open: isOpen,
                         ToastStyle: Props.ToastStyle,
-                        OnDismiss: Callback[string]((id string) -> handleItemDismiss(id)),
-                        OnDeparted: Callback[string]((id string) -> handleItemDeparted(id)),
+                        OnAction: itemAction != nil ? () -> Dispatch(itemAction) : nil,
+                        OnDismiss: (id string) -> handleItemDismiss(id),
+                        OnDeparted: (id string) -> handleItemDeparted(id),
                     },
                     item.Id
                 )
@@ -247,7 +250,7 @@ internal class ToastHostCell : Cell[ToastHost] {
 
     private func handleItemDismiss(id string) {
         dismissed.Add(id)
-        Props.OnDismiss.Invoke(id)
+        Dispatch(Props.OnDismiss, id)
         Rebuild()
     }
 
@@ -299,10 +302,11 @@ internal class ToastItemCell : Cell[ToastSlotProps], IDisposable {
 
     protected override func Build() Blob {
         let item = Props.Item
-        let duration = item.DurationMs ?? 5000.0
-        if !Double.IsFinite(duration) || duration < 0.0 {
-            throw ArgumentOutOfRangeException("DurationMs", "Toast DurationMs must be finite and nonnegative.")
+        let durationSpan = item.Duration ?? TimeSpan.FromMilliseconds(5000.0)
+        if durationSpan < TimeSpan.Zero {
+            throw ArgumentOutOfRangeException("Duration", "Toast Duration must be nonnegative.")
         }
+        let duration = durationSpan.TotalMilliseconds
 
         let tokens = WidgetStyles.Read()
         fadeMs = Math.Max(0.0, tokens.MotionFastMs)
@@ -327,7 +331,7 @@ internal class ToastItemCell : Cell[ToastSlotProps], IDisposable {
         let card = Row{
             DefaultStyle: tokens.ToastCardDefault(item.Tone),
             Class: WidgetStyles.MergeClass("overlay", nil),
-            BasedOn: Props.ToastStyle,
+            Style: Props.ToastStyle,
             Animated: AnimatedStyle{Opacity: opacity},
             OnPointerEnter: (_ PointerEvent) -> onPointerEnter(),
             OnPointerLeave: (_ PointerEvent) -> onPointerLeave(),
@@ -366,7 +370,7 @@ internal class ToastItemCell : Cell[ToastSlotProps], IDisposable {
                     Content: actionLabel,
                     Variant: ButtonVariant.Link,
                     Density: Density.Compact,
-                    OnClick: Callback(() -> invokeAction()),
+                    OnClick: () -> invokeAction(),
                 }.Build()
             )
         }
@@ -380,7 +384,7 @@ internal class ToastItemCell : Cell[ToastSlotProps], IDisposable {
                 AlignItems: AlignItems.Center,
                 JustifyContent: JustifyContent.Center,
                 Cursor: Cursor.Pointer,
-                OnClick: Callback(() -> dismiss()),
+                OnClick: () -> dismiss(),
                 Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: "Dismiss"},
                 ControlGlyphs.Icon(ControlGlyphs.Close, 16.0),
             }
@@ -410,7 +414,7 @@ internal class ToastItemCell : Cell[ToastSlotProps], IDisposable {
     }
 
     private func invokeAction() {
-        Props.Item.OnAction.Invoke()
+        Dispatch(Props.OnAction)
         dismiss()
     }
 
@@ -421,7 +425,7 @@ internal class ToastItemCell : Cell[ToastSlotProps], IDisposable {
         closing = true
         cancelTimer()
         beginExit()
-        Props.OnDismiss.Invoke(Props.Item.Id)
+        Dispatch(Props.OnDismiss, Props.Item.Id)
     }
 
     private func beginExit() {
@@ -429,7 +433,7 @@ internal class ToastItemCell : Cell[ToastSlotProps], IDisposable {
             return
         }
         departing = true
-        opacity.To(0.0, Motion.Tween(fadeMs, Easing.EaseOut))
+        opacity.To(0.0, Motion.Tween(TimeSpan.FromMilliseconds(fadeMs), Easing.EaseOut))
     }
 
     private func onExitCompleted() {
@@ -437,7 +441,7 @@ internal class ToastItemCell : Cell[ToastSlotProps], IDisposable {
             return
         }
         departing = false
-        Props.OnDeparted.Invoke(Props.Item.Id)
+        Dispatch(Props.OnDeparted, Props.Item.Id)
     }
 
     private func startTimer() {
@@ -450,7 +454,7 @@ internal class ToastItemCell : Cell[ToastSlotProps], IDisposable {
             return
         }
         startedTicks = Stopwatch.GetTimestamp()
-        timer = After(remainingMs, () -> dismiss())
+        timer = After(TimeSpan.FromMilliseconds(remainingMs), () -> dismiss())
     }
 
     private func pauseTimer() {

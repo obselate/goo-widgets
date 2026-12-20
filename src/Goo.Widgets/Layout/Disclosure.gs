@@ -10,7 +10,7 @@ public data struct Disclosure {
     private var header Blob?
     private var content Blob?
     private var expanded bool
-    private var onExpandedChange Callback[bool]
+    private var onExpandedChange Action[bool]?
     private var density Density
     private var disabled bool
     private var accessibilityName string?
@@ -26,7 +26,7 @@ public data struct Disclosure {
     public init(
         label string,
         expanded bool,
-        onExpandedChange Callback[bool] = default(Callback[bool]),
+        onExpandedChange Action[bool]? = nil,
         content Blob? = nil
     ) {
         this.label = label
@@ -66,7 +66,7 @@ public data struct Disclosure {
         init -> expanded = value
     }
     /// Gets or initializes the callback invoked with the requested expanded state when toggled.
-    public prop OnExpandedChange Callback[bool] {
+    public prop OnExpandedChange Action[bool]? {
         get -> onExpandedChange;
         init -> onExpandedChange = value
     }
@@ -90,17 +90,17 @@ public data struct Disclosure {
         get -> className;
         init -> className = value
     }
-    /// Gets or initializes the style override applied through BasedOn on the disclosure root.
+    /// Gets or initializes the style override applied through Element.Style on the disclosure root.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets or initializes the style override applied through BasedOn on the header button.
+    /// Gets or initializes the style override applied through Element.Style on the header button.
     public prop HeaderStyle Style? {
         get -> headerStyle;
         init -> headerStyle = value
     }
-    /// Gets or initializes the style override applied through BasedOn on the content container.
+    /// Gets or initializes the style override applied through Element.Style on the content container.
     public prop ContentStyle Style? {
         get -> contentStyle;
         init -> contentStyle = value
@@ -116,10 +116,10 @@ public data struct Disclosure {
             Key: "header",
             DefaultStyle: tokens.DisclosureHeaderDefault(expanded),
             Class: "ghost",
-            BasedOn: tokens.DisclosureHeaderLayout(density),
+            Style: tokens.DisclosureHeaderLayout(density),
             Disabled: disabled,
             Cursor: disabled ? Cursor.Default : Cursor.Pointer,
-            OnClick: disabled || cb.IsEmpty ? Callback.Empty : Callback(() -> cb.Invoke(nextExpanded)),
+            OnClick: disabled || cb == nil ? nil : () -> cb.Invoke(nextExpanded),
             Accessibility: Accessibility{
                 Role: AccessibilityRole.Button,
                 Name: accessibilityName ?? label ?? "",
@@ -133,7 +133,7 @@ public data struct Disclosure {
             ),
         }
         if let hs = headerStyle {
-            headerButton.BasedOn = hs
+            headerButton.Style = hs
         }
         if let customHeader = header {
             headerButton.Add(customHeader)
@@ -144,7 +144,7 @@ public data struct Disclosure {
         let body = Container{
             Key: "content",
             DefaultStyle: tokens.DisclosureContentDefault,
-            BasedOn: contentStyle,
+            Style: contentStyle,
             Display: expanded ? Display.Flex : Display.None,
             Accessibility: Accessibility{Role: AccessibilityRole.Group, Hidden: !expanded},
         }
@@ -157,7 +157,7 @@ public data struct Disclosure {
             Handle: handle,
             DefaultStyle: tokens.DisclosureRootDefault,
             Class: WidgetStyles.MergeClass("card", className),
-            BasedOn: style,
+            Style: style,
             headerButton,
             body,
         }

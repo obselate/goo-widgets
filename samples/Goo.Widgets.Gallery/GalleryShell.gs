@@ -172,13 +172,13 @@ internal class GalleryApp : Cell, IDisposable {
         unbindWindow()
         attachedWindow = window
         if let win = window {
-            win.PreviewKeyPressed += previewKey
+            win.Input.PreviewKeyPressed += previewKey
         }
     }
 
     private func unbindWindow() {
         if let win = attachedWindow {
-            win.PreviewKeyPressed -= previewKey
+            win.Input.PreviewKeyPressed -= previewKey
         }
         attachedWindow = nil
     }
@@ -204,7 +204,7 @@ internal class GalleryApp : Cell, IDisposable {
     private func pushToast(title string, description string?, tone Tone) {
         toastSeq++
         let id = "toast-${toastSeq}"
-        toasts.Add(ToastItem{Id: id, Title: title, Description: description, Tone: tone, DurationMs: 4200.0,})
+        toasts.Add(ToastItem{Id: id, Title: title, Description: description, Tone: tone, Duration: TimeSpan.FromMilliseconds(4200.0),})
         Rebuild()
     }
 
@@ -374,7 +374,7 @@ internal class GalleryApp : Cell, IDisposable {
                 Accessibility: Accessibility{Hidden: true},
             },
             Title: "Goo Widgets Gallery",
-            Subtitle: "All 56 widgets for Goo 0.33.0",
+            Subtitle: "All 56 widgets for Goo 0.34.0",
             Trailing: Row{
                 Gap: 8.0,
                 AlignItems: AlignItems.Center,

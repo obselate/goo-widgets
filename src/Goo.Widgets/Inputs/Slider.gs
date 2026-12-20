@@ -21,8 +21,8 @@ public data struct Slider {
     private var density Density
     private var readOnly bool
     private var disabled bool
-    private var onChange Callback[float64]
-    private var onCommit Callback[float64]
+    private var onChange Action[float64]?
+    private var onCommit Action[float64]?
     private var accessibilityName string?
     private var className string?
     private var style Style?
@@ -36,7 +36,7 @@ public data struct Slider {
     /// Creates a slider with a value, optional change callback, minimum, and maximum.
     public init(
         value float64,
-        onChange Callback[float64] = default(Callback[float64]),
+        onChange Action[float64]? = nil,
         minimum float64 = 0.0,
         maximum float64 = 1.0
     ) {
@@ -122,12 +122,12 @@ public data struct Slider {
         init -> disabled = value
     }
     /// Gets the callback invoked when the value changes during pointer, keyboard, or accessibility input.
-    public prop OnChange Callback[float64] {
+    public prop OnChange Action[float64]? {
         get -> onChange;
         init -> onChange = value
     }
     /// Gets the callback invoked when pointer, keyboard, or accessibility input commits a value.
-    public prop OnCommit Callback[float64] {
+    public prop OnCommit Action[float64]? {
         get -> onCommit;
         init -> onCommit = value
     }
@@ -141,22 +141,22 @@ public data struct Slider {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the outermost slider element.
+    /// Gets an optional style override applied through Element.Style on the outermost slider element.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets an optional style override applied through BasedOn on the unfilled track.
+    /// Gets an optional style override applied through Element.Style on the unfilled track.
     public prop TrackStyle Style? {
         get -> trackStyle;
         init -> trackStyle = value
     }
-    /// Gets an optional style override applied through BasedOn on the filled track segment.
+    /// Gets an optional style override applied through Element.Style on the filled track segment.
     public prop FillStyle Style? {
         get -> fillStyle;
         init -> fillStyle = value
     }
-    /// Gets an optional style override applied through BasedOn on the thumb.
+    /// Gets an optional style override applied through Element.Style on the thumb.
     public prop ThumbStyle Style? {
         get -> thumbStyle;
         init -> thumbStyle = value
@@ -226,7 +226,7 @@ internal class SliderCell : Cell[Slider] {
             HitTestSelf: false,
         }
         if let ts = props.TrackStyle {
-            track.BasedOn = ts
+            track.Style = ts
         }
 
         let fill = Container{
@@ -241,7 +241,7 @@ internal class SliderCell : Cell[Slider] {
             HitTestSelf: false,
         }
         if let fs = props.FillStyle {
-            fill.BasedOn = fs
+            fill.Style = fs
         }
 
         let thumb = Container{
@@ -254,7 +254,7 @@ internal class SliderCell : Cell[Slider] {
             HitTestSelf: false,
         }
         if let ths = props.ThumbStyle {
-            thumb.BasedOn = ths
+            thumb.Style = ths
         }
 
         let actions = editable
@@ -324,7 +324,7 @@ internal class SliderCell : Cell[Slider] {
         if !hasHeader {
             control.Class = props.Class
             if let s = props.Style {
-                control.BasedOn = s
+                control.Style = s
             }
             return control
         }
@@ -362,15 +362,15 @@ internal class SliderCell : Cell[Slider] {
 
         control.Key = "slider-control"
         let root = Column{
-            Width: horizontal ? Length.Percent(100.0) : Length.Auto,
-            AlignItems: horizontal ? AlignItems.Stretch : AlignItems.Center,
-            Gap: tokens.Spacing * 1.5,
+            DefaultStyle: Style{
+                Width: horizontal ? Length.Percent(100.0) : Length.Auto,
+                AlignItems: horizontal ? AlignItems.Stretch : AlignItems.Center,
+                Gap: tokens.Spacing * 1.5,
+            },
             Class: props.Class,
+            Style: props.Style,
             header,
             control,
-        }
-        if let s = props.Style {
-            root.BasedOn = s
         }
         return root
     }
@@ -391,7 +391,7 @@ internal class SliderCell : Cell[Slider] {
             return
         }
         currentValue = quantized
-        Props.OnChange.Invoke(quantized)
+        Dispatch(Props.OnChange, quantized)
     }
 
     private func valueFromPointer(e PointerDragEvent) float64 {
@@ -419,7 +419,7 @@ internal class SliderCell : Cell[Slider] {
         if e.Phase == GesturePhase.Started || e.Phase == GesturePhase.Changed {
             preview(valueFromPointer(e))
         } else if e.Phase == GesturePhase.Completed {
-            Props.OnCommit.Invoke(currentValue)
+            Dispatch(Props.OnCommit, currentValue)
         }
     }
 
@@ -442,7 +442,7 @@ internal class SliderCell : Cell[Slider] {
         e.PreventDefault()
         e.StopPropagation()
         preview(next)
-        Props.OnCommit.Invoke(currentValue)
+        Dispatch(Props.OnCommit, currentValue)
         return true
     }
 
@@ -467,7 +467,7 @@ internal class SliderCell : Cell[Slider] {
             return false
         }
         preview(next)
-        Props.OnCommit.Invoke(currentValue)
+        Dispatch(Props.OnCommit, currentValue)
         Rebuild()
         return true
     }

@@ -9,7 +9,7 @@ public data struct TokenInput {
     private var key string?
     private var handle ElementHandle?
     private var value IReadOnlyList[string]?
-    private var onChange Callback[IReadOnlyList[string]]
+    private var onChange Action[IReadOnlyList[string]]?
     private var suggestions IReadOnlyList[string]?
     private var validate Func[string, bool]?
     private var separators string?
@@ -31,7 +31,7 @@ public data struct TokenInput {
     /// Creates a token input with controlled token values, an optional change callback, and an optional placeholder.
     public init(
         value IReadOnlyList[string]?,
-        onChange Callback[IReadOnlyList[string]] = default(Callback[IReadOnlyList[string]]),
+        onChange Action[IReadOnlyList[string]]? = nil,
         placeholder string? = nil
     ) {
         this.value = value
@@ -55,7 +55,7 @@ public data struct TokenInput {
         init -> this.value = value
     }
     /// Gets the callback invoked with the updated token list after adding or removing tokens.
-    public prop OnChange Callback[IReadOnlyList[string]] {
+    public prop OnChange Action[IReadOnlyList[string]]? {
         get -> onChange;
         init -> onChange = value
     }
@@ -119,12 +119,12 @@ public data struct TokenInput {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root column.
+    /// Gets an optional style override applied through Element.Style on the root column.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets an optional style override applied through BasedOn on the embedded text entry.
+    /// Gets an optional style override applied through Element.Style on the embedded text entry.
     public prop EntryStyle Style? {
         get -> entryStyle;
         init -> entryStyle = value
@@ -178,10 +178,10 @@ internal class TokenInputCell : Cell[TokenInput] {
                     Selected: selected == tokenIndex,
                     Disabled: props.Disabled,
                     Style: tokens.TokenChipLayout(props.Density),
-                    OnClick: props.Disabled ? Callback.Empty : Callback(() -> selectToken(tokenIndex)),
+                    OnClick: props.Disabled ? nil : () -> selectToken(tokenIndex),
                     OnRemove: props.Disabled || props.ReadOnly
-                    ? Callback.Empty
-                    : Callback(() -> removeToken(tokenIndex)),
+                    ? nil
+                    : () -> removeToken(tokenIndex),
                     RemoveLabel: "Remove ${tokenText}",
                 }.Build()
             )
@@ -207,7 +207,7 @@ internal class TokenInputCell : Cell[TokenInput] {
             Value: draft,
             Placeholder: props.Placeholder ?? "Add a token",
             DefaultStyle: tokens.TextEntryDefault(hasError),
-            BasedOn: tokens.EmbeddedEntryReset(props.Density),
+            Style: tokens.EmbeddedEntryReset(props.Density),
             MinWidth: 96.0,
             Height: Math.Max(22.0, tokens.ControlHeightFor(props.Density) - 8.0),
             Disabled: props.Disabled,
@@ -221,11 +221,11 @@ internal class TokenInputCell : Cell[TokenInput] {
             Accessibility: entryAccessibility,
         }
         if let es = props.EntryStyle {
-            entry.BasedOn = es
+            entry.Style = es
         }
         frame.Add(entry)
 
-        let root = Column{DefaultStyle: tokens.FormFieldDefault, Class: props.Class, BasedOn: props.Style,}
+        let root = Column{DefaultStyle: tokens.FormFieldDefault, Class: props.Class, Style: props.Style,}
         if let labelText = props.Label {
             root.Add(
                 Text{
@@ -256,7 +256,7 @@ internal class TokenInputCell : Cell[TokenInput] {
                             return Button{
                                 DefaultStyle: tokens.SuggestionRowDefault,
                                 Class: "row",
-                                BasedOn: tokens.SuggestionRowLayout,
+                                Style: tokens.SuggestionRowLayout,
                                 Height: rowHeight,
                                 Cursor: Cursor.Pointer,
                                 Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: "Add ${candidate}",},
@@ -348,7 +348,7 @@ internal class TokenInputCell : Cell[TokenInput] {
         selected = -1
         suggestionVersion++
         if next.Count != existing.Count {
-            Props.OnChange.Invoke(next.ToArray())
+            Dispatch(Props.OnChange, next.ToArray())
         }
         Rebuild()
     }
@@ -375,7 +375,7 @@ internal class TokenInputCell : Cell[TokenInput] {
         let next = List[string](existing)
         next.RemoveAt(index)
         selected = -1
-        Props.OnChange.Invoke(next.ToArray())
+        Dispatch(Props.OnChange, next.ToArray())
         (Props.Handle ?? internalHandle).Focus()
     }
 

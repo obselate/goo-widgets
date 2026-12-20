@@ -1,7 +1,9 @@
 package Goo.Widgets.Tests
 
 import Goo
+import Goo.Embedding
 import Goo.Widgets
+import MenuItem = Goo.Widgets.MenuItem
 import System
 import System.Collections.Generic
 import Xunit
@@ -122,10 +124,10 @@ public open class Wave4WidgetTests {
                         dismissCount++
                     },
                 },
-                Tooltip{Text: "Helpful tip", DelayMs: 0.0, Target: ActionButton{Content: "Tip target"},},
+                Tooltip{Text: "Helpful tip", Delay: TimeSpan.Zero, Target: ActionButton{Content: "Tip target"},},
                 HoverCard{
-                    OpenDelayMs: 0.0,
-                    CloseDelayMs: 0.0,
+                    OpenDelay: TimeSpan.Zero,
+                    CloseDelay: TimeSpan.Zero,
                     Target: ActionButton{Content: "Profile chip"},
                     Content: Text("Author bio"),
                 },
@@ -227,13 +229,13 @@ public open class Wave4WidgetTests {
                 Description: "All changes synced",
                 Tone: Tone.Success,
                 ActionLabel: "Undo",
-                DurationMs: 0.0,
+                Duration: TimeSpan.Zero,
                 OnAction: () -> {
                     actionFired = true
                 },
             },
-            ToastItem{Id: "t2", Title: "Second notice", DurationMs: 0.0,},
-            ToastItem{Id: "t3", Title: "Third notice", DurationMs: 0.0,},
+            ToastItem{Id: "t2", Title: "Second notice", Duration: TimeSpan.Zero,},
+            ToastItem{Id: "t3", Title: "Third notice", Duration: TimeSpan.Zero,},
         }
         let root = DelegateCell(
             () -> ToastHost{
@@ -267,9 +269,9 @@ public open class Wave4WidgetTests {
         var statusClicks = 0
         var statusMenuId = ""
         let menuItems = []MenuItem{
-            MenuItem("copy", "Copy", default(Callback), "Ctrl+C"),
+            MenuItem("copy", "Copy", nil, "Ctrl+C"),
             MenuItem.Divider("sep-1"),
-            MenuItem("paste", "Paste", default(Callback), "Ctrl+V"),
+            MenuItem("paste", "Paste", nil, "Ctrl+V"),
         }
 
         let root = DelegateCell(
@@ -413,7 +415,8 @@ public open class Wave4WidgetTests {
         let search = harness.FindByRole(AccessibilityRole.SearchBox)
         Assert.NotNull(search)
         Assert.True(
-            harness.Window.PerformAccessibilityAction(
+            AccessibilityHost.PerformAction(
+                harness.Window,
                 search!!.Id,
                 AccessibilityActionRequest(AccessibilityAction.Focus)
             )
@@ -465,10 +468,10 @@ public open class Wave4WidgetTests {
                     Tooltip{
                         Text: "Cursor tooltip",
                         FollowCursor: true,
-                        DelayMs: 0.0,
+                        Delay: TimeSpan.Zero,
                         Target: ActionButton{Content: "Cursor target"},
                     },
-                    ToastHost{Items: []ToastItem{ToastItem{Id: "t1", Title: "Notice", DurationMs: 0.0}}},
+                    ToastHost{Items: []ToastItem{ToastItem{Id: "t1", Title: "Notice", Duration: TimeSpan.Zero}}},
                 }
             )
         )

@@ -40,18 +40,18 @@ Friend NotInheritable Class VbWave1Cell
                 New Card With {
                     .Title = "VB Card",
                     .Content = New Badge("New", Tone.Info),
-                    .OnClick = New Callback(New Action(Sub() Clicks += 1))
+                    .OnClick = Sub() Clicks += 1
                 },
                 New Banner("VB Ready", Tone.Success),
                 New ProgressBar(0.75, Tone.Info),
                 New Spinner(16, "VB Loading"),
                 New EmptyState("VB Empty"),
                 New Kbd(Key.K, KeyModifiers.Ctrl),
-                New ActionButton("VB Run", New Callback(New Action(Sub() Clicks += 1)), ButtonVariant.Primary),
-                New Checkbox(Enabled, New Callback(Of Boolean)(New Action(Of Boolean)(Sub(v) Enabled = v)), "VB Check"),
-                New ToggleSwitch(Enabled, New Callback(Of Boolean)(New Action(Of Boolean)(Sub(v) Enabled = v)), "VB Switch"),
-                New RadioGroup(New RadioOption() {New RadioOption("a", "VB A"), New RadioOption("b", "VB B")}, Choice, New Callback(Of String)(New Action(Of String)(Sub(v) Choice = v))),
-                New ToggleGroup(New ToggleOption() {New ToggleOption("a", "VB Seg A"), New ToggleOption("b", "VB Seg B")}, Choice, New Callback(Of String)(New Action(Of String)(Sub(v) Choice = v))),
+                New ActionButton("VB Run", Sub() Clicks += 1, ButtonVariant.Primary),
+                New Checkbox(Enabled, Sub(v) Enabled = v, "VB Check"),
+                New ToggleSwitch(Enabled, Sub(v) Enabled = v, "VB Switch"),
+                New RadioGroup(New RadioOption() {New RadioOption("a", "VB A"), New RadioOption("b", "VB B")}, Choice, Sub(v) Choice = v),
+                New ToggleGroup(New ToggleOption() {New ToggleOption("a", "VB Seg A"), New ToggleOption("b", "VB Seg B")}, Choice, Sub(v) Choice = v),
                 New Stepper(New String() {"Step 1", "Step 2"}, 0),
                 New RatingControl(3.0),
                 New FormField("VB Field", New TextField("vb")),
@@ -59,11 +59,11 @@ Friend NotInheritable Class VbWave1Cell
                 New NumberInput(5.0),
                 New TokenInput(New String() {"tag"}),
                 New SearchList(New SelectionItem() {New SelectionItem("v1", "VB Item")}),
-                New Slider(Level, New Callback(Of Double)(New Action(Of Double)(Sub(v) Level = v)), 0.0, 1.0) With {.Label = "VB Slider", .Step = 0.25},
+                New Slider(Level, Sub(v) Level = v, 0.0, 1.0) With {.Label = "VB Slider", .Step = 0.25},
                 New AppBar("VB AppBar"),
                 New ListRow("VB Row"),
-                New Disclosure("VB Disclosure", Expanded, New Callback(Of Boolean)(New Action(Of Boolean)(Sub(v) Expanded = v)), New Text("Details")),
-                New TabBar(New NavigationItem() {New NavigationItem("t1", "VB Tab 1"), New NavigationItem("t2", "VB Tab 2")}, ActiveTab, New Callback(Of String)(New Action(Of String)(Sub(v) ActiveTab = v))),
+                New Disclosure("VB Disclosure", Expanded, Sub(v) Expanded = v, New Text("Details")),
+                New TabBar(New NavigationItem() {New NavigationItem("t1", "VB Tab 1"), New NavigationItem("t2", "VB Tab 2")}, ActiveTab, Sub(v) ActiveTab = v),
                 New Breadcrumb(New BreadcrumbItem() {New BreadcrumbItem("r", "VB Root"), New BreadcrumbItem("c", "VB Child")}),
                 New StatusBar(New StatusBarItem() {New StatusBarItem("sb", "VB Ready")}),
                 New ComboBox(New SelectionItem() {New SelectionItem("v1", "VB Opt 1")}, "v1") With {.Label = "VB Combo"},
@@ -72,7 +72,7 @@ Friend NotInheritable Class VbWave1Cell
                     New DataGridColumn(Of String)() {New DataGridColumn(Of String)("val", "VB Col", Function(s) s, 120.0) With {.Sortable = True}},
                     New String() {"VB Row 1"},
                     Function(s) s) With {
-                        .OnSortChange = New Callback(Of IReadOnlyList(Of DataGridSortColumn))(New Action(Of IReadOnlyList(Of DataGridSortColumn))(Sub(s) SortCount = s.Count)),
+                        .OnSortChange = Sub(s) SortCount = s.Count,
                         .Style = New Style With {.Width = 200, .Height = 80}
                     }
             }
@@ -87,51 +87,53 @@ Public NotInheritable Class Wave1VisualBasicInteropTests
             host.Resize(800, 1200, 800, 1200)
             Dim a11y As New VbCaptureAccessibility()
             Dim cell As New VbWave1Cell()
-            Dim window As New Window With {.Root = cell, .AccessibilityAdapter = a11y}
+            Dim window As New Window With {.Root = cell}
+            AccessibilityHost.SetAdapter(window, a11y)
             window.Attach(host)
             host.SetFocused(True)
-            host.RenderFrame(0.016)
+            Dim dt = TimeSpan.FromMilliseconds(16.0)
+            host.RenderFrame(dt)
 
             Dim card = FindByName(a11y.Tree?.Root, "VB Card")
             Assert.NotNull(card)
-            Assert.True(window.PerformAccessibilityAction(card.Id, New AccessibilityActionRequest(AccessibilityAction.Activate)))
-            host.RenderFrame(0.016)
+            Assert.True(AccessibilityHost.PerformAction(window, card.Id, New AccessibilityActionRequest(AccessibilityAction.Activate)))
+            host.RenderFrame(dt)
             Assert.Equal(1, cell.Clicks)
 
             Dim check = FindByName(a11y.Tree?.Root, "VB Check")
             Assert.NotNull(check)
-            Assert.True(window.PerformAccessibilityAction(check.Id, New AccessibilityActionRequest(AccessibilityAction.Activate)))
-            host.RenderFrame(0.016)
+            Assert.True(AccessibilityHost.PerformAction(window, check.Id, New AccessibilityActionRequest(AccessibilityAction.Activate)))
+            host.RenderFrame(dt)
             Assert.True(cell.Enabled)
 
             Dim radioB = FindByName(a11y.Tree?.Root, "VB B")
             Assert.NotNull(radioB)
-            Assert.True(window.PerformAccessibilityAction(radioB.Id, New AccessibilityActionRequest(AccessibilityAction.Activate)))
-            host.RenderFrame(0.016)
+            Assert.True(AccessibilityHost.PerformAction(window, radioB.Id, New AccessibilityActionRequest(AccessibilityAction.Activate)))
+            host.RenderFrame(dt)
             Assert.Equal("b", cell.Choice)
 
             Dim slider = FindByName(a11y.Tree?.Root, "VB Slider")
             Assert.NotNull(slider)
-            Assert.True(window.PerformAccessibilityAction(slider.Id, New AccessibilityActionRequest(AccessibilityAction.Increment)))
-            host.RenderFrame(0.016)
+            Assert.True(AccessibilityHost.PerformAction(window, slider.Id, New AccessibilityActionRequest(AccessibilityAction.Increment)))
+            host.RenderFrame(dt)
             Assert.Equal(0.75, cell.Level, 4)
 
             Dim tab2 = FindByName(a11y.Tree?.Root, "VB Tab 2")
             Assert.NotNull(tab2)
-            Assert.True(window.PerformAccessibilityAction(tab2.Id, New AccessibilityActionRequest(AccessibilityAction.Activate)))
-            host.RenderFrame(0.016)
+            Assert.True(AccessibilityHost.PerformAction(window, tab2.Id, New AccessibilityActionRequest(AccessibilityAction.Activate)))
+            host.RenderFrame(dt)
             Assert.Equal("t2", cell.ActiveTab)
 
             Dim disclosure = FindByName(a11y.Tree?.Root, "VB Disclosure")
             Assert.NotNull(disclosure)
-            Assert.True(window.PerformAccessibilityAction(disclosure.Id, New AccessibilityActionRequest(AccessibilityAction.Activate)))
-            host.RenderFrame(0.016)
+            Assert.True(AccessibilityHost.PerformAction(window, disclosure.Id, New AccessibilityActionRequest(AccessibilityAction.Activate)))
+            host.RenderFrame(dt)
             Assert.True(cell.Expanded)
 
             Dim gridCol = FindByName(a11y.Tree?.Root, "VB Col")
             Assert.NotNull(gridCol)
-            Assert.True(window.PerformAccessibilityAction(gridCol.Id, New AccessibilityActionRequest(AccessibilityAction.Activate)))
-            host.RenderFrame(0.016)
+            Assert.True(AccessibilityHost.PerformAction(window, gridCol.Id, New AccessibilityActionRequest(AccessibilityAction.Activate)))
+            host.RenderFrame(dt)
             Assert.Equal(1, cell.SortCount)
         End Using
     End Sub

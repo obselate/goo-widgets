@@ -1,6 +1,7 @@
 package Goo.Widgets.Tests
 
 import Goo
+import Goo.Embedding
 import Goo.Widgets
 import System
 import System.Collections.Generic
@@ -200,7 +201,7 @@ public open class Wave3WidgetTests {
         let entry = harness.FindNode(n -> n.Role == AccessibilityRole.TextInput && n.Name == "Tags")
         Assert.NotNull(entry)
         Assert.True(
-            harness.Window.PerformAccessibilityAction(entry!!.Id, AccessibilityActionRequest(AccessibilityAction.Focus))
+            AccessibilityHost.PerformAction(harness.Window, entry!!.Id, AccessibilityActionRequest(AccessibilityAction.Focus))
         )
         harness.Step()
         harness.TypeText("gamma,")
@@ -215,7 +216,8 @@ public open class Wave3WidgetTests {
         let entry2 = harness.FindNode(n -> n.Role == AccessibilityRole.TextInput && n.Name == "Tags")
         Assert.NotNull(entry2)
         Assert.True(
-            harness.Window.PerformAccessibilityAction(
+            AccessibilityHost.PerformAction(
+                harness.Window,
                 entry2!!.Id,
                 AccessibilityActionRequest(AccessibilityAction.Focus)
             )

@@ -27,8 +27,8 @@ public data struct NumberInput {
     private var density Density
     private var readOnly bool
     private var disabled bool
-    private var onChange Callback[float64]
-    private var onCommit Callback[float64]
+    private var onChange Action[float64]?
+    private var onCommit Action[float64]?
     private var accessibilityName string?
     private var className string?
     private var style Style?
@@ -40,7 +40,7 @@ public data struct NumberInput {
     /// Creates a numeric input with a controlled value, optional change callback, bounds, and step size.
     public init(
         value float64,
-        onChange Callback[float64] = default(Callback[float64]),
+        onChange Action[float64]? = nil,
         minimum float64? = nil,
         maximum float64? = nil,
         step float64? = nil
@@ -158,12 +158,12 @@ public data struct NumberInput {
         init -> disabled = value
     }
     /// Gets the callback invoked when the clamped numeric value changes.
-    public prop OnChange Callback[float64] {
+    public prop OnChange Action[float64]? {
         get -> onChange;
         init -> onChange = value
     }
     /// Gets the callback invoked when a valid draft or scrub gesture is committed.
-    public prop OnCommit Callback[float64] {
+    public prop OnCommit Action[float64]? {
         get -> onCommit;
         init -> onCommit = value
     }
@@ -177,12 +177,12 @@ public data struct NumberInput {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root element.
+    /// Gets an optional style override applied through Element.Style on the root element.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets an optional style override applied through BasedOn on the embedded text entry.
+    /// Gets an optional style override applied through Element.Style on the embedded text entry.
     public prop EntryStyle Style? {
         get -> entryStyle;
         init -> entryStyle = value
@@ -236,8 +236,10 @@ internal class NumberInputCell : Cell[NumberInput] {
 
         let frame = Row{
             Key: "frame",
-            DefaultStyle: tokens.FieldFrameDefault(focused, isInvalid, props.Disabled),
-            Height: tokens.ControlHeightFor(props.Density),
+            DefaultStyle: Style{
+                BasedOn: tokens.FieldFrameDefault(focused, isInvalid, props.Disabled),
+                Height: tokens.ControlHeightFor(props.Density),
+            },
         }
 
         if let scrub = props.ScrubLabel {
@@ -297,7 +299,7 @@ internal class NumberInputCell : Cell[NumberInput] {
             Handle: effectiveHandle,
             Value: draft,
             DefaultStyle: tokens.TextEntryDefault(isInvalid),
-            BasedOn: tokens.EmbeddedEntryReset(props.Density),
+            Style: tokens.EmbeddedEntryReset(props.Density),
             Disabled: props.Disabled,
             ReadOnly: props.ReadOnly,
             Focusable: !props.Disabled,
@@ -309,7 +311,7 @@ internal class NumberInputCell : Cell[NumberInput] {
             Accessibility: accessibility,
         }
         if let es = props.EntryStyle {
-            entry.BasedOn = es
+            entry.Style = es
         }
         frame.Add(entry)
 
@@ -327,11 +329,11 @@ internal class NumberInputCell : Cell[NumberInput] {
                         Key: "increase",
                         DefaultStyle: tokens.SpinStepButtonDefault,
                         Class: "ghost",
-                        BasedOn: tokens.SpinStepButtonLayout,
+                        Style: tokens.SpinStepButtonLayout,
                         TabStop: false,
                         Disabled: stepDisabled,
                         Cursor: stepDisabled ? Cursor.Default : Cursor.Pointer,
-                        OnClick: stepDisabled ? Callback.Empty : Callback(() -> stepBy(1.0)),
+                        OnClick: stepDisabled ? nil : () -> stepBy(1.0),
                         Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: "Increase"},
                         ControlGlyphs.Icon(ControlGlyphs.ChevronUp, 14.0),
                     },
@@ -339,11 +341,11 @@ internal class NumberInputCell : Cell[NumberInput] {
                         Key: "decrease",
                         DefaultStyle: tokens.SpinStepButtonDefault,
                         Class: "ghost",
-                        BasedOn: tokens.SpinStepButtonLayout,
+                        Style: tokens.SpinStepButtonLayout,
                         TabStop: false,
                         Disabled: stepDisabled,
                         Cursor: stepDisabled ? Cursor.Default : Cursor.Pointer,
-                        OnClick: stepDisabled ? Callback.Empty : Callback(() -> stepBy(-1.0)),
+                        OnClick: stepDisabled ? nil : () -> stepBy(-1.0),
                         Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: "Decrease"},
                         ControlGlyphs.Icon(ControlGlyphs.ChevronDown, 14.0),
                     },
@@ -352,7 +354,7 @@ internal class NumberInputCell : Cell[NumberInput] {
         }
 
         if props.Label != nil || props.Description != nil || props.Error != nil || props.Required {
-            let root = Column{DefaultStyle: tokens.FormFieldDefault, Class: props.Class, BasedOn: props.Style,}
+            let root = Column{DefaultStyle: tokens.FormFieldDefault, Class: props.Class, Style: props.Style,}
             if let labelText = props.Label {
                 root.Add(
                     Text{
@@ -399,7 +401,7 @@ internal class NumberInputCell : Cell[NumberInput] {
 
         frame.Class = props.Class
         if let s = props.Style {
-            frame.BasedOn = s
+            frame.Style = s
         }
         return frame
     }
@@ -490,10 +492,10 @@ internal class NumberInputCell : Cell[NumberInput] {
         parseInvalid = false
         editing = false
         if didChange {
-            Props.OnChange.Invoke(currentValue)
+            Dispatch(Props.OnChange, currentValue)
         }
         if fireCommit {
-            Props.OnCommit.Invoke(currentValue)
+            Dispatch(Props.OnCommit, currentValue)
         }
         Rebuild()
     }
@@ -597,7 +599,7 @@ internal class NumberInputCell : Cell[NumberInput] {
         scrubPointer = -1L
         e.ReleaseCapture()
         if !Props.Disabled && !Props.ReadOnly {
-            Props.OnCommit.Invoke(currentValue)
+            Dispatch(Props.OnCommit, currentValue)
         }
     }
 }

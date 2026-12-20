@@ -47,7 +47,7 @@ internal shared class ColorMathHelpers {
     internal func FormatHex(color Color, includeAlpha bool) string -> if includeAlpha {
         color.ToString()
     } else {
-        color.WithAlpha(uint8(255)).ToString()
+        color.WithAlphaByte(uint8(255)).ToString()
     }
 }
 

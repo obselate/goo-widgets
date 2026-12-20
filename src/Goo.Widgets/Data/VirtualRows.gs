@@ -147,7 +147,7 @@ public data struct VirtualRows[T] {
             OverflowY: Overflow.Scroll,
             Accessibility: accessibility,
             Class: className,
-            BasedOn: style,
+            Style: style,
         }
         if let sy = scrollbarY {
             element.ScrollbarY = sy

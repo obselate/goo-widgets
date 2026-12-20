@@ -47,8 +47,8 @@ public data struct NavigationRail {
     private var selectedId string?
     private var expanded bool
     private var expandedGroupIds IReadOnlyList[string]?
-    private var onSelect Callback[string]
-    private var onExpandedGroupIdsChange Callback[IReadOnlyList[string]]
+    private var onSelect Action[string]?
+    private var onExpandedGroupIdsChange Action[IReadOnlyList[string]]?
     private var density Density
     private var disabled bool
     private var accessibilityName string?
@@ -63,7 +63,7 @@ public data struct NavigationRail {
     public init(
         items IReadOnlyList[NavigationItem],
         selectedId string? = nil,
-        onSelect Callback[string] = default(Callback[string]),
+        onSelect Action[string]? = nil,
         expanded bool = false
     ) {
         this.items = items
@@ -113,12 +113,12 @@ public data struct NavigationRail {
         init -> expandedGroupIds = value
     }
     /// Gets the callback invoked with the identifier of an activated navigation item.
-    public prop OnSelect Callback[string] {
+    public prop OnSelect Action[string]? {
         get -> onSelect;
         init -> onSelect = value
     }
     /// Gets the callback invoked with the updated list of expanded group identifiers. Empty enables local group collapsing.
-    public prop OnExpandedGroupIdsChange Callback[IReadOnlyList[string]] {
+    public prop OnExpandedGroupIdsChange Action[IReadOnlyList[string]]? {
         get -> onExpandedGroupIdsChange;
         init -> onExpandedGroupIdsChange = value
     }
@@ -142,12 +142,12 @@ public data struct NavigationRail {
         get -> className;
         init -> className = value
     }
-    /// Gets an optional style override applied through BasedOn on the root column.
+    /// Gets an optional style override applied through Element.Style on the root column.
     public prop Style Style? {
         get -> style;
         init -> style = value
     }
-    /// Gets an optional style override applied through BasedOn on each navigation item button.
+    /// Gets an optional style override applied through Element.Style on each navigation item button.
     public prop ItemStyle Style? {
         get -> itemStyle;
         init -> itemStyle = value
@@ -241,7 +241,7 @@ internal class NavigationRailCell : Cell[NavigationRail] {
             Handle: props.Handle,
             DefaultStyle: tokens.NavRailRootDefault(props.Expanded),
             Class: WidgetStyles.MergeClass("panel", props.Class),
-            BasedOn: props.Style,
+            Style: props.Style,
             OverflowX: Overflow.Hidden,
             OverflowY: Overflow.Scroll,
             Accessibility: Accessibility{Role: AccessibilityRole.Group, Name: props.AccessibilityName ?? "Navigation",},
@@ -280,7 +280,7 @@ internal class NavigationRailCell : Cell[NavigationRail] {
                 Class: "ghost",
                 Disabled: props.Disabled,
                 Cursor: props.Disabled ? Cursor.Default : Cursor.Pointer,
-                OnClick: props.Disabled ? Callback.Empty : Callback(() -> toggleGroup(groupId)),
+                OnClick: props.Disabled ? nil : () -> toggleGroup(groupId),
                 Accessibility: Accessibility{
                     Role: AccessibilityRole.Button,
                     Name: group.Label,
@@ -343,12 +343,12 @@ internal class NavigationRailCell : Cell[NavigationRail] {
             Position: PositionType.Relative,
             DefaultStyle: tokens.NavRailItemDefault(selected),
             Class: WidgetStyles.MergeClass("ghost", selected ? "selected" : nil),
-            BasedOn: tokens.NavRailItemLayout(props.Expanded, props.Density),
+            Style: tokens.NavRailItemLayout(props.Expanded, props.Density),
             Disabled: itemDisabled,
             Focusable: !itemDisabled,
             TabStop: id == tabStop,
             Cursor: itemDisabled ? Cursor.Default : Cursor.Pointer,
-            OnClick: itemDisabled ? Callback.Empty : Callback(() -> selectItem(id)),
+            OnClick: itemDisabled ? nil : () -> selectItem(id),
             OnFocus: (_ FocusEvent) -> onItemFocus(id),
             OnBlur: (_ FocusEvent) -> onItemBlur(id),
             OnKeyDown: (e KeyEvent) -> handleItemKey(id, e),
@@ -359,7 +359,7 @@ internal class NavigationRailCell : Cell[NavigationRail] {
             },
         }
         if let istyle = props.ItemStyle {
-            btn.BasedOn = istyle
+            btn.Style = istyle
         }
 
         if props.Expanded {
@@ -425,7 +425,7 @@ internal class NavigationRailCell : Cell[NavigationRail] {
             SkipRebuild()
             return
         }
-        if Props.OnExpandedGroupIdsChange.IsEmpty {
+        if Props.OnExpandedGroupIdsChange == nil {
             if Props.ExpandedGroupIds != nil {
                 SkipRebuild()
                 return
@@ -447,7 +447,7 @@ internal class NavigationRailCell : Cell[NavigationRail] {
                 next.Add(gid)
             }
         }
-        Props.OnExpandedGroupIdsChange.Invoke(next.ToArray())
+        Dispatch(Props.OnExpandedGroupIdsChange, next.ToArray())
     }
 
     private func selectItem(id string) {
@@ -457,7 +457,7 @@ internal class NavigationRailCell : Cell[NavigationRail] {
         for index in 0 ... visibleItems.Count {
             if visibleItems[index].Id == id {
                 if !visibleItems[index].Disabled {
-                    Props.OnSelect.Invoke(id)
+                    Dispatch(Props.OnSelect, id)
                 }
                 return
             }
