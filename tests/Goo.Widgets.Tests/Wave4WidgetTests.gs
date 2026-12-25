@@ -137,7 +137,7 @@ public open class Wave4WidgetTests {
         harness.Step()
 
         Assert.NotNull(harness.FindByText("Floating note"))
-        Assert.True(harness.Activate("Background action"))
+        harness.Click("Background action")
         Assert.Equal(1, bgClicks)
 
         harness.PressKey(Key.Escape)
@@ -479,7 +479,7 @@ public open class Wave4WidgetTests {
         harness.Step()
 
         Assert.NotNull(harness.FindByText("Notice"))
-        Assert.True(harness.Activate("Background action"))
+        harness.Click("Background action")
         Assert.True(backgroundClicked)
 
         Assert.True(harness.Focus("Cursor target"))

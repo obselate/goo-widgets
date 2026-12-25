@@ -299,7 +299,7 @@ internal class NumberInputCell : Cell[NumberInput] {
             Handle: effectiveHandle,
             Value: draft,
             DefaultStyle: tokens.TextEntryDefault(isInvalid),
-            Style: tokens.EmbeddedEntryReset(props.Density),
+            Style: WidgetStyles.Layer(tokens.EmbeddedEntryReset(props.Density), props.EntryStyle),
             Disabled: props.Disabled,
             ReadOnly: props.ReadOnly,
             Focusable: !props.Disabled,
@@ -309,9 +309,6 @@ internal class NumberInputCell : Cell[NumberInput] {
             OnBlur: (e FocusEvent) -> onBlur(),
             OnKeyDown: (e KeyEvent) -> handleKey(e),
             Accessibility: accessibility,
-        }
-        if let es = props.EntryStyle {
-            entry.Style = es
         }
         frame.Add(entry)
 

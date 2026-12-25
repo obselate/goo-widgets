@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Breaking: requires Goo `0.35.0`, where null means not set. In your own themes, replace null with `Style.None` to remove a base style, and see the Goo `0.35.0` changelog for the other steps. Goo `0.35.0` needs this version: with Goo Widgets `0.25.0`, tooltips and toasts dim the window and block clicks when the theme sets `Portal.Scrim`.
+- Fixed: a part style such as `ItemStyle`, `RowStyle` or `EntryStyle` applies on top of the widget's own layout. It replaced the height, padding and alignment before. Remove any layout values you added to restore them.
+- Fixed: `TextField` and `TextArea` keep the invalid border when your style does not set a border.
+- Fixed: the `TextArea` caret and clicks are correct below an edit (#322).
+
 ## 0.25.0 - 2026-12-19
 
 - Requires the published Goo `0.34.0` package from NuGet.org. Multi-targets `net10.0` and `net11.0`, built with `Gsharp.NET.Sdk 0.6.85`.

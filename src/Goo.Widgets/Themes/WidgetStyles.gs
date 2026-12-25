@@ -1321,7 +1321,7 @@ internal class WidgetTokens {
         if let activeTheme = source {
             if activeTheme.Portal?.Scrim != nil {
                 let copy = Theme(activeTheme)
-                copy.Portal = nil
+                copy.Portal = Style.None
                 copy.BackgroundColor = Color.Transparent
                 ScrimlessTheme = copy
             } else {
@@ -2409,6 +2409,16 @@ internal shared class WidgetStyles {
             return fallback
         }
         return cache.GetValue(active, (theme Theme) -> WidgetTokens(theme))
+    }
+
+    internal func Layer(under Style?, over Style?) Style? {
+        guard let bottom = under else {
+            return over
+        }
+        guard let top = over else {
+            return bottom
+        }
+        return Theme{BasedOn: Theme{Container: bottom}, Container: top}.Container
     }
 
     internal func MergeClass(primary string?, secondary string?) string? {

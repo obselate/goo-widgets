@@ -343,7 +343,7 @@ internal class NavigationRailCell : Cell[NavigationRail] {
             Position: PositionType.Relative,
             DefaultStyle: tokens.NavRailItemDefault(selected),
             Class: WidgetStyles.MergeClass("ghost", selected ? "selected" : nil),
-            Style: tokens.NavRailItemLayout(props.Expanded, props.Density),
+            Style: WidgetStyles.Layer(tokens.NavRailItemLayout(props.Expanded, props.Density), props.ItemStyle),
             Disabled: itemDisabled,
             Focusable: !itemDisabled,
             TabStop: id == tabStop,
@@ -357,9 +357,6 @@ internal class NavigationRailCell : Cell[NavigationRail] {
                 Name: item.AccessibilityName ?? label,
                 Selected: selected,
             },
-        }
-        if let istyle = props.ItemStyle {
-            btn.Style = istyle
         }
 
         if props.Expanded {

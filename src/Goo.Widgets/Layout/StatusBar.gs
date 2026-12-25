@@ -400,14 +400,14 @@ internal class StatusBarCell : Cell[StatusBar], IDisposable {
                 OnOpenChange: (next bool) -> onMenuOpenChange(itemId, next),
                 OnSelect: item.OnMenuSelect,
                 AccessibilityName: item.Text ?? itemId,
-                Style: Props.ItemStyle ?? tokens.StatusBarItemDefault,
+                Style: WidgetStyles.Layer(tokens.StatusBarItemDefault, Props.ItemStyle),
             }.Build()
         } else if item.OnClick != nil {
             let button = Button{
                 Key: "btn:" + itemId,
                 DefaultStyle: tokens.StatusBarItemDefault,
                 Class: "ghost",
-                Style: tokens.StatusBarItemLayout,
+                Style: WidgetStyles.Layer(tokens.StatusBarItemLayout, Props.ItemStyle),
                 Disabled: item.Disabled,
                 Cursor: item.Disabled ? Cursor.Default : Cursor.Pointer,
                 OnClick: item.Disabled ? nil : item.OnClick,
@@ -416,9 +416,6 @@ internal class StatusBarCell : Cell[StatusBar], IDisposable {
                     Name: item.Text ?? itemId,
                     Busy: item.Busy,
                 },
-            }
-            if let itemStyle = Props.ItemStyle {
-                button.Style = itemStyle
             }
             addItemContent(button.Children, item)
             built = button

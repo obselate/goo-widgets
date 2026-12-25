@@ -186,12 +186,10 @@ internal class SearchListCell : Cell[SearchList] {
             OnKeyDown: (e KeyEvent) -> handleSearchKey(e),
             Accessibility: Accessibility{Role: AccessibilityRole.TextInput, Name: searchLabel},
         }
-        if props.Density != Density.Standard {
-            entry.Style = tokens.EntryDensityLayout(props.Density)
-        }
-        if let es = props.EntryStyle {
-            entry.Style = es
-        }
+        entry.Style = WidgetStyles.Layer(
+            props.Density != Density.Standard ? tokens.EntryDensityLayout(props.Density) : nil,
+            props.EntryStyle
+        )
 
         let root = Column{
             Handle: props.Handle,
@@ -254,7 +252,7 @@ internal class SearchListCell : Cell[SearchList] {
         let row = Button{
             DefaultStyle: tokens.SearchListRowDefault(selected || highlighted),
             Class: selected ? "row selected" : "row",
-            Style: tokens.SearchListRowLayout(props.Density),
+            Style: WidgetStyles.Layer(tokens.SearchListRowLayout(props.Density), props.RowStyle),
             Disabled: itemDisabled,
             Focusable: !itemDisabled,
             Cursor: itemDisabled ? Cursor.Default : Cursor.Pointer,
@@ -263,9 +261,6 @@ internal class SearchListCell : Cell[SearchList] {
         }
         if props.RowHeight != nil {
             row.Height = rowHeight
-        }
-        if let rs = props.RowStyle {
-            row.Style = rs
         }
         if let leading = item.Leading {
             row.Add(leading)

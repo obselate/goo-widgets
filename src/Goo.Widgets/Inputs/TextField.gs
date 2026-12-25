@@ -281,26 +281,17 @@ internal class TextFieldCell : Cell[TextField] {
         }
 
         if framed {
-            entry.Style = tokens.EmbeddedEntryReset(props.Density)
-            if let es = props.EntryStyle {
-                entry.Style = es
-            }
+            entry.Style = WidgetStyles.Layer(tokens.EmbeddedEntryReset(props.Density), props.EntryStyle)
         } else {
-            if props.Density != Density.Standard {
-                entry.Style = tokens.EntryDensityLayout(props.Density)
-            }
+            var entryStyle Style? = props.Density != Density.Standard ? tokens.EntryDensityLayout(props.Density) : nil
             if isInvalid {
-                entry.Style = tokens.InvalidFieldOverride
+                entryStyle = WidgetStyles.Layer(entryStyle, tokens.InvalidFieldOverride)
             }
             if !hasWrapper {
                 entry.Class = props.Class
-                if let s = props.Style {
-                    entry.Style = s
-                }
+                entryStyle = WidgetStyles.Layer(entryStyle, props.Style)
             }
-            if let es = props.EntryStyle {
-                entry.Style = es
-            }
+            entry.Style = WidgetStyles.Layer(entryStyle, props.EntryStyle)
         }
 
         let control Blob = if framed {

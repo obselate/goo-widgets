@@ -186,7 +186,7 @@ internal partial class DataGridCell[TRow] {
             Key: "column:" + column.Id,
             Handle: activeSession?.Anchor ?? CellHandle(id, column.Id),
             DefaultStyle: tokens.DataGridCellDefault,
-            Style: tokens.DataGridCellLayout(props.Density),
+            Style: cellStyle,
             Width: widths[index],
             FlexShrink: 0.0,
             MinWidth: 0.0,
@@ -214,9 +214,6 @@ internal partial class DataGridCell[TRow] {
                 ReadOnly: !CanEditCell(row, column, false),
             },
             content,
-        }
-        if let cs = props.CellStyle {
-            slot.Style = cs
         }
         if inlineEditing {
             slot.Padding = Edges(0.0)

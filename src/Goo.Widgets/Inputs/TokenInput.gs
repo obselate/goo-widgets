@@ -207,7 +207,7 @@ internal class TokenInputCell : Cell[TokenInput] {
             Value: draft,
             Placeholder: props.Placeholder ?? "Add a token",
             DefaultStyle: tokens.TextEntryDefault(hasError),
-            Style: tokens.EmbeddedEntryReset(props.Density),
+            Style: WidgetStyles.Layer(tokens.EmbeddedEntryReset(props.Density), props.EntryStyle),
             MinWidth: 96.0,
             Height: Math.Max(22.0, tokens.ControlHeightFor(props.Density) - 8.0),
             Disabled: props.Disabled,
@@ -219,9 +219,6 @@ internal class TokenInputCell : Cell[TokenInput] {
             OnBlur: (e FocusEvent) -> onBlur(),
             OnKeyDown: (e KeyEvent) -> handleKeyDown(e),
             Accessibility: entryAccessibility,
-        }
-        if let es = props.EntryStyle {
-            entry.Style = es
         }
         frame.Add(entry)
 

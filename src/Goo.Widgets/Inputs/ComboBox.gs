@@ -622,7 +622,7 @@ internal class ComboBoxCell : Cell[ComboBox], IDisposable {
             InitialFocus: hasSearch ? searchHandle : listHandle,
             OnDismiss: (_ PopupDismissReason) -> setOpen(false),
             AccessibilityName: accessibilityName,
-            Style: props.PopupStyle ?? tokens.ComboPopupDefault,
+            Style: WidgetStyles.Layer(tokens.ComboPopupDefault, props.PopupStyle),
             Content: popupContent,
         }.Build()
 
@@ -801,7 +801,7 @@ internal class ComboBoxCell : Cell[ComboBox], IDisposable {
             Handle: handleFor(id),
             DefaultStyle: tokens.SearchListRowDefault(isSelected || isActive),
             Class: isSelected ? "row selected" : "row",
-            Style: tokens.SearchListRowLayout(props.Density),
+            Style: WidgetStyles.Layer(tokens.SearchListRowLayout(props.Density), props.RowStyle),
             Disabled: rowDisabled,
             Focusable: false,
             Cursor: rowDisabled ? Cursor.Default : Cursor.Pointer,
@@ -820,9 +820,6 @@ internal class ComboBoxCell : Cell[ComboBox], IDisposable {
         }
         if props.RowHeight != nil {
             row.Height = rowHeight
-        }
-        if let customRowStyle = props.RowStyle {
-            row.Style = customRowStyle
         }
 
         if isMultipleOption {

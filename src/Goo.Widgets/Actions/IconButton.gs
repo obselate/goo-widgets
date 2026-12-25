@@ -111,7 +111,7 @@ public data struct IconButton {
             Handle: handle,
             DefaultStyle: tokens.IconButtonDefault(int32(resolvedVariant), active),
             Class: mergedClass,
-            Style: tokens.IconButtonLayout(density, clearShadow),
+            Style: WidgetStyles.Layer(tokens.IconButtonLayout(density, clearShadow), style),
             Disabled: effectiveDisabled,
             OnClick: effectiveDisabled ? nil : onClick,
             Cursor: effectiveDisabled ? Cursor.Default : Cursor.Pointer,
@@ -121,9 +121,6 @@ public data struct IconButton {
                 Selected: active,
                 Busy: loading,
             },
-        }
-        if let s = style {
-            root.Style = s
         }
         if loading {
             root.Children.Add(Spinner{Key: "loading", Size: 16.0}.Build())

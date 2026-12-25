@@ -438,7 +438,7 @@ internal class CalendarCell : Cell[Calendar], IDisposable {
             Handle: handleFor(date),
             DefaultStyle: tokens.CalendarDayDefault(isSelected, isToday, !inCurrentMonth),
             Class: isSelected ? "selected" : "ghost",
-            Style: tokens.CalendarDayLayout(props.Density),
+            Style: WidgetStyles.Layer(tokens.CalendarDayLayout(props.Density), props.DayStyle),
             FlexGrow: 1.0,
             FlexBasis: 0.0,
             MinWidth: 0.0,
@@ -456,9 +456,6 @@ internal class CalendarCell : Cell[Calendar], IDisposable {
                 Description: isToday ? "Today" : "",
             },
             Text{Content: date.Day.ToString(culture)},
-        }
-        if let customDayStyle = props.DayStyle {
-            button.Style = customDayStyle
         }
         return button
     }

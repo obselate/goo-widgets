@@ -293,7 +293,7 @@ internal class BreadcrumbCell : Cell[Breadcrumb], IDisposable {
                     Handle: handles[id],
                     DefaultStyle: tokens.BreadcrumbLinkDefault,
                     Class: "ghost",
-                    Style: tokens.BreadcrumbLinkLayout,
+                    Style: WidgetStyles.Layer(tokens.BreadcrumbLinkLayout, props.ItemStyle),
                     FlexShrink: 0.0,
                     TabStop: id == tabStop,
                     Cursor: Cursor.Pointer,
@@ -302,9 +302,6 @@ internal class BreadcrumbCell : Cell[Breadcrumb], IDisposable {
                     OnBlur: (_ FocusEvent) -> onItemBlur(id),
                     OnKeyDown: (e KeyEvent) -> handleLinkKey(id, e),
                     Accessibility: Accessibility{Role: AccessibilityRole.Link, Name: label},
-                }
-                if let istyle = props.ItemStyle {
-                    link.Style = istyle
                 }
                 if let icon = item.Icon {
                     link.Add(icon)
