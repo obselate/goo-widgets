@@ -128,7 +128,10 @@ public data struct RadioButton {
             Class: isCard
             ? WidgetStyles.MergeClasses("card", value ? "selected" : nil, className)
             : WidgetStyles.MergeClass("ghost", className),
-            Style: isCard ? tokens.ChoiceCardLayout(density) : tokens.ChoiceRowLayout(hasLabel, density),
+            Style: WidgetStyles.Layer(
+                isCard ? tokens.ChoiceCardLayout(density) : tokens.ChoiceRowLayout(hasLabel, density),
+                style
+            ),
             Disabled: disabled,
             TabStop: !disabled,
             Cursor: disabled ? Cursor.Default : Cursor.Pointer,
@@ -140,9 +143,6 @@ public data struct RadioButton {
                 Checked: value ? AccessibilityChecked.True : AccessibilityChecked.False,
             },
             mark,
-        }
-        if let s = style {
-            root.Style = s
         }
         if let leadingContent = leading {
             root.Add(leadingContent)

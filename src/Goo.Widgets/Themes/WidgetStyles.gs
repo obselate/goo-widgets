@@ -2411,6 +2411,16 @@ internal shared class WidgetStyles {
         return cache.GetValue(active, (theme Theme) -> WidgetTokens(theme))
     }
 
+    internal func Layer(under Style?, over Style?) Style? {
+        guard let bottom = under else {
+            return over
+        }
+        guard let top = over else {
+            return bottom
+        }
+        return Theme{BasedOn: Theme{Container: bottom}, Container: top}.Container
+    }
+
     internal func MergeClass(primary string?, secondary string?) string? {
         if String.IsNullOrWhiteSpace(primary) {
             return String.IsNullOrWhiteSpace(secondary) ? nil : secondary

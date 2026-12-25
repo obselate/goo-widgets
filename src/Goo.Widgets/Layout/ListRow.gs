@@ -138,7 +138,7 @@ internal class ListRowCell : Cell[ListRow] {
             Handle: props.Handle,
             DefaultStyle: tokens.ListRowDefault(props.Selected),
             Class: WidgetStyles.MergeClasses("row", props.Selected ? "selected" : nil, props.Class),
-            Style: tokens.ListRowLayout(props.Density),
+            Style: WidgetStyles.Layer(tokens.ListRowLayout(props.Density), props.Style),
             Disabled: props.Disabled,
             Focusable: interactive,
             Cursor: interactive ? Cursor.Pointer : Cursor.Default,
@@ -155,9 +155,6 @@ internal class ListRowCell : Cell[ListRow] {
                 Name: props.AccessibilityName ?? props.Title ?? "",
                 Selected: props.Selected,
             },
-        }
-        if let s = props.Style {
-            root.Style = s
         }
 
         if let leading = props.Leading {

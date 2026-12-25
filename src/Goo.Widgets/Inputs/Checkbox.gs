@@ -139,7 +139,10 @@ public data struct Checkbox {
             Class: isCard
             ? WidgetStyles.MergeClasses("card", active ? "selected" : nil, className)
             : WidgetStyles.MergeClass("ghost", className),
-            Style: isCard ? tokens.ChoiceCardLayout(density) : tokens.ChoiceRowLayout(hasLabel, density),
+            Style: WidgetStyles.Layer(
+                isCard ? tokens.ChoiceCardLayout(density) : tokens.ChoiceRowLayout(hasLabel, density),
+                style
+            ),
             Disabled: disabled,
             Cursor: disabled ? Cursor.Default : Cursor.Pointer,
             OnClick: onClick,
@@ -150,9 +153,6 @@ public data struct Checkbox {
                 Checked: checkedState,
             },
             markBox,
-        }
-        if let s = style {
-            root.Style = s
         }
         if let labelText = label {
             if let descText = description {

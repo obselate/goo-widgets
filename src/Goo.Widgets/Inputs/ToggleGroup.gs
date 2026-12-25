@@ -272,7 +272,10 @@ internal class ToggleGroupCell : Cell[ToggleGroup] {
                 Handle: handles[id],
                 DefaultStyle: tokens.ToggleItemDefault(variantIndex, active),
                 Class: WidgetStyles.MergeClass(isChips ? nil : "ghost", active ? "selected" : nil),
-                Style: tokens.ToggleItemLayout(variantIndex, props.Stretch, props.Density),
+                Style: WidgetStyles.Layer(
+                    tokens.ToggleItemLayout(variantIndex, props.Stretch, props.Density),
+                    props.ItemStyle
+                ),
                 Disabled: !enabled,
                 TabStop: id == tabStop,
                 Cursor: enabled ? Cursor.Pointer : Cursor.Default,
@@ -285,9 +288,6 @@ internal class ToggleGroupCell : Cell[ToggleGroup] {
                     Name: item.Label ?? id,
                     Checked: active ? AccessibilityChecked.True : AccessibilityChecked.False,
                 },
-            }
-            if let itemStyle = props.ItemStyle {
-                button.Style = itemStyle
             }
             if let leading = item.Leading {
                 button.Add(leading)

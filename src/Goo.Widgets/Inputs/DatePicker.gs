@@ -406,16 +406,8 @@ internal class DatePickerCell : Cell[DatePicker], IDisposable {
             Disabled: props.Disabled,
             OnEscape: () -> escape(),
             AccessibilityName: "${accessibilityName} calendar",
-            Style: props.CalendarStyle ?? Style{BorderWidth: 0.0},
+            Style: WidgetStyles.Layer(Style{BorderWidth: 0.0}, props.CalendarStyle),
         }.Build()
-
-        let popupPanelStyle Style? = if let customPopup = props.PopupStyle {
-            customPopup
-        } else if fieldWidth > 0.0 {
-            Style{MinWidth: fieldWidth}
-        } else {
-            nil
-        }
 
         let popover = Popover{
             Key: "popup",
@@ -425,7 +417,7 @@ internal class DatePickerCell : Cell[DatePicker], IDisposable {
             InitialFocus: calendarHandle,
             OnDismiss: (reason PopupDismissReason) -> onDismiss(reason),
             AccessibilityName: "${accessibilityName} calendar",
-            Style: popupPanelStyle,
+            Style: WidgetStyles.Layer(fieldWidth > 0.0 ? Style{MinWidth: fieldWidth} : nil, props.PopupStyle),
             Content: calendar,
         }.Build()
 

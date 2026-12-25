@@ -536,7 +536,7 @@ internal class ListViewCell : Cell[ListView] {
             Handle: rowHandle(id),
             DefaultStyle: tokens.ListRowDefault(isSelected),
             Class: isSelected ? "row selected" : "row",
-            Style: tokens.ListRowLayout(props.Density),
+            Style: WidgetStyles.Layer(tokens.ListRowLayout(props.Density), props.RowStyle),
             Height: rowHeight,
             Overflow: Overflow.Hidden,
             Disabled: itemDisabled,
@@ -548,9 +548,6 @@ internal class ListViewCell : Cell[ListView] {
             : (e PointerEvent) -> handleRowPointerDown(e),
             OnClick: itemDisabled ? nil : () -> handleRowClick(id),
             Accessibility: rowAccessibility,
-        }
-        if let rs = props.RowStyle {
-            row.Style = rs
         }
 
         if let leading = item.Leading {

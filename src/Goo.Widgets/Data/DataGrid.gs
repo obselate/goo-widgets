@@ -750,6 +750,7 @@ internal partial class DataGridCell[TRow] : Cell[DataGrid[TRow]], IDisposable {
     private var viewport ElementHandle
     private var hostWindow Window?
     private var tokens WidgetTokens = WidgetStyles.Read()
+    private var cellStyle Style?
     private var virtualRows VirtualRowsSource[TRow]?
     private let rowHandles Dictionary[string, ElementHandle] = Dictionary[string, ElementHandle](StringComparer.Ordinal)
     private let rowFocusHandles Dictionary[string, ElementHandle] = Dictionary[string, ElementHandle](
@@ -878,6 +879,7 @@ internal partial class DataGridCell[TRow] : Cell[DataGrid[TRow]], IDisposable {
     protected override func Build() Blob {
         let props = Props
         tokens = WidgetStyles.Read()
+        cellStyle = WidgetStyles.Layer(tokens.DataGridCellLayout(props.Density), props.CellStyle)
         hostWindow = Host
 
         let sourceChanged = !Object.Equals(lastRowAt, props.RowAt) ||

@@ -756,7 +756,7 @@ internal class TreeViewCell : Cell[TreeView] {
             Handle: rowHandle(id),
             DefaultStyle: tokens.TreeRowDefault(entry.Selected, isDropTarget),
             Class: entry.Selected ? "row selected" : "row",
-            Style: tokens.TreeRowLayout(props.Density),
+            Style: WidgetStyles.Layer(tokens.TreeRowLayout(props.Density), props.RowStyle),
             Height: rowHeight,
             FlexShrink: 0.0,
             Overflow: Overflow.Hidden,
@@ -773,9 +773,6 @@ internal class TreeViewCell : Cell[TreeView] {
         }
         if assignKey {
             row.Key = entry.VirtualKey
-        }
-        if let rs = props.RowStyle {
-            row.Style = rs
         }
 
         if props.OnDrop != nil && !entry.Disabled {

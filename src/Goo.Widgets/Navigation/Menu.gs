@@ -425,7 +425,7 @@ internal class MenuCell : Cell[Menu] {
                 Handle: handles[itemId],
                 DefaultStyle: tokens.MenuItemDefault(isActive),
                 Class: WidgetStyles.MergeClass("row", isActive ? "selected" : nil),
-                Style: tokens.MenuItemLayout(Density.Standard),
+                Style: WidgetStyles.Layer(tokens.MenuItemLayout(Density.Standard), Props.ItemStyle),
                 Disabled: item.Disabled,
                 Focusable: !item.Disabled,
                 TabStop: false,
@@ -445,9 +445,6 @@ internal class MenuCell : Cell[Menu] {
                     ? AccessibilityChecked.Unspecified
                     : (item.Checked == true ? AccessibilityChecked.True : AccessibilityChecked.False),
                 },
-            }
-            if let isStyle = Props.ItemStyle {
-                btn.Style = isStyle
             }
 
             if item.Checked == true {

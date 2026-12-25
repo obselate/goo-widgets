@@ -294,18 +294,12 @@ internal class TextAreaCell : Cell[TextArea], IDisposable {
                 Relationships: relations,
             },
         }
-        if isInvalid {
-            editor.Style = tokens.InvalidFieldOverride
-        }
+        var editorStyle Style? = isInvalid ? tokens.InvalidFieldOverride : nil
         if props.MaximumRows == nil && !hasWrapper {
             editor.Class = props.Class
-            if let s = props.Style {
-                editor.Style = s
-            }
+            editorStyle = WidgetStyles.Layer(editorStyle, props.Style)
         }
-        if let es = props.EditorStyle {
-            editor.Style = es
-        }
+        editor.Style = WidgetStyles.Layer(editorStyle, props.EditorStyle)
 
         let control Blob = if let maxRows = props.MaximumRows {
             let growth = Container{

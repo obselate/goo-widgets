@@ -126,7 +126,7 @@ public data struct ToggleSwitch {
             Handle: handle,
             DefaultStyle: tokens.ChoiceRowDefault(hasLabel, density),
             Class: WidgetStyles.MergeClass("ghost", className),
-            Style: tokens.ChoiceRowLayout(hasLabel, density),
+            Style: WidgetStyles.Layer(tokens.ChoiceRowLayout(hasLabel, density), style),
             Disabled: disabled,
             Cursor: disabled ? Cursor.Default : Cursor.Pointer,
             OnClick: onClick,
@@ -142,9 +142,6 @@ public data struct ToggleSwitch {
             root.Width = Length.Auto
             root.FocusTarget = trackHandle
             root.FocusStyle = Style{OutlineWidth: 0.0}
-        }
-        if let s = style {
-            root.Style = s
         }
         if let labelText = label {
             if let descText = description {

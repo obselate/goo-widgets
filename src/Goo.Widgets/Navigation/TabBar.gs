@@ -373,11 +373,8 @@ internal class TabBarCell : Cell[TabBar] {
                 MinWidth: 0.0,
                 DefaultStyle: tokens.TabItemDefault(selected, placementIndex),
                 Class: WidgetStyles.MergeClass("ghost", selected ? "selected" : nil),
-                Style: tokens.TabItemLayout(vertical, props.Density),
+                Style: WidgetStyles.Layer(tokens.TabItemLayout(vertical, props.Density), props.TabStyle),
                 btn,
-            }
-            if let ts = props.TabStyle {
-                wrapper.Style = ts
             }
             if tabDisabled {
                 wrapper.Color = tokens.DisabledText

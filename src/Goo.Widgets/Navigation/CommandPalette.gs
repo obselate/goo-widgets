@@ -474,7 +474,7 @@ internal class CommandPaletteCell : Cell[CommandPalette] {
         let btn = Button{
             DefaultStyle: tokens.CommandRowDefault(active),
             Class: active ? "row selected" : "row",
-            Style: tokens.CommandRowLayout(Density.Standard),
+            Style: WidgetStyles.Layer(tokens.CommandRowLayout(Density.Standard), props.ItemStyle),
             Height: rowHeight,
             Disabled: item.Disabled,
             Focusable: false,
@@ -482,9 +482,6 @@ internal class CommandPaletteCell : Cell[CommandPalette] {
             Cursor: item.Disabled ? Cursor.Default : Cursor.Pointer,
             OnClick: item.Disabled ? nil : () -> activateCommand(id),
             Accessibility: Accessibility{Role: AccessibilityRole.Button, Name: item.Label, Selected: active,},
-        }
-        if let istyle = props.ItemStyle {
-            btn.Style = istyle
         }
         if let leading = item.Leading {
             btn.Add(leading)

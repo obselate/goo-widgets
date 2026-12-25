@@ -116,7 +116,7 @@ public data struct Disclosure {
             Key: "header",
             DefaultStyle: tokens.DisclosureHeaderDefault(expanded),
             Class: "ghost",
-            Style: tokens.DisclosureHeaderLayout(density),
+            Style: WidgetStyles.Layer(tokens.DisclosureHeaderLayout(density), headerStyle),
             Disabled: disabled,
             Cursor: disabled ? Cursor.Default : Cursor.Pointer,
             OnClick: disabled || cb == nil ? nil : () -> cb.Invoke(nextExpanded),
@@ -131,9 +131,6 @@ public data struct Disclosure {
                 : (tokens.RightToLeft ? ControlGlyphs.ChevronLeft : ControlGlyphs.ChevronRight),
                 16.0
             ),
-        }
-        if let hs = headerStyle {
-            headerButton.Style = hs
         }
         if let customHeader = header {
             headerButton.Add(customHeader)
