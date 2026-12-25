@@ -83,6 +83,15 @@ internal class TestHarness : IDisposable {
         return ok
     }
 
+    internal func Click(name string) {
+        let bounds = FindByName(name)!!.VisibleBounds!!
+        let x = bounds.X + bounds.Width / 2.0
+        let y = bounds.Y + bounds.Height / 2.0
+        Host.Input.PointerPress(1, PointerDevice.Mouse, x, y, PointerButton.Primary, KeyModifiers.None, 1.0F)
+        Host.Input.PointerRelease(1, PointerDevice.Mouse, x, y, PointerButton.Primary, KeyModifiers.None, 0.0F)
+        Step()
+    }
+
     internal func Focus(name string) bool {
         guard let target = FindByName(name) else {
             return false

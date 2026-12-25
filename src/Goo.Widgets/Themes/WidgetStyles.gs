@@ -1321,7 +1321,7 @@ internal class WidgetTokens {
         if let activeTheme = source {
             if activeTheme.Portal?.Scrim != nil {
                 let copy = Theme(activeTheme)
-                copy.Portal = nil
+                copy.Portal = Style.None
                 copy.BackgroundColor = Color.Transparent
                 ScrimlessTheme = copy
             } else {
